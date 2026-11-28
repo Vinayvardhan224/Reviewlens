@@ -473,8 +473,7 @@ def evaluate_ml_spam_classifier() -> Dict[str, Any]:
 
     try:
         import joblib
-        m = joblib.load(FAKE_MODEL_PATH)
-        clf = m["clf"]
+        _ = joblib.load(FAKE_MODEL_PATH)
 
         return {
             "status": "ok",

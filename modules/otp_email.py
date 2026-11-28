@@ -256,7 +256,7 @@ def send_email_otp(
     log_auth_event("otp_sent", "email_disabled", clean_email, success=False, details="No SMTP credentials configured")
     return {
         "success": False,
-        "message": "Email verification service is not configured. (Configure SMTP_USER and SMTP_APP_PASSWORD in .streamlit/secrets.toml)"
+        "message": "Email OTP isn't configured on this server; use Guest or password login."
     }
 
 

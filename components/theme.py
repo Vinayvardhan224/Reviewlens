@@ -44,12 +44,7 @@ def get_theme_css(reduce_effects: bool = False) -> str:
             background-image: none !important;
         """
         box_shadow_rule = "box-shadow: none !important;"
-        anim_rule = """
-            animation: none !important;
-            transition: none !important;
-        """
         hero_glow = "background-image: none !important;"
-        card_glow = "box-shadow: none !important;"
     else:
         bg_effects = """
             background-color: var(--bg) !important;
@@ -62,9 +57,7 @@ def get_theme_css(reduce_effects: bool = False) -> str:
             background-attachment: fixed !important;
         """
         box_shadow_rule = "box-shadow: 0 8px 24px rgba(11, 10, 26, 0.45) !important;"
-        anim_rule = ""
         hero_glow = "background-image: radial-gradient(circle at 50% 0%, rgba(155, 92, 255, 0.16) 0%, transparent 70%) !important;"
-        card_glow = "box-shadow: 0 16px 40px rgba(11, 10, 26, 0.6), 0 0 24px rgba(155, 92, 255, 0.12) !important;"
 
     return f"""
     <style>

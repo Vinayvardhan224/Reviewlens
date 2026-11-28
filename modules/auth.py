@@ -807,7 +807,7 @@ def send_phone_otp(
     log_auth_event("otp_sent", "phone_disabled", e164_phone, success=False, details="No SMS credentials configured")
     return {
         "success": False,
-        "message": "SMS phone verification is not configured. (Configure TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, and TWILIO_PHONE_NUMBER in .streamlit/secrets.toml)"
+        "message": "SMS OTP isn't configured on this server; use Guest or password login."
     }
 
 
@@ -1323,7 +1323,7 @@ def render_auth_interface(on_navigate_home=None) -> None:
                 """)
 
                 if not is_sms_configured() and not is_demo_mode_enabled():
-                    st.warning("⚠️ **SMS Phone Authentication Gateway Not Configured**")
+                    st.error("SMS OTP isn't configured on this server; use Guest or password login.")
                     st.info(
                         "No Twilio SMS credentials were detected. "
                         "Please return to email sign-in or enable `REVIEWLENS_DEMO_MODE=1` in your environment."

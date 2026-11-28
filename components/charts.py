@@ -431,9 +431,6 @@ def create_live_sentiment_gauge(compound_score: float) -> go.Figure:
     Renders an interactive gauge indicator for real-time review sentiment polarity.
     Compound score ranges from -1.0 to +1.0.
     """
-    # Scale -1.0..+1.0 into 0..100 for gauge visualization
-    normalized = round((compound_score + 1.0) * 50.0, 1)
-
     if compound_score >= 0.05:
         bar_color = COLOR_POSITIVE
         sentiment_label = "POSITIVE"

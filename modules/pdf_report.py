@@ -52,13 +52,8 @@ def generate_product_pdf_report(
 
     # Palette
     c_primary = HexColor("#7138F5")
-    c_dark = HexColor("#07051A")
-    c_card_bg = HexColor("#16112E")
     c_text = HexColor("#1E293B")
     c_light_bg = HexColor("#F8FAFC")
-    c_cyan = HexColor("#0EA5E9")
-    c_green = HexColor("#10B981")
-    c_red = HexColor("#EF4444")
     c_border = HexColor("#CBD5E1")
 
     base_styles = getSampleStyleSheet()
