@@ -51,7 +51,6 @@ LAPTOP_IMG_PATH = Path(__file__).resolve().parent.parent / "static" / "images" /
 # PBKDF2 parameter: OWASP recommendation for HMAC-SHA256 is >= 600,000 iterations
 PBKDF2_ITERATIONS = int(get_secret("PBKDF2_ITERATIONS", "600000"))
 SESSION_TIMEOUT_SECONDS = 1800.0  # 30 minutes
-LOCKOUT_DURATION_SECONDS = 600.0  # 10 minutes (after 5 failed attempts)
 
 
 def _get_laptop_illustration_b64() -> str:
@@ -1011,138 +1010,98 @@ def render_auth_interface(on_navigate_home=None) -> None:
         return
 
     # ----------------------------------------------------
-    # STATE 2: SPLIT-SCREEN LOGIN & REGISTRATION EXPERIENCE
+    # STATE 2: CENTERED LINEAR-STYLE AUTH CARD EXPERIENCE
     # ----------------------------------------------------
     if "auth_mode" not in st.session_state:
         st.session_state["auth_mode"] = "login"
 
-    laptop_b64 = _get_laptop_illustration_b64()
-
-    # Premium Futuristic AI SaaS Theme styling with responsive mobile optimizations
+    # Linear-style minimal dark styling
     _render_html("""
     <style>
-        /* Ambient Aurora Glow Background */
         body, .stApp {
-            background-color: #07051A !important;
-            background-image: 
-                radial-gradient(circle at 12% 18%, rgba(113, 56, 245, 0.45) 0%, transparent 45%),
-                radial-gradient(circle at 88% 12%, rgba(155, 92, 255, 0.38) 0%, transparent 40%),
-                radial-gradient(circle at 50% 88%, rgba(113, 56, 245, 0.35) 0%, transparent 50%),
-                radial-gradient(circle at 85% 82%, rgba(147, 51, 234, 0.28) 0%, transparent 40%) !important;
-            background-attachment: fixed !important;
+            background-color: #08090A !important;
+            background-image: none !important;
         }
 
-        /* Glassmorphic Auth Card Entrance & Border Glow Animation */
-        @keyframes cardEntrance {
-            0% { opacity: 0; transform: translateY(16px); }
-            100% { opacity: 1; transform: translateY(0); }
-        }
-        @keyframes borderPulse {
-            0% { border-color: rgba(155, 92, 255, 0.35); box-shadow: 0 20px 60px rgba(0, 0, 0, 0.65), 0 0 25px rgba(113, 56, 245, 0.18); }
-            50% { border-color: rgba(34, 211, 238, 0.45); box-shadow: 0 20px 60px rgba(0, 0, 0, 0.65), 0 0 35px rgba(34, 211, 238, 0.22); }
-            100% { border-color: rgba(155, 92, 255, 0.35); box-shadow: 0 20px 60px rgba(0, 0, 0, 0.65), 0 0 25px rgba(113, 56, 245, 0.18); }
-        }
-
+        /* Centered minimal card max 400px */
         div[data-testid="stVerticalBlockBorderWrapper"] {
-            background: rgba(18, 14, 38, 0.88) !important;
-            border: 1px solid rgba(155, 92, 255, 0.35) !important;
-            backdrop-filter: blur(25px) !important;
-            -webkit-backdrop-filter: blur(25px) !important;
-            border-radius: 24px !important;
-            padding: 2.2rem 2.2rem 1.8rem 2.2rem !important;
-            animation: cardEntrance 0.4s ease-out 1 normal both, borderPulse 7s ease-in-out infinite !important;
+            background: #0F1011 !important;
+            border: 1px solid rgba(255, 255, 255, 0.08) !important;
+            border-radius: 8px !important;
+            box-shadow: none !important;
+            padding: 2rem 1.8rem !important;
+            max-width: 400px !important;
+            margin: 2rem auto 0.5rem auto !important;
+            width: 100% !important;
         }
 
         div[data-testid="stVerticalBlockBorderWrapper"] > div {
             border: none !important;
         }
 
-        /* Smooth Floating Animation for 3D Hero Preview */
-        @keyframes subtleFloat {
-            0% { transform: translateY(0px); }
-            50% { transform: translateY(-7px); }
-            100% { transform: translateY(0px); }
-        }
-        .floating-hero {
-            animation: subtleFloat 5s ease-in-out infinite;
-        }
-
-        /* 4 Feature Items Grid Item */
-        .hero-feature-item {
-            background: rgba(22, 17, 46, 0.65);
-            border: 1px solid rgba(155, 92, 255, 0.25);
-            border-radius: 14px;
-            padding: 0.95rem 0.5rem;
-            transition: all 0.25s ease;
-        }
-        .hero-feature-item:hover {
-            background: rgba(113, 56, 245, 0.25);
-            border-color: #9B5CFF;
-            transform: translateY(-3px);
-            box-shadow: 0 8px 20px rgba(155, 92, 255, 0.3);
-        }
-
-        /* Primary Sign In Button */
-        div[data-testid="stButton"] button[kind="primary"] {
-            background: linear-gradient(135deg, #7138F5 0%, #9B5CFF 100%) !important;
-            border: none !important;
-            border-radius: 26px !important;
-            color: #FFFFFF !important;
-            font-weight: 700 !important;
-            font-size: 1.02rem !important;
-            min-height: 44px !important;
-            padding: 0.72rem 1.5rem !important;
-            box-shadow: 0 8px 25px rgba(113, 56, 245, 0.45) !important;
-            transition: all 0.25s ease !important;
-        }
-        div[data-testid="stButton"] button[kind="primary"]:hover {
-            box-shadow: 0 12px 35px rgba(155, 92, 255, 0.7) !important;
-            transform: translateY(-2px) !important;
-        }
-
-        /* Secondary buttons */
-        div[data-testid="stButton"] button[kind="secondary"],
-        div[data-testid="stButton"] button {
-            min-height: 44px !important;
-            border-radius: 24px !important;
-            font-weight: 600 !important;
-            transition: all 0.25s ease !important;
-        }
-
-        /* Input text boxes styling */
+        /* 40px inputs with 1px border and accent focus ring */
         div[data-testid="stTextInput"] input {
-            background: rgba(12, 9, 28, 0.65) !important;
-            border: 1px solid rgba(155, 92, 255, 0.3) !important;
-            border-radius: 12px !important;
-            color: #FFFFFF !important;
-            padding: 0.7rem 1rem !important;
-            min-height: 44px !important;
-            transition: all 0.2s ease !important;
+            background: #0F1011 !important;
+            border: 1px solid rgba(255, 255, 255, 0.08) !important;
+            border-radius: 8px !important;
+            color: #F7F8F8 !important;
+            min-height: 40px !important;
+            font-size: 14px !important;
+            padding: 0.5rem 0.85rem !important;
+            transition: border-color 0.15s ease, box-shadow 0.15s ease !important;
         }
         div[data-testid="stTextInput"] input:focus {
             border-color: #9B5CFF !important;
-            box-shadow: 0 0 15px rgba(155, 92, 255, 0.45) !important;
-            background: rgba(20, 15, 45, 0.85) !important;
+            box-shadow: 0 0 0 1px #9B5CFF !important;
         }
 
-        /* Mobile layout styling: on widths <=768px show auth form first, hide large graphic */
+        /* Primary action button (accent) */
+        div[data-testid="stButton"] button[kind="primary"] {
+            background: #9B5CFF !important;
+            border: 1px solid #9B5CFF !important;
+            border-radius: 8px !important;
+            color: #FFFFFF !important;
+            font-weight: 600 !important;
+            font-size: 14px !important;
+            min-height: 40px !important;
+            box-shadow: none !important;
+            transition: background 0.15s ease !important;
+        }
+        div[data-testid="stButton"] button[kind="primary"]:hover {
+            background: #8B4AEF !important;
+            border-color: #8B4AEF !important;
+        }
+
+        /* Secondary & ghost buttons */
+        div[data-testid="stButton"] button[kind="secondary"],
+        div[data-testid="stButton"] button:not([kind="primary"]) {
+            background: transparent !important;
+            border: 1px solid rgba(255, 255, 255, 0.08) !important;
+            border-radius: 8px !important;
+            color: #F7F8F8 !important;
+            font-weight: 500 !important;
+            font-size: 13.5px !important;
+            min-height: 40px !important;
+            box-shadow: none !important;
+            transition: background 0.15s ease, border-color 0.15s ease !important;
+        }
+        div[data-testid="stButton"] button[kind="secondary"]:hover,
+        div[data-testid="stButton"] button:not([kind="primary"]):hover {
+            background: #141516 !important;
+            border-color: rgba(255, 255, 255, 0.14) !important;
+            color: #FFFFFF !important;
+        }
+
+        /* Mobile full-width card with 44px tap targets */
         @media (max-width: 768px) {
-            .hero-feature-item {
-                padding: 0.6rem 0.3rem !important;
+            div[data-testid="stVerticalBlockBorderWrapper"] {
+                max-width: 100% !important;
+                padding: 1.5rem 1.1rem !important;
+                margin: 1rem auto 0.5rem auto !important;
             }
-            .floating-hero {
-                display: none !important;
-            }
-            div[data-testid="column"]:first-child,
-            div[data-testid="stColumn"]:first-child {
-                order: 2 !important;
-                margin-top: 1.5rem !important;
-            }
-            div[data-testid="column"]:last-child,
-            div[data-testid="stColumn"]:last-child {
-                order: 1 !important;
-            }
-            div[data-testid="stButton"] button {
+            div[data-testid="stButton"] button,
+            div[data-testid="stTextInput"] input {
+                min-height: 44px !important;
                 width: 100% !important;
             }
         }
@@ -1158,115 +1117,24 @@ def render_auth_interface(on_navigate_home=None) -> None:
     </style>
     """)
 
-    col_left, col_right = st.columns([1.18, 1], gap="large")
+    _, col_card, _ = st.columns([1, 1.45, 1])
 
-    # ====================================================
-    # LEFT COLUMN: BRANDING, 3D ILLUSTRATION & FEATURES
-    # ====================================================
-    with col_left:
-        laptop_preview_html = f"""
-        <div class="floating-hero" style="position: relative; margin: 0.2rem 0 1.2rem 0; text-align: center;">
-            <img src="data:image/png;base64,{laptop_b64}" style="max-width: 440px; width: 100%; height: auto; display: inline-block; filter: drop-shadow(0 15px 35px rgba(113, 56, 245, 0.4));" alt="ReviewLens 3D NLP Dashboard Preview">
-        </div>
-        """ if laptop_b64 else ""
-
-        live_nlp_preview_html = """
-        <div style="background: rgba(21, 17, 43, 0.72); border: 1px solid rgba(155, 92, 255, 0.32); border-radius: 16px; padding: 1.1rem 1.2rem; margin-bottom: 1.2rem; box-shadow: 0 10px 30px rgba(0,0,0,0.45);">
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem; border-bottom: 1px solid rgba(255,255,255,0.08); padding-bottom: 0.5rem;">
-                <div style="font-size: 0.82rem; font-weight: 700; color: #C4B5FD; display: flex; align-items: center; gap: 0.5rem;">
-                    <span style="display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #10B981; box-shadow: 0 0 8px #10B981;"></span>
-                    Live NLP Review Decomposition Engine
-                </div>
-                <div style="font-size: 0.74rem; color: #22D3EE; font-weight: 600;">ABSA • VADER • Explainable</div>
-            </div>
-            <div style="background: rgba(255, 255, 255, 0.03); border: 1px solid rgba(34, 211, 238, 0.25); border-left: 3px solid #22D3EE; border-radius: 8px; padding: 0.65rem 0.85rem; margin-bottom: 0.65rem;">
-                <div style="font-size: 0.73rem; color: #94A3B8; margin-bottom: 0.25rem;">Live Sample Review Analysis:</div>
-                <div style="font-size: 0.85rem; color: #F1F5F9; line-height: 1.45;">
-                    "The <span style="background: rgba(52, 211, 153, 0.25); color: #34D399; padding: 1px 6px; border-radius: 4px; font-weight: 600;">vibrant 120Hz display</span> is extraordinary, but battery endurance is <span style="background: rgba(239, 68, 68, 0.25); color: #F87171; padding: 1px 6px; border-radius: 4px; font-weight: 600;">not reliable</span> under 5G."
-                </div>
-            </div>
-            <div style="display: flex; gap: 0.45rem; flex-wrap: wrap;">
-                <span style="font-size: 0.73rem; background: rgba(52, 211, 153, 0.15); color: #34D399; border: 1px solid rgba(52, 211, 153, 0.35); border-radius: 6px; padding: 2px 7px;">🏷️ Display: <b>+0.88 (Positive)</b></span>
-                <span style="font-size: 0.73rem; background: rgba(239, 68, 68, 0.15); color: #F87171; border: 1px solid rgba(239, 68, 68, 0.35); border-radius: 6px; padding: 2px 7px;">🏷️ Battery: <b>-0.65 (Negated)</b></span>
-                <span style="font-size: 0.73rem; background: rgba(155, 92, 255, 0.15); color: #C4B5FD; border: 1px solid rgba(155, 92, 255, 0.35); border-radius: 6px; padding: 2px 7px;">🛡️ Authenticity: <b>94% Genuine</b></span>
-            </div>
-        </div>
-        """
-
-        _render_html(f"""
-        <div style="padding-right: 0.5rem;">
-            <div style="display: inline-flex; align-items: center; gap: 0.75rem; margin-bottom: 1.1rem;">
-                <div style="width: 44px; height: 44px; border-radius: 12px; background: linear-gradient(135deg, #7138F5 0%, #9B5CFF 100%); display: flex; align-items: center; justify-content: center; font-size: 22px; color: #FFFFFF; box-shadow: 0 0 22px rgba(155, 92, 255, 0.6);">
-                    ★
-                </div>
-                <div style="font-size: 1.9rem; font-weight: 800; color: #FFFFFF; letter-spacing: -0.5px;">
-                    Review<span style="color: #9B5CFF;">Lens</span>
-                </div>
-            </div>
-
-            <div style="display: flex; gap: 0.45rem; flex-wrap: wrap; margin-bottom: 0.9rem;">
-                <span style="font-size: 0.72rem; font-weight: 700; color: #22D3EE; background: rgba(34, 211, 238, 0.12); border: 1px solid rgba(34, 211, 238, 0.35); padding: 3px 10px; border-radius: 20px;">⚡ 124 Passing Tests</span>
-                <span style="font-size: 0.72rem; font-weight: 700; color: #C4B5FD; background: rgba(113, 56, 245, 0.22); border: 1px solid rgba(155, 92, 255, 0.35); padding: 3px 10px; border-radius: 20px;">🛡️ 90.4% Spam F1</span>
-                <span style="font-size: 0.72rem; font-weight: 700; color: #34D399; background: rgba(52, 211, 153, 0.12); border: 1px solid rgba(52, 211, 153, 0.35); padding: 3px 10px; border-radius: 20px;">🏷️ SemEval & SST-2 ABSA</span>
-            </div>
-
-            <h1 style="font-size: 2.85rem; font-weight: 800; line-height: 1.15; margin: 0 0 0.8rem 0; color: #FFFFFF; letter-spacing: -0.5px;">
-                Insights from<br>
-                Product <span style="background: linear-gradient(135deg, #B575FF 0%, #E0A7FF 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent;">Reviews</span>
-            </h1>
-
-            <p style="font-size: 1.05rem; color: #B9B3D0; line-height: 1.6; margin-bottom: 1.4rem; max-width: 520px;">
-                An NLP-powered platform to analyze reviews, understand customer sentiment, detect fake reviews, and get smart, AI-generated replies.
-            </p>
-
-            {laptop_preview_html}
-            {live_nlp_preview_html}
-
-            <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.75rem; text-align: center; margin-top: 1rem;">
-                <div class="hero-feature-item">
-                    <div style="font-size: 1.65rem; color: #9B5CFF; margin-bottom: 0.35rem;">📊</div>
-                    <div style="font-size: 0.82rem; font-weight: 700; color: #FFFFFF; line-height: 1.3;">Sentiment<br>Analysis</div>
-                </div>
-                <div class="hero-feature-item">
-                    <div style="font-size: 1.65rem; color: #9B5CFF; margin-bottom: 0.35rem;">🏷️</div>
-                    <div style="font-size: 0.82rem; font-weight: 700; color: #FFFFFF; line-height: 1.3;">Aspect-based<br>Analysis</div>
-                </div>
-                <div class="hero-feature-item">
-                    <div style="font-size: 1.65rem; color: #9B5CFF; margin-bottom: 0.35rem;">🛡️</div>
-                    <div style="font-size: 0.82rem; font-weight: 700; color: #FFFFFF; line-height: 1.3;">Fake Review<br>Detection</div>
-                </div>
-                <div class="hero-feature-item">
-                    <div style="font-size: 1.65rem; color: #9B5CFF; margin-bottom: 0.35rem;">✨</div>
-                    <div style="font-size: 0.82rem; font-weight: 700; color: #FFFFFF; line-height: 1.3;">AI Review<br>Replies</div>
-                </div>
-            </div>
-        </div>
-        """)
-
-    # ====================================================
-    # RIGHT COLUMN: GLASSMORPHISM LOGIN / SIGNUP CARD
-    # ====================================================
-    with col_right:
+    with col_card:
         with st.container(border=True):
             # ------------------------------------------------
             # 1. LOGIN MODE
             # ------------------------------------------------
             if st.session_state["auth_mode"] == "login":
                 _render_html("""
-                <div style="text-align: center; margin-bottom: 1.2rem;">
-                    <div style="display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; margin-bottom: 0.65rem;">
-                        <div style="width: 36px; height: 36px; border-radius: 10px; background: linear-gradient(135deg, #7138F5 0%, #9B5CFF 100%); display: flex; align-items: center; justify-content: center; font-size: 18px; color: #FFFFFF; box-shadow: 0 0 16px rgba(155, 92, 255, 0.5);">
-                            ★
-                        </div>
-                        <div style="font-size: 1.55rem; font-weight: 800; color: #FFFFFF;">
-                            Review<span style="color: #9B5CFF;">Lens</span>
-                        </div>
+                <div style="text-align: center; margin-bottom: 1.4rem;">
+                    <div style="display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; border-radius: 8px; background: #141516; border: 1px solid rgba(255, 255, 255, 0.14); color: #9B5CFF; font-size: 16px; margin-bottom: 0.75rem;">
+                        ★
                     </div>
-                    <h2 style="font-size: 2.15rem; font-weight: 800; color: #FFFFFF; margin: 0 0 0.35rem 0; letter-spacing: -0.5px;">
-                        Welcome Back!
+                    <h2 style="font-size: 1.4rem; font-weight: 700; color: #FFFFFF; margin: 0 0 0.35rem 0; letter-spacing: -0.02em;">
+                        Sign in to ReviewLens
                     </h2>
-                    <p style="font-size: 0.92rem; color: #B9B3D0; margin: 0;">
-                        Sign in to continue analyzing product reviews.
+                    <p style="font-size: 0.88rem; color: #8A8F98; margin: 0;">
+                        Enter your credentials to access your workspace.
                     </p>
                 </div>
                 """)
@@ -1274,17 +1142,11 @@ def render_auth_interface(on_navigate_home=None) -> None:
                 # Controlled Evaluator / Demo Button (visible in Demo Mode)
                 if is_demo_mode_enabled():
                     _render_html("""
-                    <div style="background: linear-gradient(135deg, rgba(113, 56, 245, 0.28) 0%, rgba(34, 211, 238, 0.16) 100%); border: 1px solid rgba(155, 92, 255, 0.45); border-radius: 14px; padding: 0.85rem 1rem; margin-bottom: 1.1rem; text-align: center;">
-                        <div style="display: flex; align-items: center; justify-content: center; gap: 0.5rem; margin-bottom: 0.2rem;">
-                            <span style="font-size: 0.88rem; font-weight: 700; color: #FFFFFF;">⚡ Instant Evaluator Access</span>
-                            <span style="background: rgba(245, 158, 11, 0.2); border: 1px solid #F59E0B; color: #FCD34D; font-size: 0.65rem; font-weight: 700; padding: 1px 6px; border-radius: 8px;">DEMO MODE</span>
-                        </div>
-                        <div style="font-size: 0.74rem; color: #C4B5FD; margin-bottom: 0.65rem;">
-                            One-click guest mode with full access to all NLP features
-                        </div>
+                    <div style="background: #141516; border: 1px solid rgba(245, 158, 11, 0.3); border-radius: 6px; padding: 0.45rem 0.75rem; margin-bottom: 1rem; text-align: center;">
+                        <span style="color: #FBBF24; font-size: 0.76rem; font-weight: 600;">⚡ DEMO MODE: Quick Evaluator Access</span>
                     </div>
                     """)
-                    if st.button("🚀 Enter Instant Demo Mode →", key="btn_hero_instant_demo", type="secondary", use_container_width=True):
+                    if st.button("🚀 Enter Instant Demo Mode →", key="btn_hero_instant_demo", use_container_width=True):
                         login_as_guest()
                         if on_navigate_home:
                             on_navigate_home()
@@ -1292,18 +1154,10 @@ def render_auth_interface(on_navigate_home=None) -> None:
                             st.session_state["pending_nav"] = "🏠 Home / Discovery"
                             st.rerun()
 
-                    _render_html("""
-                    <div style="display: flex; align-items: center; margin: 1.1rem 0 0.9rem 0; color: #7E7A94; font-size: 0.78rem;">
-                        <div style="flex: 1; height: 1px; background: rgba(255, 255, 255, 0.12);"></div>
-                        <span style="padding: 0 10px; color: #94A3B8; font-weight: 600; letter-spacing: 0.5px;">OR SIGN IN WITH ACCOUNT</span>
-                        <div style="flex: 1; height: 1px; background: rgba(255, 255, 255, 0.12);"></div>
-                    </div>
-                    """)
-
                 login_email = st.text_input(
                     "Email Address",
                     value="",
-                    placeholder="Enter your email address",
+                    placeholder="name@company.com",
                     label_visibility="collapsed",
                     key="auth_field_email"
                 )
@@ -1312,21 +1166,13 @@ def render_auth_interface(on_navigate_home=None) -> None:
                     "Password",
                     value="",
                     type="password",
-                    placeholder="Enter your password",
+                    placeholder="Password",
                     label_visibility="collapsed",
                     key="auth_field_password"
                 )
 
                 if is_demo_mode_enabled():
-                    st.caption("💡 Evaluator Demo Account: `demo@reviewlens.com` • `Password@123`")
-
-                col_rem, col_forgot = st.columns([1, 1])
-                with col_rem:
-                    remember_me = st.checkbox("Remember me", value=True, key="login_remember_me")
-                with col_forgot:
-                    if st.button("Forgot password?", key="btn_toggle_forgot", help="Reset your account password"):
-                        st.session_state["auth_mode"] = "forgot"
-                        st.rerun()
+                    st.caption("💡 Demo: `demo@reviewlens.com` • `Password@123`")
 
                 if st.button("Sign In →", key="btn_submit_signin", type="primary", use_container_width=True):
                     with st.spinner("Authenticating credentials..."):
@@ -1341,46 +1187,40 @@ def render_auth_interface(on_navigate_home=None) -> None:
                         else:
                             st.error(f"⚠️ {res['message']}")
 
-                _render_html("""
-                <div style="display: flex; align-items: center; margin: 1.1rem 0; color: #7E7A94; font-size: 0.85rem;">
-                    <div style="flex: 1; height: 1px; background: rgba(255, 255, 255, 0.12);"></div>
-                    <span style="padding: 0 12px; color: #94A3B8; font-weight: 500;">Or continue with</span>
-                    <div style="flex: 1; height: 1px; background: rgba(255, 255, 255, 0.12);"></div>
-                </div>
-                """)
-
-                # Google OAuth
+                # Ghost Continue with Google
                 if hasattr(st, "login") and is_google_oauth_configured():
-                    if st.button("🌐 Continue with Google", key="btn_login_google_native", use_container_width=True):
+                    if st.button("Continue with Google", key="btn_login_google_native", use_container_width=True):
                         st.login("google")
                 else:
-                    if st.button("🌐 Continue with Google", key="btn_login_google", use_container_width=True):
+                    if st.button("Continue with Google", key="btn_login_google", use_container_width=True):
                         st.session_state["auth_mode"] = "google"
                         st.rerun()
 
-                _render_html("""
-                <div style="text-align: center; font-size: 0.92rem; color: #B9B3D0; margin: 1.1rem 0 0.3rem 0;">
-                    Don't have an account? <span style="color: #9B5CFF; font-weight: 700;">Create Account</span>
-                </div>
-                """)
-                if st.button("Create Account →", key="btn_goto_signup", use_container_width=True):
-                    st.session_state["auth_mode"] = "signup"
-                    st.rerun()
-
-                _render_html("<div style='margin-top: 0.8rem; border-top: 1px solid rgba(255,255,255,0.08); padding-top: 0.8rem;'></div>")
-                col_alt1, col_alt2 = st.columns(2)
-                with col_alt1:
-                    if st.button("📱 Phone SMS Login", key="btn_switch_phone", use_container_width=True):
-                        st.session_state["auth_mode"] = "phone"
+                # Ghost Continue as Guest
+                if st.button("Continue as Guest", key="btn_auth_guest_preview", use_container_width=True):
+                    login_as_guest()
+                    if on_navigate_home:
+                        on_navigate_home()
+                    else:
+                        st.session_state["pending_nav"] = "🏠 Home / Discovery"
                         st.rerun()
-                with col_alt2:
-                    if st.button("⚡ Guest Preview →", key="btn_auth_guest_preview", use_container_width=True):
-                        login_as_guest()
-                        if on_navigate_home:
-                            on_navigate_home()
-                        else:
-                            st.session_state["pending_nav"] = "🏠 Home / Discovery"
-                            st.rerun()
+
+                _render_html("<div style='height: 0.5rem;'></div>")
+
+                # Text links: Forgot password? & Create account
+                col_f, col_c = st.columns(2)
+                with col_f:
+                    if st.button("Forgot password?", key="btn_toggle_forgot", use_container_width=True):
+                        st.session_state["auth_mode"] = "forgot"
+                        st.rerun()
+                with col_c:
+                    if st.button("Create account", key="btn_goto_signup", use_container_width=True):
+                        st.session_state["auth_mode"] = "signup"
+                        st.rerun()
+
+                if st.button("📱 Phone SMS Login", key="btn_switch_phone", use_container_width=True):
+                    st.session_state["auth_mode"] = "phone"
+                    st.rerun()
 
             # ------------------------------------------------
             # 1B. 2-STEP VERIFICATION OTP SCREEN
@@ -1806,3 +1646,9 @@ def render_auth_interface(on_navigate_home=None) -> None:
                     "Raw OTPs and passwords are never logged, stored in plaintext, or transmitted to third parties. "
                     "Session events are recorded in local privacy-preserving audit logs with 16-character SHA-256 pseudonymized identifiers."
                 )
+
+        _render_html("""
+        <div style="text-align: center; font-size: 0.78rem; color: #8A8F98; margin-top: 0.85rem; line-height: 1.4;">
+            Passwords are salted and hashed (PBKDF2).
+        </div>
+        """)

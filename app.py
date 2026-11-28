@@ -8,6 +8,8 @@ benchmark model evaluation metrics, and full access to the original ReviewLens A
 """
 
 import sys
+import os
+import re
 from pathlib import Path
 import json
 import html

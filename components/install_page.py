@@ -62,7 +62,6 @@ def render_install_page(app_url: str, pwa_shell_url: Optional[str] = None) -> No
         pwa_shell_url = get_pwa_shell_url(default_app_url=raw_app_url)
 
     safe_app_url = html.escape(raw_app_url, quote=True)
-    safe_pwa_url = html.escape(str(pwa_shell_url).strip(), quote=True)
 
     # ------------------------------------------------------------------
     # 1. HERO TITLE & VALUE PROPOSITION
