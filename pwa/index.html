@@ -2,142 +2,497 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>ReviewLens | Smart Shopping & Review Intelligence</title>
-  <link rel="manifest" href="manifest.webmanifest">
-  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
-  <link rel="apple-touch-icon" href="icons/icon-192.png">
-  <meta name="theme-color" content="#07051A">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>ReviewLens</title>
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#0E0B1F" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#0E0B1F">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="ReviewLens">
+
   <style>
+    :root {
+      --bg: #0E0B1F;
+      --panel: #16122E;
+      --panel-2: #1D1840;
+      --border: rgba(255, 255, 255, 0.12);
+      --text: #F5F4FF;
+      --muted: #B4B0CC;
+      --accent: #9B5CFF;
+      --accent-2: #7138F5;
+      --pos: #34D399;
+      --neg: #F87171;
+    }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     html, body {
       width: 100%;
       height: 100%;
+      height: 100dvh;
       overflow: hidden;
-      background: #07051A;
-      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
     }
-    #top-bar {
-      height: 48px;
-      background: linear-gradient(90deg, #09071A 0%, #15102E 100%);
-      border-bottom: 1px solid rgba(155, 92, 255, 0.25);
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 0 16px;
-      color: #FFFFFF;
-      z-index: 100;
+
+    #app-container {
+      width: 100%;
+      height: 100%;
+      height: 100dvh;
+      position: relative;
+      overflow: hidden;
     }
-    .brand {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      font-weight: 800;
-      font-size: 16px;
+
+    #app-frame {
+      width: 100%;
+      height: 100%;
+      height: 100dvh;
+      border: none;
+      display: block;
+      background-color: var(--bg);
     }
-    .brand-icon {
-      width: 26px;
-      height: 26px;
-      border-radius: 7px;
-      background: linear-gradient(135deg, #7138F5 0%, #9B5CFF 100%);
+
+    /* Splash Screen */
+    #splash-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      background-color: var(--bg);
       display: flex;
+      flex-direction: column;
       align-items: center;
       justify-content: center;
-      font-size: 13px;
+      padding: 1.5rem;
+      text-align: center;
+      transition: opacity 0.35s ease, visibility 0.35s ease;
     }
-    .install-btn {
-      background: linear-gradient(135deg, #7138F5 0%, #9B5CFF 100%);
+    #splash-screen.fade-out {
+      opacity: 0;
+      visibility: hidden;
+    }
+    .splash-logo {
+      width: 72px;
+      height: 72px;
+      margin-bottom: 1.25rem;
+      border-radius: 18px;
+      box-shadow: 0 0 35px rgba(155, 92, 255, 0.35);
+    }
+    .splash-title {
+      font-size: 1.4rem;
+      font-weight: 700;
+      margin-bottom: 0.35rem;
+      letter-spacing: -0.02em;
+    }
+    .splash-title span {
+      color: var(--accent);
+    }
+    .splash-subtitle {
+      font-size: 0.9rem;
+      color: var(--muted);
+      margin-bottom: 1.5rem;
+    }
+    .spinner {
+      width: 42px;
+      height: 42px;
+      border: 3px solid rgba(155, 92, 255, 0.2);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 0.85s linear infinite;
+    }
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    /* Timeout Rescue Box */
+    #timeout-box {
+      display: none;
+      margin-top: 1.5rem;
+      max-width: 380px;
+      padding: 1rem 1.25rem;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.36);
+    }
+    #timeout-box p {
+      font-size: 0.88rem;
+      color: var(--muted);
+      line-height: 1.5;
+      margin-bottom: 1rem;
+    }
+    .timeout-actions {
+      display: flex;
+      gap: 0.65rem;
+      justify-content: center;
+    }
+    .btn {
+      padding: 0.55rem 1.1rem;
+      border-radius: 8px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+      border: none;
+      transition: all 0.2s ease;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+    }
+    .btn-primary {
+      background: var(--accent);
+      color: #FFFFFF;
+    }
+    .btn-primary:hover {
+      background: var(--accent-2);
+    }
+    .btn-secondary {
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    .btn-secondary:hover {
+      background: rgba(255, 255, 255, 0.08);
+    }
+
+    /* Top-right "Open in browser" button */
+    #open-browser-btn {
+      position: fixed;
+      top: calc(env(safe-area-inset-top, 0px) + 10px);
+      right: calc(env(safe-area-inset-right, 0px) + 12px);
+      z-index: 1000;
+      background: rgba(22, 18, 46, 0.82);
+      backdrop-filter: blur(8px);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      padding: 6px 10px;
+      border-radius: 20px;
+      font-size: 0.76rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      text-decoration: none;
+      transition: all 0.2s ease;
+    }
+    #open-browser-btn:hover {
+      color: var(--text);
+      border-color: rgba(155, 92, 255, 0.4);
+    }
+
+    /* Bottom-left Offline chip */
+    #offline-chip {
+      position: fixed;
+      bottom: calc(env(safe-area-inset-bottom, 0px) + 12px);
+      left: calc(env(safe-area-inset-left, 0px) + 12px);
+      z-index: 1000;
+      background: rgba(248, 113, 113, 0.16);
+      border: 1px solid rgba(248, 113, 113, 0.4);
+      color: var(--neg);
+      padding: 5px 10px;
+      border-radius: 16px;
+      font-size: 0.74rem;
+      font-weight: 700;
+      display: none;
+      align-items: center;
+      gap: 5px;
+      backdrop-filter: blur(6px);
+    }
+
+    /* Floating Install button */
+    #install-btn {
+      position: fixed;
+      bottom: calc(env(safe-area-inset-bottom, 0px) + 14px);
+      right: calc(env(safe-area-inset-right, 0px) + 14px);
+      z-index: 1000;
+      background: var(--accent);
       color: #FFFFFF;
       border: none;
-      border-radius: 16px;
-      padding: 6px 14px;
-      font-size: 12px;
+      padding: 9px 16px;
+      border-radius: 24px;
+      font-size: 0.84rem;
       font-weight: 700;
       cursor: pointer;
       display: none;
       align-items: center;
       gap: 6px;
+      box-shadow: 0 4px 20px rgba(155, 92, 255, 0.45);
       transition: all 0.2s ease;
     }
-    .install-btn:hover {
-      box-shadow: 0 0 12px rgba(155, 92, 255, 0.6);
+    #install-btn:hover {
+      background: var(--accent-2);
+      transform: translateY(-1px);
     }
-    #app-frame {
-      width: 100%;
-      height: calc(100% - 48px);
-      border: none;
-      background: #07051A;
-    }
-    #offline-banner {
+
+    /* iOS Safari Add to Home Screen tip */
+    #ios-tip {
+      position: fixed;
+      bottom: calc(env(safe-area-inset-bottom, 0px) + 12px);
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 1001;
+      width: calc(100% - 24px);
+      max-width: 420px;
+      background: var(--panel);
+      border: 1px solid rgba(155, 92, 255, 0.35);
+      border-radius: 12px;
+      padding: 0.85rem 1rem;
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
       display: none;
-      background: #EF4444;
-      color: white;
-      text-align: center;
-      padding: 8px;
-      font-size: 13px;
-      font-weight: 600;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+    }
+    .ios-tip-text {
+      font-size: 0.82rem;
+      color: var(--text);
+      line-height: 1.4;
+    }
+    .ios-tip-close {
+      background: none;
+      border: none;
+      color: var(--muted);
+      font-size: 1.1rem;
+      cursor: pointer;
+      padding: 4px;
+    }
+
+    /* Update toast */
+    #update-toast {
+      position: fixed;
+      bottom: calc(env(safe-area-inset-bottom, 0px) + 16px);
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 1002;
+      background: var(--panel-2);
+      border: 1px solid var(--accent);
+      color: var(--text);
+      padding: 8px 16px;
+      border-radius: 24px;
+      font-size: 0.82rem;
+      display: none;
+      align-items: center;
+      gap: 10px;
+      box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45);
+    }
+    #update-toast button {
+      background: var(--accent);
+      color: #FFFFFF;
+      border: none;
+      padding: 4px 10px;
+      border-radius: 14px;
+      font-size: 0.76rem;
+      font-weight: 700;
+      cursor: pointer;
     }
   </style>
 </head>
 <body>
-  <div id="offline-banner">⚠️ You are offline. Live review analytics are unavailable.</div>
-  <div id="top-bar">
-    <div class="brand">
-      <div class="brand-icon">★</div>
-      <div>Review<span style="color: #9B5CFF;">Lens</span></div>
+  <div id="splash-screen">
+    <img src="./icons/icon-192.png" alt="ReviewLens" class="splash-logo">
+    <h1 class="splash-title">Review<span>Lens</span></h1>
+    <p class="splash-subtitle">Connecting to live NLP intelligence...</p>
+    <div class="spinner"></div>
+
+    <div id="timeout-box">
+      <p>Free hosting may take ~30 s to wake up from idle sleep.</p>
+      <div class="timeout-actions">
+        <button id="retry-btn" class="btn btn-secondary">🔄 Retry</button>
+        <a id="open-full-btn" href="#" target="_blank" class="btn btn-primary">🚀 Open full app</a>
+      </div>
     </div>
-    <button id="install-btn" class="install-btn">📲 Install App</button>
   </div>
-  <iframe id="app-frame" src="about:blank" title="ReviewLens Application"></iframe>
 
-  <script src="config.js"></script>
+  <div id="app-container">
+    <iframe
+      id="app-frame"
+      src="about:blank"
+      title="ReviewLens NLP Platform"
+      allow="clipboard-write; fullscreen"
+      sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-downloads allow-modals">
+    </iframe>
+  </div>
+
+  <a id="open-browser-btn" href="#" target="_blank" title="Open directly in browser">
+    <span>Open in browser ↗</span>
+  </a>
+
+  <div id="offline-chip">⚠️ Offline</div>
+
+  <button id="install-btn">📲 Install app</button>
+
+  <div id="ios-tip">
+    <div class="ios-tip-text">
+      📱 Install ReviewLens on iPhone: tap <strong>Share</strong> (bottom bar), then <strong>"Add to Home Screen"</strong>.
+    </div>
+    <button id="ios-tip-close" class="ios-tip-close" aria-label="Dismiss">✕</button>
+  </div>
+
+  <div id="update-toast">
+    <span>New version available</span>
+    <button id="refresh-sw-btn">Refresh</button>
+  </div>
+
+  <!-- Load PWA target configuration with network-first priority -->
+  <script src="./config.js"></script>
   <script>
-    // Set iframe target from config.js
-    const frame = document.getElementById('app-frame');
-    if (typeof APP_URL !== 'undefined' && APP_URL) {
-      frame.src = APP_URL;
-    } else {
-      frame.src = "https://share.streamlit.io/vinayvardhan224/reviewlens";
-    }
-
-    // Register Service Worker
-    if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('./sw.js').catch(err => {
-        console.warn('SW registration skipped:', err);
-      });
-    }
-
-    // PWA Install Prompt Handler
-    let deferredPrompt;
-    const installBtn = document.getElementById('install-btn');
-    window.addEventListener('beforeinstallprompt', (e) => {
-      e.preventDefault();
-      deferredPrompt = e;
-      installBtn.style.display = 'inline-flex';
-    });
-
-    installBtn.addEventListener('click', async () => {
-      if (deferredPrompt) {
-        deferredPrompt.prompt();
-        const { outcome } = await deferredPrompt.userChoice;
-        if (outcome === 'accepted') {
-          installBtn.style.display = 'none';
-        }
-        deferredPrompt = null;
+    (function() {
+      // 1. Resolve Application URL safely
+      let resolvedAppUrl = "https://reviewlens.streamlit.app";
+      if (typeof APP_URL !== "undefined" && APP_URL && !APP_URL.includes("YOUR-APP")) {
+        resolvedAppUrl = APP_URL.trim();
       }
-    });
 
-    // Offline / Online Status Detection
-    const offlineBanner = document.getElementById('offline-banner');
-    window.addEventListener('offline', () => {
-      offlineBanner.style.display = 'block';
-    });
-    window.addEventListener('online', () => {
-      offlineBanner.style.display = 'none';
-    });
+      // Format URL for clean full-screen embedding in Streamlit
+      let embedUrl = resolvedAppUrl;
+      if (!embedUrl.includes("embed=true")) {
+        embedUrl += (embedUrl.includes("?") ? "&" : "?") + "embed=true";
+      }
+
+      const frame = document.getElementById("app-frame");
+      const splash = document.getElementById("splash-screen");
+      const timeoutBox = document.getElementById("timeout-box");
+      const openBrowserBtn = document.getElementById("open-browser-btn");
+      const openFullBtn = document.getElementById("open-full-btn");
+      const retryBtn = document.getElementById("retry-btn");
+
+      // Bind direct links
+      openBrowserBtn.href = resolvedAppUrl;
+      openFullBtn.href = resolvedAppUrl;
+
+      // Load the Streamlit app in iframe
+      frame.src = embedUrl;
+
+      // Dismiss splash when iframe finishes loading
+      let hasLoaded = false;
+      frame.addEventListener("load", function() {
+        // Streamlit about:blank check
+        if (frame.src && frame.src !== "about:blank") {
+          hasLoaded = true;
+          splash.classList.add("fade-out");
+          setTimeout(() => { splash.style.display = "none"; }, 350);
+        }
+      });
+
+      // 20-second timeout rescue message
+      const timeoutTimer = setTimeout(function() {
+        if (!hasLoaded) {
+          timeoutBox.style.display = "block";
+        }
+      }, 20000);
+
+      // Retry button reloads iframe
+      retryBtn.addEventListener("click", function() {
+        timeoutBox.style.display = "none";
+        frame.src = embedUrl;
+      });
+
+      // 2. Offline / Online Status Chip
+      const offlineChip = document.getElementById("offline-chip");
+      function updateOnlineStatus() {
+        if (navigator.onLine === false) {
+          offlineChip.style.display = "inline-flex";
+        } else {
+          offlineChip.style.display = "none";
+        }
+      }
+      window.addEventListener("online", updateOnlineStatus);
+      window.addEventListener("offline", updateOnlineStatus);
+      updateOnlineStatus();
+
+      // 3. PWA Install Button (capture beforeinstallprompt)
+      let deferredPrompt = null;
+      const installBtn = document.getElementById("install-btn");
+      const isStandalone = window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
+
+      if (!isStandalone) {
+        window.addEventListener("beforeinstallprompt", function(e) {
+          e.preventDefault();
+          deferredPrompt = e;
+          installBtn.style.display = "inline-flex";
+        });
+
+        installBtn.addEventListener("click", async function() {
+          if (deferredPrompt) {
+            deferredPrompt.prompt();
+            const choiceResult = await deferredPrompt.userChoice;
+            if (choiceResult && choiceResult.outcome === "accepted") {
+              installBtn.style.display = "none";
+            }
+            deferredPrompt = null;
+          }
+        });
+
+        window.addEventListener("appinstalled", function() {
+          installBtn.style.display = "none";
+          deferredPrompt = null;
+        });
+
+        // 4. iOS Safari Add to Home Screen tip
+        const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent.toLowerCase()) && !window.MSStream;
+        if (isIOS) {
+          let dismissed = false;
+          try {
+            dismissed = localStorage.getItem("reviewlens_ios_tip_dismissed") === "true";
+          } catch(e) {}
+
+          if (!dismissed) {
+            const iosTip = document.getElementById("ios-tip");
+            const iosTipClose = document.getElementById("ios-tip-close");
+            iosTip.style.display = "flex";
+
+            iosTipClose.addEventListener("click", function() {
+              iosTip.style.display = "none";
+              try {
+                localStorage.setItem("reviewlens_ios_tip_dismissed", "true");
+              } catch(e) {}
+            });
+          }
+        }
+      }
+
+      // 5. Register Service Worker with relative scope
+      if ("serviceWorker" in navigator) {
+        let newWorker;
+        const updateToast = document.getElementById("update-toast");
+        const refreshBtn = document.getElementById("refresh-sw-btn");
+
+        refreshBtn.addEventListener("click", function() {
+          if (newWorker) {
+            newWorker.postMessage({ type: "SKIP_WAITING" });
+          }
+          window.location.reload();
+        });
+
+        navigator.serviceWorker.register("./sw.js", { scope: "./" })
+          .then(function(reg) {
+            reg.addEventListener("updatefound", function() {
+              newWorker = reg.installing;
+              if (newWorker) {
+                newWorker.addEventListener("statechange", function() {
+                  if (newWorker.state === "installed" && navigator.serviceWorker.controller) {
+                    updateToast.style.display = "inline-flex";
+                  }
+                });
+              }
+            });
+          })
+          .catch(function(err) {
+            console.warn("ReviewLens PWA ServiceWorker registration failed:", err);
+          });
+
+        let refreshing = false;
+        navigator.serviceWorker.addEventListener("controllerchange", function() {
+          if (!refreshing) {
+            refreshing = true;
+            window.location.reload();
+          }
+        });
+      }
+    })();
   </script>
 </body>
 </html>
