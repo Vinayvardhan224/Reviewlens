@@ -89,7 +89,13 @@ from components.header import render_header
 from components.product_card import render_product_card
 from components.filters import render_sidebar_filters, apply_filters
 from components.landing import render_landing
-from components.highlight import highlight_review_html, top_drivers
+try:
+    from components.highlight import highlight_review_html, top_drivers
+    HAS_HIGHLIGHT = True
+except ImportError:
+    highlight_review_html = None
+    top_drivers = None
+    HAS_HIGHLIGHT = False
 from components.charts import (
     create_sentiment_donut_chart,
     create_aspect_breakdown_bar_chart,
@@ -1536,15 +1542,17 @@ elif st.session_state["nav_view"] == "🧪 Live Review Analyzer":
                 """)
 
             # Explainability: Word-level sentiment highlighting & evidence drivers
-            st.markdown("#### 🖍️ Why this score? (word-level evidence)")
-            lex = get_lexicon()
-            st.markdown(highlight_review_html(input_text, lex), unsafe_allow_html=True)
-            pos_w, neg_w = top_drivers(input_text, lex)
-            if pos_w or neg_w:
-                st.caption(
-                    "Top positive: " + (", ".join(f"`{w}`" for w, _ in pos_w) or "none")
-                    + "  |  Top negative: " + (", ".join(f"`{w}`" for w, _ in neg_w) or "none")
-                )
+            if HAS_HIGHLIGHT and highlight_review_html and top_drivers:
+                st.markdown("#### 🖍️ Why this score? (word-level evidence)")
+                lex = get_lexicon()
+                st.markdown(highlight_review_html(input_text, lex), unsafe_allow_html=True)
+                pos_w, neg_w = top_drivers(input_text, lex, k=5)
+                if pos_w or neg_w:
+                    esc_pos = ", ".join(f"`{html.escape(w)}`" for w, _ in pos_w) if pos_w else "none"
+                    esc_neg = ", ".join(f"`{html.escape(w)}`" for w, _ in neg_w) if neg_w else "none"
+                    st.caption(
+                        f"**Top 5 Positive Drivers:** {esc_pos} &nbsp;|&nbsp; **Top 5 Negative Drivers:** {esc_neg}"
+                    )
 
             # Anomaly alert callout if present
             if diag_res["anomaly"]["is_anomaly"]:
