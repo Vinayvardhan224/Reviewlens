@@ -574,3 +574,35 @@ def evaluate_error_analysis() -> List[Dict[str, Any]]:
             "failure_reason": "Compound nouns like 'speaker phone' can trigger multiple conflicting aspect taxonomies without dependency chunking."
         }
     ]
+
+
+SYSTEM_LIMITATIONS: List[Dict[str, str]] = [
+    {
+        "title": "Small Demo Data",
+        "description": "Demonstration catalogue uses a curated sample (n=101) alongside UCSD Amazon benchmark (n=997); statistical significance is constrained on rare product variants."
+    },
+    {
+        "title": "English Language Only",
+        "description": "Lexicons and dependency parsing models operate strictly on English syntax; multilingual reviews require prior machine translation."
+    },
+    {
+        "title": "SST-2 Movie Domain Shift",
+        "description": "Public GLUE SST-2 benchmark evaluates movie review sentences; lexical sentiment nuances differ from consumer tech specifications."
+    },
+    {
+        "title": "DistilBERT Metric as Published Reference",
+        "description": "Transformer accuracy (92.7%) is an official GLUE benchmark reference metric from literature, not an in-process real-time inference loop."
+    },
+    {
+        "title": "VADER Neutral Sensitivity",
+        "description": "Lexicon-based scoring has lower recall on neutral text without polarized adjectives (neutral F1 ~0.33), sometimes tipping slightly positive or negative."
+    },
+    {
+        "title": "Aspect Extraction Precision",
+        "description": "Syntactic dependency aspect parsing achieves high recall (~89.7%) but moderate precision (~54.5%), occasionally extracting generic product nouns."
+    },
+    {
+        "title": "Spam Model Hotel Domain Shift",
+        "description": "The supervised deceptive review model was trained on the Ott et al. (ACL 2011) hotel corpus; accuracy on Amazon electronics reviews will be lower due to vocabulary domain shift."
+    }
+]

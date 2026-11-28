@@ -202,6 +202,33 @@ class TestEvaluationAndTopics(unittest.TestCase):
         self.assertNotIn("Performance", con_aspects)
         self.assertIn("Charging", con_aspects)
 
+    def test_system_limitations_honesty(self):
+        """Verifies SYSTEM_LIMITATIONS covers all 7 honesty and methodology requirements."""
+        from modules.evaluation import SYSTEM_LIMITATIONS
+        self.assertIsInstance(SYSTEM_LIMITATIONS, list)
+        self.assertGreaterEqual(len(SYSTEM_LIMITATIONS), 7)
+
+        all_text = " ".join([f"{item['title']} {item['description']}".lower() for item in SYSTEM_LIMITATIONS])
+
+        # 1. small demo data
+        self.assertIn("small demo data", all_text)
+        # 2. english only
+        self.assertIn("english", all_text)
+        # 3. sst-2 movie reviews
+        self.assertIn("sst-2", all_text)
+        self.assertIn("movie", all_text)
+        # 4. distilbert as published reference
+        self.assertIn("distilbert", all_text)
+        self.assertIn("published reference", all_text)
+        # 5. neutral class weak for vader
+        self.assertIn("neutral", all_text)
+        self.assertIn("vader", all_text)
+        # 6. aspect precision ~54.5%
+        self.assertIn("54.5%", all_text)
+        # 7. fake-review model trained on hotel reviews (domain shift)
+        self.assertIn("hotel", all_text)
+        self.assertIn("domain shift", all_text)
+
 
 if __name__ == "__main__":
     unittest.main()

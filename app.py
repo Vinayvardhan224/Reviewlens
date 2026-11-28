@@ -59,7 +59,8 @@ try:
         evaluate_real_amazon_reviews,
         evaluate_error_analysis,
         BENCHMARK_DATASET,
-        EVALUATION_METHODOLOGY_DISCLOSURE
+        EVALUATION_METHODOLOGY_DISCLOSURE,
+        SYSTEM_LIMITATIONS
     )
 except ImportError:
     import importlib
@@ -76,7 +77,8 @@ except ImportError:
         evaluate_real_amazon_reviews,
         evaluate_error_analysis,
         BENCHMARK_DATASET,
-        EVALUATION_METHODOLOGY_DISCLOSURE
+        EVALUATION_METHODOLOGY_DISCLOSURE,
+        SYSTEM_LIMITATIONS
     )
 from modules.live_analyzer import analyze_custom_review
 from modules.review_qa import answer_product_review_question
@@ -2563,18 +2565,16 @@ elif st.session_state["nav_view"] == "📈 Model Evaluation & Benchmarks":
     # 9. System Limitations & Academic Disclosures
     st.markdown("---")
     st.markdown("### 9. System Limitations & Academic Disclosures")
-    render_html_block("""
+    limitations_items_html = "".join([
+        f"<li><b>{html.escape(item['title'])}:</b> {html.escape(item['description'])}</li>"
+        for item in SYSTEM_LIMITATIONS
+    ])
+    render_html_block(f"""
     <div class="rl-glass-strong">
-        <div class="rl-tile-title" style="color: #FBBF24;">⚠️ System Limitations & Known Constraints</div>
-        <div style="font-size: 0.9rem; line-height: 1.6; color: #F1F5F9;">
+        <div class="rl-tile-title" style="color: var(--mixed);">⚠️ Limitations & Known Constraints</div>
+        <div style="font-size: 0.9rem; line-height: 1.6; color: var(--text);">
             <ul style="margin: 0.4rem 0 0 1.2rem; padding: 0;">
-                <li><b>Small Demo Dataset:</b> Demonstration catalogue uses a curated sample (n=101) alongside UCSD Amazon benchmark (n=997); statistical significance is constrained on rare product variants.</li>
-                <li><b>English Language Only:</b> Lexicons and dependency parsing models operate strictly on English syntax; multilingual reviews require prior machine translation.</li>
-                <li><b>SST-2 Movie Domain Shift:</b> Public GLUE SST-2 benchmark evaluates movie review sentences; lexical sentiment nuances differ from consumer tech specifications.</li>
-                <li><b>DistilBERT Metric as Published Reference:</b> Transformer accuracy (92.7%) is an official GLUE benchmark reference metric from literature, not an in-process real-time inference loop.</li>
-                <li><b>VADER Neutral Sensitivity:</b> Lexicon-based scoring has lower recall on neutral text without polarized adjectives (neutral F1 ~0.33), sometimes tipping slightly positive or negative.</li>
-                <li><b>Aspect Extraction Precision:</b> Syntactic dependency aspect parsing achieves high recall (~89.7%) but moderate precision (~54.5%), occasionally extracting generic product nouns.</li>
-                <li><b>Spam Domain Shift:</b> The supervised deceptive review model was trained on the Ott et al. (ACL 2011) hotel corpus; accuracy on Amazon electronics reviews will be lower due to vocabulary domain shift.</li>
+                {limitations_items_html}
             </ul>
         </div>
     </div>
