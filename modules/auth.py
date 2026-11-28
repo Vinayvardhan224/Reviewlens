@@ -1008,7 +1008,7 @@ def render_auth_interface(on_navigate_home=None) -> None:
                 <div style="width: 54px; height: 54px; border-radius: 50%; background: var(--panel-2); border: 1px solid var(--border-strong); display: flex; align-items: center; justify-content: center; font-size: 1.8rem; margin: 0 auto 1rem auto; color: var(--accent);">
                     👤
                 </div>
-                <h3 style="font-size: 1.4rem; font-weight: 700; color: var(--text); margin: 0 0 0.5rem 0;">You are browsing as a guest</h3>
+                <h3 style="font-size: 1.4rem; font-weight: 700; color: var(--text); margin: 0 0 0.5rem 0;">You're browsing as a guest</h3>
                 <p style="color: var(--muted); font-size: 0.92rem; line-height: 1.55; margin: 0 0 1.5rem 0;">
                     Sign in to your ReviewLens account to synchronize comparison trays, set custom aspect weights, and export verified intelligence reports.
                 </p>
@@ -1016,7 +1016,7 @@ def render_auth_interface(on_navigate_home=None) -> None:
             """)
             cg1, cg2 = st.columns(2)
             with cg1:
-                if st.button("Sign In →", key="btn_guest_to_login", type="primary", use_container_width=True):
+                if st.button("Sign in", key="btn_guest_to_login", type="primary", use_container_width=True):
                     logout_user()
                     st.session_state["auth_mode"] = "login"
                     st.rerun()

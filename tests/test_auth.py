@@ -13,6 +13,7 @@ Verifies:
 
 import os
 import unittest
+from unittest import mock
 import hashlib
 import secrets
 import time
@@ -34,7 +35,8 @@ from modules.auth import (
     is_sms_configured,
     PBKDF2_ITERATIONS,
     _load_user_db,
-    _save_user_db
+    _save_user_db,
+    render_auth_interface
 )
 from modules.otp_email import send_forgot_password_otp, verify_email_otp
 
@@ -299,6 +301,36 @@ class TestAuthModule(unittest.TestCase):
         dup_res = register_user("Alice Direct", unique_email, "StrongPassword@123", "StrongPassword@123")
         self.assertFalse(dup_res["success"])
         self.assertIn("already exists", dup_res["message"].lower())
+
+    @mock.patch("streamlit.markdown")
+    @mock.patch("streamlit.columns")
+    @mock.patch("streamlit.button")
+    def test_guest_profile_view(self, mock_btn, mock_cols, mock_md):
+        """Verifies guest profile displays compact card and does not render landing/hero page."""
+        mock_col1 = mock.MagicMock()
+        mock_col2 = mock.MagicMock()
+        mock_cols.return_value = (mock_col1, mock_col2)
+        mock_btn.return_value = False
+
+        login_as_guest()
+        curr = get_current_user()
+        self.assertTrue(curr["authenticated"])
+        self.assertTrue(curr.get("is_guest") or curr.get("auth_method") == "guest")
+
+        render_auth_interface()
+
+        # Gather all markdown html rendered
+        md_calls = [c[0][0] for c in mock_md.call_args_list if c[0]]
+        full_html = " ".join(str(m) for m in md_calls)
+
+        self.assertIn("You're browsing as a guest", full_html)
+        self.assertNotIn("Decide with evidence", full_html)
+        self.assertNotIn("How it works", full_html)
+
+        # Check buttons created
+        btn_labels = [c[0][0] for c in mock_btn.call_args_list if c[0]]
+        self.assertIn("Sign in", btn_labels)
+        self.assertIn("Create account", btn_labels)
 
 
 if __name__ == "__main__":
