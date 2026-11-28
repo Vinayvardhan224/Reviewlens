@@ -137,12 +137,12 @@ inject_theme()
 # Render DEMO MODE banner if active
 if is_demo_mode_enabled():
     st.markdown("""
-    <div style="background: rgba(245, 158, 11, 0.18); border: 1px solid rgba(245, 158, 11, 0.5); border-radius: 12px; padding: 0.6rem 1.2rem; margin-bottom: 1rem; display: flex; align-items: center; justify-content: space-between; color: #FCD34D;">
+    <div style="background: rgba(245, 158, 11, 0.15); border: 1px solid rgba(245, 158, 11, 0.4); border-radius: 12px; padding: 0.6rem 1.2rem; margin-bottom: 1rem; display: flex; align-items: center; justify-content: space-between; color: var(--mixed);">
         <div style="display: flex; align-items: center; gap: 0.6rem; font-weight: 700; font-size: 0.88rem;">
             <span>⚡ DEMO MODE ACTIVE</span>
-            <span style="font-weight: 400; font-size: 0.8rem; color: #FDE68A;">— Sandboxed evaluation mode. Mock OTP bypass enabled for demo accounts only.</span>
+            <span style="font-weight: 400; font-size: 0.8rem; color: var(--text);">— Sandboxed evaluation mode. Mock OTP bypass enabled for demo accounts only.</span>
         </div>
-        <span style="background: rgba(245, 158, 11, 0.3); padding: 2px 8px; border-radius: 6px; font-size: 0.72rem; font-weight: 700;">REVIEWLENS_DEMO_MODE=1</span>
+        <span style="background: rgba(245, 158, 11, 0.25); padding: 2px 8px; border-radius: 6px; font-size: 0.72rem; font-weight: 700;">REVIEWLENS_DEMO_MODE=1</span>
     </div>
     """, unsafe_allow_html=True)
 
@@ -305,7 +305,11 @@ esc_u_badge = html.escape(str(current_user.get("tier_badge", "🛡️ Verified")
 
 # 1. ReviewLens Sidebar Workspace Header
 st.sidebar.markdown("""
-<div style="padding: 0.1rem 0.2rem 0.5rem 0.2rem; border-bottom: 1px solid var(--border); margin-bottom: 0.75rem;">
+<div style="padding: 0.2rem 0.2rem 0.6rem 0.2rem; border-bottom: 1px solid var(--border); margin-bottom: 0.75rem;">
+    <div class="rl-top-bar-brand" style="margin-bottom: 0.4rem;" aria-label="ReviewLens">
+        <div class="rl-star-logo">★</div>
+        <div class="rl-brand-name">Review<span>Lens</span></div>
+    </div>
     <div style="font-size: 11px; font-weight: 700; color: var(--faint); text-transform: uppercase; letter-spacing: 0.08em;">
         WORKSPACE
     </div>
@@ -315,11 +319,11 @@ st.sidebar.markdown("""
 # 2. Authenticated User Profile Card (Rendered directly in Sidebar)
 st.sidebar.markdown(f"""
 <div class="rl-glass" style="padding: 0.75rem 0.85rem; margin-bottom: 0.75rem; display: flex; align-items: center; gap: 0.75rem;">
-    <div style="width: 36px; height: 36px; border-radius: 50%; background: linear-gradient(135deg, var(--accent-2) 0%, var(--accent) 100%); color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 1rem; box-shadow: 0 0 12px rgba(155, 92, 255, 0.4);">
+    <div style="width: 36px; height: 36px; border-radius: 50%; background: linear-gradient(135deg, var(--accent-2) 0%, var(--accent) 100%); color: var(--text); display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 1rem; box-shadow: 0 0 12px rgba(155, 92, 255, 0.4);">
         {current_user.get('avatar_letter', 'U')}
     </div>
     <div style="flex: 1; overflow: hidden;">
-        <div style="font-weight: 700; font-size: 0.9rem; color: #FFFFFF; white-space: nowrap; text-overflow: ellipsis; overflow: hidden;">{esc_u_name}</div>
+        <div style="font-weight: 700; font-size: 0.9rem; color: var(--text); white-space: nowrap; text-overflow: ellipsis; overflow: hidden;">{esc_u_name}</div>
         <div style="font-size: 0.74rem; color: var(--pos); font-weight: 600;">{esc_u_badge}</div>
     </div>
 </div>
@@ -342,7 +346,7 @@ else:
             logout_user()
             navigate_to("🔍 Review Intelligence")
 
-st.sidebar.markdown("<div style='margin-top: 0.8rem; border-top: 1px solid rgba(255,255,255,0.08); padding-top: 0.8rem;'></div>", unsafe_allow_html=True)
+st.sidebar.markdown("<div style='margin-top: 0.8rem; border-top: 1px solid var(--border); padding-top: 0.8rem;'></div>", unsafe_allow_html=True)
 
 # Maintain NAV_OPTIONS alias
 NAV_OPTIONS = ALL_NAV_VIEWS
@@ -352,14 +356,14 @@ if current_view == "🏠 Home / Discovery":
     current_view = "🏠 Product Explorer & Storefront"
 
 # 1. ANALYZE Group
-st.sidebar.markdown("<div style='font-size: 0.72rem; font-weight: 800; color: #9B5CFF; letter-spacing: 0.08em; margin: 0.4rem 0 0.2rem 0;'>ANALYZE</div>", unsafe_allow_html=True)
+st.sidebar.markdown("<div style='font-size: 0.72rem; font-weight: 800; color: var(--accent); letter-spacing: 0.08em; margin: 0.4rem 0 0.2rem 0;'>ANALYZE</div>", unsafe_allow_html=True)
 for item in NAV_GROUPS["ANALYZE"]:
     is_active = (current_view == item)
     if st.sidebar.button(item, key=f"nav_btn_{item}", type="primary" if is_active else "secondary", use_container_width=True):
         navigate_to(item)
 
 # 2. COMPARE Group
-st.sidebar.markdown("<div style='font-size: 0.72rem; font-weight: 800; color: #22D3EE; letter-spacing: 0.08em; margin: 0.6rem 0 0.2rem 0;'>COMPARE</div>", unsafe_allow_html=True)
+st.sidebar.markdown("<div style='font-size: 0.72rem; font-weight: 800; color: var(--cyan); letter-spacing: 0.08em; margin: 0.6rem 0 0.2rem 0;'>COMPARE</div>", unsafe_allow_html=True)
 for item in NAV_GROUPS["COMPARE"]:
     is_active = (current_view == item)
     if st.sidebar.button(item, key=f"nav_btn_{item}", type="primary" if is_active else "secondary", use_container_width=True):
@@ -2712,23 +2716,24 @@ elif st.session_state["nav_view"] == "📲 Install App":
 # ==========================================
 st.markdown("<br><br>", unsafe_allow_html=True)
 render_html_block("""
-<div style="background: #0F172A; border-top: 2px solid #1E293B; border-radius: 12px; padding: 1.8rem 2rem; color: #94A3B8; font-size: 0.85rem; margin-top: 2rem;">
+<div class="rl-glass" style="border-top: 1px solid var(--border); border-radius: 12px; padding: 1.8rem 2rem; color: var(--muted); font-size: 0.85rem; margin-top: 2rem;">
     <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 1rem; margin-bottom: 1rem;">
         <div>
-            <div style="font-size: 1.15rem; font-weight: 800; color: #FFFFFF; margin-bottom: 0.2rem;">
-                Review<span style="color: #FF9900;">Lens</span> Smart Shopping Platform
+            <div class="rl-top-bar-brand" style="margin-bottom: 0.35rem;" aria-label="ReviewLens">
+                <div class="rl-star-logo">★</div>
+                <div class="rl-brand-name">Review<span>Lens</span></div>
             </div>
-            <div style="color: #64748B; font-size: 0.8rem;">
+            <div style="color: var(--muted); font-size: 0.8rem;">
                 Explainable Natural Language Processing & Aspect-Based Sentiment Analysis for Consumer Electronics
             </div>
         </div>
-        <div style="display: flex; gap: 1rem; align-items: center;">
-            <a href="https://github.com/Vinayvardhan224/Reviewlens" target="_blank" style="color: #FF9900; font-weight: 700; text-decoration: none;">GitHub Repository ↗</a>
-            <span style="color: #334155;">•</span>
-            <span style="background: rgba(37,99,235,0.2); color: #93C5FD; padding: 0.2rem 0.6rem; border-radius: 12px; font-size: 0.75rem;">🛡️ Data: prepared_demo</span>
+        <div style="display: flex; gap: 1.25rem; align-items: center;">
+            <a href="https://github.com/Vinayvardhan224/Reviewlens" target="_blank" style="color: var(--text); font-weight: 600; text-decoration: none; font-size: 0.86rem;">GitHub Repository ↗</a>
+            <span style="color: var(--border);">•</span>
+            <span style="background: rgba(34, 211, 238, 0.12); color: var(--cyan); padding: 0.2rem 0.6rem; border-radius: 12px; font-size: 0.75rem; font-weight: 600;">🛡️ Data: prepared_demo</span>
         </div>
     </div>
-    <div style="border-top: 1px solid #1E293B; padding-top: 0.8rem; font-size: 0.78rem; color: #64748B;">
+    <div style="border-top: 1px solid var(--border); padding-top: 0.8rem; font-size: 0.78rem; color: var(--faint);">
         Designed for academic research and rigorous consumer transparency. Outbound links connect directly to live search listings on Amazon India.
     </div>
 </div>

@@ -476,7 +476,7 @@ def get_theme_css(reduce_effects: bool = False) -> str:
             background: var(--panel-2) !important;
             border: 1px solid var(--border-strong) !important;
             border-left: 2px solid var(--accent) !important;
-            color: #FFFFFF !important;
+            color: var(--text) !important;
             font-weight: 600 !important;
         }}
 
@@ -485,7 +485,7 @@ def get_theme_css(reduce_effects: bool = False) -> str:
             background: var(--panel-2) !important;
             border: 1px solid var(--border-strong) !important;
             border-left: 2px solid var(--accent) !important;
-            color: #FFFFFF !important;
+            color: var(--text) !important;
             font-weight: 600 !important;
             box-shadow: none !important;
             min-height: 40px !important;
@@ -620,7 +620,7 @@ def get_theme_css(reduce_effects: bool = False) -> str:
             border-radius: var(--radius) var(--radius) 0 0 !important;
         }}
         div[data-baseweb="tab"][aria-selected="true"] {{
-            color: #FFFFFF !important;
+            color: var(--text) !important;
             border-bottom: 2px solid var(--accent) !important;
         }}
         div[data-testid="stDataFrame"], div[data-testid="stTable"] {{
@@ -635,7 +635,7 @@ def get_theme_css(reduce_effects: bool = False) -> str:
             padding: 0.85rem 1rem !important;
         }}
         div[data-testid="stMetricValue"] {{
-            color: #FFFFFF !important;
+            color: var(--text) !important;
             font-variant-numeric: tabular-nums !important;
         }}
         div[data-testid="stMetricLabel"] {{
@@ -643,6 +643,14 @@ def get_theme_css(reduce_effects: bool = False) -> str:
             text-transform: uppercase !important;
             font-size: 11px !important;
             letter-spacing: 0.08em !important;
+        }}
+        /* Plotly Containers (Transparent Background) */
+        div[data-testid="stPlotlyChart"],
+        .js-plotly-plot,
+        .plot-container,
+        .plotly {{
+            background: transparent !important;
+            background-color: transparent !important;
         }}
 
         /* ====================================================

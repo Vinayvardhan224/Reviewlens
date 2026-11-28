@@ -75,10 +75,10 @@ def highlight_review_html(text: str, lexicon: Dict[str, float], threshold: float
         parts.append(f'<span style="{style}" title="{html.escape(title)}">{esc}</span>')
     body = "".join(parts)
     return (
-        '<div style="line-height:2;font-size:1.02rem;color:#E2E8F0;background:rgba(22,17,46,.7);'
-        'border:1px solid rgba(155,92,255,.3);border-radius:14px;padding:16px 18px;white-space:pre-wrap;">'
+        '<div style="line-height:2;font-size:1.02rem;color:var(--text);background:var(--panel);'
+        'border:1px solid var(--border);border-radius:14px;padding:16px 18px;white-space:pre-wrap;">'
         f"{body}</div>"
-        '<div style="font-size:.76rem;color:#94A3B8;margin-top:6px;">'
+        '<div style="font-size:.76rem;color:var(--muted);margin-top:6px;">'
         f'<span style="color:{POS_COLOR}">&#9632;</span> positive &nbsp; '
         f'<span style="color:{NEG_COLOR}">&#9632;</span> negative &nbsp; '
         "dotted underline = flipped by a negation word</div>"

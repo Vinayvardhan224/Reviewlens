@@ -216,6 +216,26 @@ class TestThemeDesignSystem(unittest.TestCase):
             f"Found hardcoded hex in auth.py HTML element inline style: {auth_style_matches}"
         )
 
+    def test_sidebar_and_container_theme_rules(self):
+        """Verifies sidebar left-alignment, 40px height, active 2px accent border, and transparent containers."""
+        css = get_theme_css(reduce_effects=False)
+
+        # Sidebar styling rules
+        self.assertIn("section[data-testid=\"stSidebar\"]", css)
+        self.assertIn("min-height: 40px !important", css)
+        self.assertIn("border-left: 2px solid var(--accent) !important", css)
+        self.assertIn("var(--panel-2)", css)
+
+        # Streamlit container rules
+        self.assertIn("div[data-testid=\"stAppViewContainer\"]", css)
+        self.assertIn("section[data-testid=\"stMain\"]", css)
+        self.assertIn("header[data-testid=\"stHeader\"]", css)
+        self.assertIn("div[data-testid=\"stExpander\"]", css)
+        self.assertIn("div[data-testid=\"stMetric\"]", css)
+        self.assertIn("div[data-testid=\"stAlert\"]", css)
+        self.assertIn("div[data-testid=\"stDataFrame\"]", css)
+        self.assertIn(".js-plotly-plot", css)
+
     def test_smoke_imports_and_pyflakes_f821(self):
         """Smoke test that parses all project python files and validates zero undefined names (F821)."""
         import subprocess
