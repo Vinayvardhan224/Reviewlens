@@ -290,7 +290,7 @@ python -m unittest discover tests
 
 Expected output:
 ```
-Ran 179 tests in ~50.0s
+Ran 181 tests in ~55.0s
 
 OK
 ```
@@ -372,6 +372,25 @@ In accordance with transparent research practices, ReviewLens employs a comprehe
     - **Cross-Domain Fake Review Detection**: The statistical fake-review model is trained on 1,600 hotel reviews; e-commerce bot detection is augmented by multi-point heuristic rules (shouting, burst velocity, character loops, promotional phrases).
     - **Demo Dataset Scope**: Catalogue prices, product specs, and initial 101 storefront reviews are illustrative demonstrations (`prepared_demo`); real-world generalization is evaluated separately on the 997-review UCSD Amazon corpus and 1,600-review Ott et al. corpus.
     - **Authentication Sandbox**: Google OAuth and Twilio SMS OTP require production API credentials in `.streamlit/secrets.toml`; when unconfigured, the system strictly enforces email/password authentication without fabricated credentials.
+
+---
+
+## 📱 Android APK & Mobile Installation
+
+ReviewLens provides two dedicated native mobile installation pathways in addition to the desktop web interface:
+
+### 1. Progressive Web App (PWA)
+- Zero install footprint, cross-platform (Android Chrome, iOS Safari, Desktop Chrome/Edge/Brave).
+- Accessible via the **📲 Install App** sidebar view or the **📥 Download app** header button.
+- Supports full Google OAuth OIDC sign-in.
+
+### 2. Standalone Android APK (`.apk`)
+- **Capacitor Project**: Full native wrapper project located in `android/` with dark purple palette theme (`#0E0B1F`), native splash screen, and app icons.
+- **Build from Source**: Follow [android/README.md](file:///android/README.md) to build via Android Studio (`npm install && npx cap add android && npx cap sync`).
+- **Cloud-Based Build (Zero Setup)**: Follow [scripts/build_apk_help.md](file:///scripts/build_apk_help.md) to generate a Trusted Web Activity (TWA) package using PWABuilder.
+- **Direct Download Button**: Set `APK_URL` in `.streamlit/secrets.toml` to automatically display the **"Download APK"** button in the UI.
+- **Sideloading Notice**: Sideloaded APKs require enabling *"Install from unknown sources"*. For iPhone users, use Safari's *"Add to Home Screen"*.
+- **Authentication in WebView**: Standard WebViews disallow Google OAuth (`disallowed_useragent`); use Email OTP, SMS OTP, Password, or Guest access inside the APK.
 
 ---
 

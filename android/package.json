@@ -1,0 +1,24 @@
+{
+  "name": "reviewlens-android",
+  "version": "1.0.0",
+  "description": "Capacitor native Android wrapper for ReviewLens NLP Intelligence Platform",
+  "author": "ReviewLens Team",
+  "license": "MIT",
+  "scripts": {
+    "build": "echo \"ReviewLens web assets are hosted live remotely.\"",
+    "cap:add": "npx cap add android",
+    "cap:sync": "npx cap sync android",
+    "cap:open": "npx cap open android",
+    "cap:run": "npx cap run android",
+    "assets:generate": "npx @capacitor/assets generate --android"
+  },
+  "dependencies": {
+    "@capacitor/android": "^6.0.0",
+    "@capacitor/core": "^6.0.0",
+    "@capacitor/splash-screen": "^6.0.0"
+  },
+  "devDependencies": {
+    "@capacitor/assets": "^3.0.0",
+    "@capacitor/cli": "^6.0.0"
+  }
+}

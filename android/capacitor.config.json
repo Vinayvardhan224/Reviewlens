@@ -1,0 +1,29 @@
+{
+  "appId": "com.reviewlens.app",
+  "appName": "ReviewLens",
+  "webDir": "www",
+  "bundledWebRuntime": false,
+  "backgroundColor": "#0E0B1F",
+  "server": {
+    "url": "https://reviewlens.streamlit.app",
+    "cleartext": false
+  },
+  "android": {
+    "backgroundColor": "#0E0B1F",
+    "allowMixedContent": false,
+    "captureInput": true,
+    "webContentsDebuggingEnabled": false
+  },
+  "plugins": {
+    "SplashScreen": {
+      "launchShowDuration": 2000,
+      "launchAutoHide": true,
+      "backgroundColor": "#0E0B1F",
+      "androidSplashResourceName": "splash",
+      "androidScaleType": "CENTER_CROP",
+      "showSpinner": false,
+      "splashFullScreen": true,
+      "splashImmersive": true
+    }
+  }
+}

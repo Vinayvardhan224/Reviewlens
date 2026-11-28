@@ -67,7 +67,30 @@ def render_install_content(
 
     safe_app_url = html.escape(raw_app_url, quote=True)
 
-    # 1. Platform Tabs
+    # 1. Optional Android APK Sideload Section (rendered only when APK_URL secret is set)
+    release_apk_url = (get_secret("APK_URL") or "").strip()
+    if release_apk_url:
+        apk_card_html = """
+        <div style="margin-bottom: 0.5rem;">
+            <div class="rl-tile-title" style="color: var(--pos);">🤖 Android APK</div>
+            <div style="font-size: 0.92rem; color: var(--text); margin: 0.2rem 0 0.4rem 0;">
+                Direct sideload package for Android devices.
+            </div>
+            <div style="font-size: 0.84rem; color: var(--muted); margin-bottom: 0.4rem; line-height: 1.5;">
+                Open the file and allow 'Install from unknown sources'. iPhone: use Add to Home Screen.
+            </div>
+        </div>
+        """
+        st.markdown(glass_card(apk_card_html), unsafe_allow_html=True)
+        st.link_button(
+            "Download APK",
+            release_apk_url,
+            type="primary",
+            use_container_width=True,
+        )
+        st.markdown("<div style='height: 0.75rem;'></div>", unsafe_allow_html=True)
+
+    # 2. Platform Tabs
     tab_android, tab_ios, tab_desktop = st.tabs(
         ["Android", "iPhone / iPad", "Windows / Mac / Linux"]
     )

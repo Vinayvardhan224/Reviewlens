@@ -95,6 +95,72 @@ class TestInstallPage(unittest.TestCase):
         self.assertIn("download app", combined, "Login page must contain top bar 'Download app'")
         self.assertIn("install app", combined, "Login page must contain footer 'Install app'")
 
+    def test_apk_button_hidden_when_apk_url_unset(self):
+        """Verifies that the Download APK button and instructions are hidden when APK_URL is not set."""
+        captured_markdown = []
+        mock_tab = MagicMock()
+        mock_tab.__enter__ = MagicMock(return_value=mock_tab)
+        mock_tab.__exit__ = MagicMock(return_value=None)
+        mock_col = MagicMock()
+        mock_col.__enter__ = MagicMock(return_value=mock_col)
+        mock_col.__exit__ = MagicMock(return_value=None)
+
+        with patch("components.install_page.get_secret", return_value=""), \
+             patch("streamlit.markdown", side_effect=lambda content, *args, **kwargs: captured_markdown.append(str(content))), \
+             patch("streamlit.code"), \
+             patch("streamlit.link_button") as mock_link_button, \
+             patch("streamlit.tabs", return_value=[mock_tab, mock_tab, mock_tab]), \
+             patch("streamlit.columns", side_effect=lambda spec, *args, **kwargs: [mock_col] * (spec if isinstance(spec, int) else len(spec))):
+
+            render_install_page("https://reviewlens.streamlit.app")
+
+            # Check that "Download APK" link_button was NOT called
+            for call in mock_link_button.call_args_list:
+                args, _ = call
+                self.assertNotEqual(args[0], "Download APK")
+
+            full_html = " ".join(captured_markdown)
+            self.assertNotIn("Install from unknown sources", full_html)
+
+    def test_apk_button_visible_when_apk_url_set(self):
+        """Verifies that the Download APK button and instructions appear when APK_URL secret is provided."""
+        captured_markdown = []
+        test_apk_url = "https://github.com/Vinayvardhan224/Reviewlens/releases/download/v1.0.0/ReviewLens.apk"
+
+        mock_tab = MagicMock()
+        mock_tab.__enter__ = MagicMock(return_value=mock_tab)
+        mock_tab.__exit__ = MagicMock(return_value=None)
+        mock_col = MagicMock()
+        mock_col.__enter__ = MagicMock(return_value=mock_col)
+        mock_col.__exit__ = MagicMock(return_value=None)
+
+        def mock_get_secret(key, default=""):
+            if key == "APK_URL":
+                return test_apk_url
+            return default
+
+        with patch("components.install_page.get_secret", side_effect=mock_get_secret), \
+             patch("streamlit.markdown", side_effect=lambda content, *args, **kwargs: captured_markdown.append(str(content))), \
+             patch("streamlit.code"), \
+             patch("streamlit.link_button") as mock_link_button, \
+             patch("streamlit.tabs", return_value=[mock_tab, mock_tab, mock_tab]), \
+             patch("streamlit.columns", side_effect=lambda spec, *args, **kwargs: [mock_col] * (spec if isinstance(spec, int) else len(spec))):
+
+            render_install_page("https://reviewlens.streamlit.app")
+
+            # Check link_button was called with "Download APK" and test_apk_url
+            button_calls = [call[0] for call in mock_link_button.call_args_list]
+            button_labels = [args[0] for args in button_calls]
+            self.assertIn("Download APK", button_labels)
+
+            # Find the specific call for "Download APK"
+            apk_call = [args for args in button_calls if args[0] == "Download APK"][0]
+            self.assertEqual(apk_call[1], test_apk_url)
+
+            # Check required instruction text is present
+            full_html = " ".join(captured_markdown)
+            self.assertIn("Open the file and allow 'Install from unknown sources'. iPhone: use Add to Home Screen.", full_html)
+
 
 if __name__ == "__main__":
     unittest.main()
