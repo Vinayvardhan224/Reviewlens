@@ -196,20 +196,24 @@ reviewlens/
 │   ├── public_sst2_benchmark.csv # 872 genuine public benchmark sentences from Stanford SST-2 / GLUE (data_type: public_labelled_benchmark)
 │   └── users.json              # Local credential store (empty on fresh clone, no seeded demo accounts)
 │
-└── tests/                      # Automated Regression Test Suite (139 unit tests across 24 modules)
+└── tests/                      # Automated Regression Test Suite (179 unit tests across 31 modules)
     ├── test_absa.py            # Aspect taxonomy & categorization tests
     ├── test_action_brief.py    # Vector requirement engineering, actionability & BDD tests
     ├── test_api.py             # FastAPI auth, rate limiting, and /about endpoint tests
     ├── test_aspects.py         # Aspect extraction & sentiment aggregation tests
     ├── test_audit_fixes.py     # End-to-end audit regression checks
     ├── test_auth.py            # PBKDF2 600k, hash migration, lockout & OAuth/SMS tests
+    ├── test_auth_flow.py       # Authentication user journey & session state tests
     ├── test_cleaner.py         # Text preprocessing & contraction expansion tests
     ├── test_comparison.py      # Product comparison & delta calculator tests
     ├── test_cross_interface_consistency.py # Pipeline vs Live Analyzer consistency tests
     ├── test_csv_analyzer.py    # Custom CSV ingestion, validation, and token explainability tests
     ├── test_data_validation.py # Strict CSV schema, non-numeric price/rating & injection tests
-    ├── test_evaluation_and_topics.py # Benchmark evaluation & topic modeling tests
+    ├── test_demo_safety.py     # Demo sandbox safety isolation tests
+    ├── test_deployment_check.py# Deployment pre-flight checks & secret scanning
+    ├── test_evaluation_and_topics.py # Benchmark evaluation, topic modeling & limitations tests
     ├── test_highlight.py       # Word-level sentiment explainability & negation highlighting tests
+    ├── test_install_page.py    # PWA install guide & multi-platform modal tests
     ├── test_navigation_flow.py # Application navigation state machine & group disjointness tests
     ├── test_new_features.py    # Live diagnostic, preference matching & timeline drift tests
     ├── test_otp.py             # Salted OTP hashes, rate limits, cooldown & email dispatch tests
@@ -220,7 +224,10 @@ reviewlens/
     ├── test_review_qa.py       # TF-IDF extractive review Q&A & citation attribution tests
     ├── test_scraper.py         # Data scraping fallback & sanitation tests
     ├── test_sentiment.py       # VADER polarity & Net Sentiment Score tests
-    └── test_spam_detector.py   # Spam heuristics, temporal bursts & near-duplicate tests
+    ├── test_smoke_and_views.py # Smoke module imports & full guest nav view rendering tests
+    ├── test_spam_detector.py   # Spam heuristics, temporal bursts & near-duplicate tests
+    ├── test_storage_safety.py  # User database storage safety & atomic write tests
+    └── test_theme.py           # Unified dark purple tokens, responsive design & accessibility tests
 ```
 
 ---
@@ -274,7 +281,7 @@ python cli.py batch --input data/reviews.csv --output results.json
 
 ## 🧪 Automated Testing
 
-ReviewLens includes a comprehensive test suite of **139 automated unit tests** across 24 test modules covering data validation, preprocessing, sentiment analysis, aspect extraction, spam detection, recommendation math, API security, PBKDF2 authentication, empirical benchmark evaluation, Vector requirement engineering, Review Q&A, and PDF dossier generation.
+ReviewLens includes a comprehensive test suite of **179 automated unit tests** across 31 test modules covering data validation, preprocessing, sentiment analysis, aspect extraction, spam detection, recommendation math, API security, PBKDF2 authentication, empirical benchmark evaluation, Vector requirement engineering, Review Q&A, smoke imports, and PDF dossier generation.
 
 Run all tests:
 ```bash
@@ -283,7 +290,7 @@ python -m unittest discover tests
 
 Expected output:
 ```
-Ran 142 tests in ~42.0s
+Ran 179 tests in ~50.0s
 
 OK
 ```
@@ -334,7 +341,7 @@ In accordance with transparent research practices, ReviewLens employs a comprehe
 
 5. **Supervised ML Fake-Review Benchmark: Ott et al. Deceptive Opinion Spam (ACL 2011)** (`data/deceptive_opinion.csv`, $n=1,600$ reviews: 800 truthful, 800 deceptive):
    - Evaluates a supervised tree ensemble classifier (ExtraTrees $n=200$ + TF-IDF 1-3 ngrams) trained on a stratified 70/15/15 split ($N_{\text{train}}=1,120$, $N_{\text{val}}=240$, $N_{\text{test}}=240$).
-   - Measured on held-out test split only: **90.42% accuracy**, **88.19% precision**, **93.33% recall**, and **0.9069 F1-score** (Confusion Matrix: 104 True Negatives, 16 False Positives, 7 False Negatives, 113 True Positives). Metrics saved dynamically in `results/fake_review_metrics.json`.
+   - Measured on held-out test split only: **90.42% accuracy**, **88.19% precision**, **93.33% recall**, and **0.9069 F1-score** (Confusion Matrix: 105 True Negatives, 15 False Positives, 8 False Negatives, 112 True Positives). Metrics saved dynamically in `results/fake_review_metrics.json`.
    - **Domain Shift Caveat**: The fake review classifier is trained on the Ott et al. corpus of 1,600 hotel reviews (using TF-IDF 1-3 ngrams). While it achieves 90.42% accuracy on the hotel domain test split, performance on Amazon consumer electronics reviews will be lower due to differing vocabulary, product specifications, and promotional astroturfing styles. The persisted model (`data/fake_review_model.joblib`) is 9.6 MB, safely under GitHub's 100 MB file limit.
    - **Integration Signal**: The model is wired directly into `reviewlens/spam_detector/detector.py` as an additional statistical signal alongside heuristic rules.
 
