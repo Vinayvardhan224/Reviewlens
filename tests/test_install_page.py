@@ -67,8 +67,8 @@ class TestInstallPage(unittest.TestCase):
             escaped_fragment = html.escape(malicious_url, quote=True)
             self.assertIn(escaped_fragment, full_html)
 
-    def test_login_page_never_contains_install_or_download(self):
-        """Verifies that the unauthenticated login page UI never outputs 'Install' or 'Download'."""
+    def test_login_page_contains_download_app_and_install(self):
+        """Verifies that the unauthenticated login screen includes the top-bar 'Download app' and footer 'Install app' link."""
         st.session_state["user_profile"] = {"authenticated": False}
 
         captured_texts = []
@@ -90,14 +90,10 @@ class TestInstallPage(unittest.TestCase):
             st.session_state["auth_mode"] = "login"
             render_auth_interface()
 
-            # 2. Test Register mode
-            st.session_state["auth_mode"] = "register"
-            render_auth_interface()
-
         combined = " ".join(captured_texts).lower()
         self.assertGreater(len(combined), 100, "Should have captured UI text from the login interface")
-        self.assertNotIn("install", combined, "Login page must not contain 'install'")
-        self.assertNotIn("download", combined, "Login page must not contain 'download'")
+        self.assertIn("download app", combined, "Login page must contain top bar 'Download app'")
+        self.assertIn("install app", combined, "Login page must contain footer 'Install app'")
 
 
 if __name__ == "__main__":
