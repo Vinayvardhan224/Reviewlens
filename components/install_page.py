@@ -202,7 +202,7 @@ def render_install_page(app_url: str, pwa_shell_url: Optional[str] = None) -> No
     hero_html = """
     <div style="margin-bottom: 0.2rem;">
         <div class="rl-tile-title" style="color: var(--accent);">📲 PROGRESSIVE WEB APPLICATION (PWA)</div>
-        <h1 style="font-size: 2.1rem; font-weight: 800; color: #FFFFFF; margin: 0 0 0.5rem 0; letter-spacing: -0.025em;">Install ReviewLens</h1>
+        <h1 style="font-size: 2.1rem; font-weight: 800; color: var(--text); margin: 0 0 0.5rem 0; letter-spacing: -0.025em;">Install ReviewLens</h1>
         <p style="color: var(--text); font-size: 1.05rem; margin: 0; line-height: 1.55;">
             Use ReviewLens like a normal app on your phone or computer. No app store needed.
         </p>

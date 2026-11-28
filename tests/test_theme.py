@@ -148,6 +148,17 @@ class TestThemeDesignSystem(unittest.TestCase):
         self.assertIn("Review", auth_top_bar_html)
         self.assertIn("Lens", auth_top_bar_html)
 
+    def test_top_bar_has_exactly_one_accent_button(self):
+        """Verifies top bar HTML contains exactly one accent button on both login and signed-in views."""
+        login_html = get_top_bar_html(is_authenticated=False)
+        auth_html = get_top_bar_html(
+            is_authenticated=True,
+            user={"authenticated": True, "display_name": "Alice"},
+            compare_count=2
+        )
+        self.assertEqual(login_html.count("rl-tb-btn-accent"), 1)
+        self.assertEqual(auth_html.count("rl-tb-btn-accent"), 1)
+
     def test_login_screen_renders_one_login_form(self):
         """Verifies that render_auth_interface defines exactly one login form and email field."""
         import inspect
@@ -170,11 +181,40 @@ class TestThemeDesignSystem(unittest.TestCase):
         self.assertIn("spam_metric", metrics)
         self.assertIn("benchmark_samples", metrics)
         self.assertIn("sentiment_metric", metrics)
+        self.assertIn("spam_num", metrics)
+        self.assertIn("samples_num", metrics)
+        self.assertIn("sentiment_num", metrics)
+        self.assertIn("spam_label", metrics)
+        self.assertIn("samples_label", metrics)
+        self.assertIn("sentiment_label", metrics)
 
         # Confirm non-empty dynamic string values formatted with % and labels
         self.assertIn("%", metrics["spam_metric"])
         self.assertIn("Benchmark", metrics["benchmark_samples"])
         self.assertIn("%", metrics["sentiment_metric"])
+        self.assertIn("%", metrics["spam_num"])
+        self.assertIn("%", metrics["sentiment_num"])
+
+    def test_no_element_uses_hardcoded_hex_outside_theme_py(self):
+        """
+        Verifies no HTML element style attribute uses a hardcoded hex color outside theme.py.
+        Ensures components/top_bar.py and modules/auth.py landing/auth markup adhere to CSS variables.
+        """
+        import inspect
+        import modules.auth as auth_mod
+
+        top_bar_path = Path(__file__).resolve().parent.parent / "components" / "top_bar.py"
+        tb_content = top_bar_path.read_text(encoding="utf-8")
+        tb_matches = re.findall(r'style="[^"]*#[0-9a-fA-F]{3,8}', tb_content)
+        self.assertEqual(tb_matches, [], f"Found hardcoded hex in top_bar.py inline style: {tb_matches}")
+
+        auth_src = inspect.getsource(auth_mod.render_auth_interface)
+        auth_style_matches = re.findall(r'style="[^"]*#[0-9a-fA-F]{3,8}', auth_src)
+        self.assertEqual(
+            auth_style_matches,
+            [],
+            f"Found hardcoded hex in auth.py HTML element inline style: {auth_style_matches}"
+        )
 
     def test_smoke_imports_and_pyflakes_f821(self):
         """Smoke test that parses all project python files and validates zero undefined names (F821)."""

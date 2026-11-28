@@ -91,11 +91,11 @@ def compute_password_strength(password: str) -> Dict[str, Any]:
     Returns:
         score: int 0 to 4
         label: 'Too Short' | 'Weak' | 'Moderate' | 'Strong' | 'Very Strong'
-        color: hex color code
+        color: CSS variable
         feedback: explanation text
     """
     if not password:
-        return {"score": 0, "label": "Too Short", "color": "#94A3B8", "feedback": "Min 8 characters required"}
+        return {"score": 0, "label": "Too Short", "color": "var(--muted)", "feedback": "Min 8 characters required"}
 
     score = 0
     if len(password) >= 8:
@@ -117,13 +117,13 @@ def compute_password_strength(password: str) -> Dict[str, Any]:
     score = min(4, max(1 if len(password) >= 6 else 0, score))
 
     levels = {
-        0: ("Too Short", "#EF4444", "Needs at least 8 characters"),
-        1: ("Weak", "#EF4444", "Add uppercase, numbers, and symbols"),
-        2: ("Moderate", "#F59E0B", "Good variety; add special chars for maximum protection"),
-        3: ("Strong", "#10B981", "Strong cryptographic complexity"),
-        4: ("Very Strong", "#22D3EE", "Exceptional cryptographic strength")
+        0: ("Too Short", "var(--neg)", "Needs at least 8 characters"),
+        1: ("Weak", "var(--neg)", "Add uppercase, numbers, and symbols"),
+        2: ("Moderate", "var(--mixed)", "Good variety; add special chars for maximum protection"),
+        3: ("Strong", "var(--pos)", "Strong cryptographic complexity"),
+        4: ("Very Strong", "var(--cyan)", "Exceptional cryptographic strength")
     }
-    label, color, feedback = levels.get(score, ("Weak", "#EF4444", ""))
+    label, color, feedback = levels.get(score, ("Weak", "var(--neg)", ""))
     return {
         "score": score,
         "label": label,
@@ -950,7 +950,13 @@ def get_landing_metrics() -> Dict[str, str]:
     metrics = {
         "spam_metric": "90.7% Spam F1",
         "benchmark_samples": "1,600 Benchmark Reviews",
-        "sentiment_metric": "75.3% Sentiment Acc"
+        "sentiment_metric": "75.3% Sentiment Acc",
+        "spam_num": "90.7%",
+        "spam_label": "Spam F1 Score",
+        "samples_num": "1,600",
+        "samples_label": "Benchmark Reviews",
+        "sentiment_num": "75.3%",
+        "sentiment_label": "Sentiment Accuracy"
     }
     project_root = Path(__file__).resolve().parent.parent
     fake_path = project_root / "results" / "fake_review_metrics.json"
@@ -961,9 +967,11 @@ def get_landing_metrics() -> Dict[str, str]:
                 f1 = data.get("f1_score")
                 if f1 is not None:
                     metrics["spam_metric"] = f"{float(f1) * 100:.1f}% Spam F1"
+                    metrics["spam_num"] = f"{float(f1) * 100:.1f}%"
                 total = data.get("sample_sizes", {}).get("total")
                 if total is not None:
                     metrics["benchmark_samples"] = f"{int(total):,} Benchmark Reviews"
+                    metrics["samples_num"] = f"{int(total):,}"
         except Exception:
             pass
 
@@ -975,6 +983,7 @@ def get_landing_metrics() -> Dict[str, str]:
                 vader_acc = data.get("vader", {}).get("accuracy")
                 if vader_acc is not None:
                     metrics["sentiment_metric"] = f"{float(vader_acc) * 100:.1f}% Sentiment Acc"
+                    metrics["sentiment_num"] = f"{float(vader_acc) * 100:.1f}%"
         except Exception:
             pass
 
@@ -999,7 +1008,7 @@ def render_auth_interface(on_navigate_home=None) -> None:
                 <div style="width: 54px; height: 54px; border-radius: 50%; background: var(--panel-2); border: 1px solid var(--border-strong); display: flex; align-items: center; justify-content: center; font-size: 1.8rem; margin: 0 auto 1rem auto; color: var(--accent);">
                     👤
                 </div>
-                <h3 style="font-size: 1.4rem; font-weight: 700; color: #FFFFFF; margin: 0 0 0.5rem 0;">You are browsing as a guest</h3>
+                <h3 style="font-size: 1.4rem; font-weight: 700; color: var(--text); margin: 0 0 0.5rem 0;">You are browsing as a guest</h3>
                 <p style="color: var(--muted); font-size: 0.92rem; line-height: 1.55; margin: 0 0 1.5rem 0;">
                     Sign in to your ReviewLens account to synchronize comparison trays, set custom aspect weights, and export verified intelligence reports.
                 </p>
@@ -1029,12 +1038,12 @@ def render_auth_interface(on_navigate_home=None) -> None:
         <div class="rl-glass-strong" style="padding: 2rem; margin-bottom: 1.5rem;">
             <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1.5rem;">
                 <div style="display: flex; align-items: center; gap: 1.25rem;">
-                    <div style="width: 68px; height: 68px; border-radius: 50%; background: linear-gradient(135deg, var(--accent-2) 0%, var(--accent) 100%); display: flex; align-items: center; justify-content: center; font-size: 2rem; font-weight: 800; color: #FFFFFF; box-shadow: 0 4px 20px rgba(155, 92, 255, 0.4); border: 2px solid rgba(255, 255, 255, 0.2);">
+                    <div style="width: 68px; height: 68px; border-radius: 50%; background: linear-gradient(135deg, var(--accent-2) 0%, var(--accent) 100%); display: flex; align-items: center; justify-content: center; font-size: 2rem; font-weight: 800; color: var(--text); box-shadow: 0 4px 20px rgba(155, 92, 255, 0.4); border: 2px solid rgba(255, 255, 255, 0.2);">
                         {letter}
                     </div>
                     <div>
                         <div style="display: flex; align-items: center; gap: 0.8rem; margin-bottom: 0.35rem; flex-wrap: wrap;">
-                            <h2 style="margin: 0; font-size: 1.65rem; font-weight: 800; color: #FFFFFF;">{esc_name}</h2>
+                            <h2 style="margin: 0; font-size: 1.65rem; font-weight: 800; color: var(--text);">{esc_name}</h2>
                             <span class="rl-chip rl-chip-pos">{esc_badge}</span>
                         </div>
                         <div style="font-size: 0.88rem; color: var(--muted);">Identity: <b style="color: var(--text);">{esc_id}</b> • Member since {user.get('member_since', '2026')}</div>
@@ -1083,144 +1092,52 @@ def render_auth_interface(on_navigate_home=None) -> None:
     # Dynamic metrics from results/*.json
     landing_metrics = get_landing_metrics()
 
-    col_hero_left, col_hero_right = st.columns([1.35, 1], gap="large")
+    col_hero_left, col_hero_right = st.columns([1.3, 1], gap="large")
 
     with col_hero_left:
         # Wrap landing content in container
         _render_html(f"""
         <div class="rl-landing-content">
             <div class="rl-chip rl-chip-neutral rl-reveal" style="margin-bottom: 0.85rem; font-size: 11px; padding: 0.25rem 0.75rem; border-color: rgba(155, 92, 255, 0.3);">
-                NLP · Explainable · Open source
+                NLP · Explainable · Open Source
             </div>
-            <h1 class="rl-reveal" style="font-size: 2.35rem; font-weight: 800; color: #FFFFFF; line-height: 1.18; margin: 0 0 0.85rem 0; letter-spacing: -0.025em;">
+            <h1 class="rl-hero-headline rl-reveal">
                 Understand every review.<br>
-                <span style="background: linear-gradient(135deg, #F5F4FF 0%, #9B5CFF 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent;">
+                <span class="rl-hero-gradient-text">
                     Decide with evidence.
                 </span>
             </h1>
-            <p class="rl-reveal" style="color: var(--muted); font-size: 1.02rem; line-height: 1.6; margin: 0 0 1.25rem 0;">
+            <p class="rl-hero-subtitle rl-reveal">
                 Analyze thousands of customer reviews in seconds. Surface genuine product strengths, uncover hidden defects, and filter deceptive spam with mathematical transparency.
             </p>
-            <div class="rl-reveal" style="display: flex; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 1.75rem;">
-                <span class="rl-chip rl-chip-pos">⚡ {html.escape(landing_metrics['spam_metric'])}</span>
-                <span class="rl-chip rl-chip-neutral">📊 {html.escape(landing_metrics['benchmark_samples'])}</span>
-                <span class="rl-chip rl-chip-mixed">🎯 {html.escape(landing_metrics['sentiment_metric'])}</span>
-            </div>
-
-            <div class="rl-glass rl-reveal" style="margin: 1.5rem 0; padding: 1.25rem;">
-                <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.8rem; flex-wrap: wrap; gap: 0.5rem;">
-                    <span class="rl-tile-title" style="color: var(--accent); margin: 0;">🧪 LIVE REVIEW ANALYZER PREVIEW</span>
-                    <span class="rl-chip rl-chip-pos">🛡️ Verified Authentic (0.04 Deceptive Score)</span>
+            <div class="rl-stat-blocks-row rl-reveal">
+                <div class="rl-stat-block">
+                    <span class="rl-stat-num">{html.escape(landing_metrics['spam_num'])}</span>
+                    <span class="rl-stat-lbl">{html.escape(landing_metrics['spam_label'])}</span>
                 </div>
-                <div style="background: var(--panel-2); border: 1px solid var(--border); border-radius: var(--radius); padding: 0.9rem; font-style: italic; color: var(--text); font-size: 0.9rem; line-height: 1.55; margin-bottom: 1rem;">
-                    "The battery life is phenomenal and easily lasts two full days of heavy use, but the camera autofocus is sluggish in low light."
+                <div class="rl-stat-block">
+                    <span class="rl-stat-num">{html.escape(landing_metrics['samples_num'])}</span>
+                    <span class="rl-stat-lbl">{html.escape(landing_metrics['samples_label'])}</span>
                 </div>
-                <div style="margin-bottom: 0.9rem;">
-                    <div style="display: flex; justify-content: space-between; font-size: 0.78rem; font-weight: 600; margin-bottom: 0.35rem;">
-                        <span style="color: var(--pos);">Positive Polarity (72%)</span>
-                        <span style="color: #FFFFFF; font-variant-numeric: tabular-nums;">+62 Net Sentiment (NSS)</span>
-                        <span style="color: var(--neg);">Negative (10%)</span>
-                    </div>
-                    <div style="display: flex; height: 8px; border-radius: 4px; overflow: hidden; background: var(--panel-2);">
-                        <div style="width: 72%; background: var(--pos);"></div>
-                        <div style="width: 18%; background: var(--mixed);"></div>
-                        <div style="width: 10%; background: var(--neg);"></div>
-                    </div>
-                </div>
-                <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
-                    <span class="rl-chip rl-chip-pos">🔋 Battery: +0.88 (Positive)</span>
-                    <span class="rl-chip rl-chip-neg">📷 Camera: -0.42 (Negative)</span>
-                    <span class="rl-chip rl-chip-pos">⚡ Performance: +0.65 (Positive)</span>
-                </div>
-            </div>
-
-            <div class="rl-reveal" style="margin: 2rem 0;">
-                <div class="rl-tile-title" style="color: var(--muted); margin-bottom: 0.6rem;">WORKFLOW OVERVIEW</div>
-                <h3 style="font-size: 1.35rem; font-weight: 700; color: #FFFFFF; margin: 0 0 1rem 0;">How ReviewLens Works</h3>
-                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 0.85rem;">
-                    <div class="rl-glass" style="margin: 0; padding: 1.1rem;">
-                        <div style="font-size: 1.35rem; font-weight: 800; color: var(--accent); margin-bottom: 0.35rem; font-variant-numeric: tabular-nums;">01</div>
-                        <div style="font-weight: 700; color: #FFFFFF; font-size: 0.95rem; margin-bottom: 0.35rem;">Collect Reviews</div>
-                        <div style="color: var(--muted); font-size: 0.84rem; line-height: 1.5;">Ingest e-commerce feeds, CSV batches, or raw customer reviews with automated text cleansing.</div>
-                    </div>
-                    <div class="rl-glass" style="margin: 0; padding: 1.1rem;">
-                        <div style="font-size: 1.35rem; font-weight: 800; color: var(--cyan); margin-bottom: 0.35rem; font-variant-numeric: tabular-nums;">02</div>
-                        <div style="font-weight: 700; color: #FFFFFF; font-size: 0.95rem; margin-bottom: 0.35rem;">Analyze with NLP</div>
-                        <div style="color: var(--muted); font-size: 0.84rem; line-height: 1.5;">Execute dual sentiment models (VADER + Linear), aspect decomposition, and deceptive spam filtering.</div>
-                    </div>
-                    <div class="rl-glass" style="margin: 0; padding: 1.1rem;">
-                        <div style="font-size: 1.35rem; font-weight: 800; color: var(--pos); margin-bottom: 0.35rem; font-variant-numeric: tabular-nums;">03</div>
-                        <div style="font-weight: 700; color: #FFFFFF; font-size: 0.95rem; margin-bottom: 0.35rem;">Decide with Evidence</div>
-                        <div style="color: var(--muted); font-size: 0.84rem; line-height: 1.5;">Compare trade-offs, explore grounded citations, and export verified intelligence summaries.</div>
-                    </div>
-                </div>
-            </div>
-
-            <div class="rl-reveal" style="margin: 2rem 0;">
-                <div class="rl-tile-title" style="color: var(--muted); margin-bottom: 0.6rem;">CAPABILITIES MATRIX</div>
-                <h3 style="font-size: 1.35rem; font-weight: 700; color: #FFFFFF; margin: 0 0 1rem 0;">Core Intelligence Features</h3>
-                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 0.85rem;">
-                    <div class="rl-glass" style="margin: 0; padding: 1.1rem;">
-                        <div style="font-size: 1.25rem; margin-bottom: 0.35rem;">🎯</div>
-                        <div style="font-weight: 700; color: #FFFFFF; font-size: 0.92rem; margin-bottom: 0.25rem;">Aspect-Based Sentiment</div>
-                        <div style="color: var(--muted); font-size: 0.82rem; line-height: 1.5;">Decomposes consumer opinions across battery, camera, build quality, screen, and performance dimensions.</div>
-                    </div>
-                    <div class="rl-glass" style="margin: 0; padding: 1.1rem;">
-                        <div style="font-size: 1.25rem; margin-bottom: 0.35rem;">🛡️</div>
-                        <div style="font-weight: 700; color: #FFFFFF; font-size: 0.92rem; margin-bottom: 0.25rem;">Fake Review Detection</div>
-                        <div style="color: var(--muted); font-size: 0.82rem; line-height: 1.5;">Multi-signal classifier trained on Ott et al. benchmark to isolate deceptive opinion spam with high F1.</div>
-                    </div>
-                    <div class="rl-glass" style="margin: 0; padding: 1.1rem;">
-                        <div style="font-size: 1.25rem; margin-bottom: 0.35rem;">⚔️</div>
-                        <div style="font-weight: 700; color: #FFFFFF; font-size: 0.92rem; margin-bottom: 0.25rem;">Product Comparison</div>
-                        <div style="color: var(--muted); font-size: 0.82rem; line-height: 1.5;">Head-to-head comparison tray with normalized Net Sentiment Scores and personalized buyer matchmaker.</div>
-                    </div>
-                    <div class="rl-glass" style="margin: 0; padding: 1.1rem;">
-                        <div style="font-size: 1.25rem; margin-bottom: 0.35rem;">✨</div>
-                        <div style="font-weight: 700; color: #FFFFFF; font-size: 0.92rem; margin-bottom: 0.25rem;">Explainable Highlights</div>
-                        <div style="color: var(--muted); font-size: 0.82rem; line-height: 1.5;">Phrase-level sentiment attribution reveals the exact lexical cues driving consumer scores.</div>
-                    </div>
-                    <div class="rl-glass" style="margin: 0; padding: 1.1rem;">
-                        <div style="font-size: 1.25rem; margin-bottom: 0.35rem;">💬</div>
-                        <div style="font-weight: 700; color: #FFFFFF; font-size: 0.92rem; margin-bottom: 0.25rem;">Q&A with Citations</div>
-                        <div style="color: var(--muted); font-size: 0.82rem; line-height: 1.5;">Ask open-ended product questions and receive synthesis grounded in verified review citations.</div>
-                    </div>
-                    <div class="rl-glass" style="margin: 0; padding: 1.1rem;">
-                        <div style="font-size: 1.25rem; margin-bottom: 0.35rem;">📄</div>
-                        <div style="font-weight: 700; color: #FFFFFF; font-size: 0.92rem; margin-bottom: 0.25rem;">PDF Reports</div>
-                        <div style="color: var(--muted); font-size: 0.82rem; line-height: 1.5;">Generate executive summary dossiers with audit trails, methodology breakdowns, and charts.</div>
-                    </div>
-                </div>
-            </div>
-
-            <div class="rl-reveal" style="margin: 1.75rem 0;">
-                <div class="rl-tile-title" style="color: var(--muted); margin-bottom: 0.6rem;">TECHNOLOGY STACK</div>
-                <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
-                    <span class="mono-badge">Python 3.12</span>
-                    <span class="mono-badge">Streamlit</span>
-                    <span class="mono-badge">NLTK (VADER)</span>
-                    <span class="mono-badge">spaCy</span>
-                    <span class="mono-badge">scikit-learn</span>
-                    <span class="mono-badge">FastAPI</span>
-                </div>
-            </div>
-
-            <div class="rl-reveal" style="margin-top: 2.5rem; padding-top: 1.5rem; border-top: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
-                <div>
-                    <div style="font-weight: 700; color: #FFFFFF; font-size: 0.95rem;">ReviewLens</div>
-                    <div style="color: var(--muted); font-size: 0.8rem;">Explainable NLP Intelligence & Decision Platform</div>
-                </div>
-                <div style="display: flex; align-items: center; gap: 1.25rem;">
-                    <a href="https://github.com/Vinayvardhan224/Reviewlens" target="_blank" style="color: var(--muted); text-decoration: none; font-size: 0.86rem; transition: color 0.15s ease;">
-                        GitHub Repository ↗
-                    </a>
-                    <span style="color: var(--accent); font-size: 0.86rem; font-weight: 600;">
-                        Install app 📲
-                    </span>
+                <div class="rl-stat-block">
+                    <span class="rl-stat-num">{html.escape(landing_metrics['sentiment_num'])}</span>
+                    <span class="rl-stat-lbl">{html.escape(landing_metrics['sentiment_label'])}</span>
                 </div>
             </div>
         </div>
         """)
+
+        col_h_b1, col_h_b2 = st.columns([1, 1.2])
+        with col_h_b1:
+            if st.button("Try as guest →", key="btn_hero_try_guest", type="primary", use_container_width=True):
+                login_as_guest()
+                if on_navigate_home:
+                    on_navigate_home()
+                else:
+                    st.session_state["pending_nav"] = "🏠 Home / Discovery"
+                    st.rerun()
+        with col_h_b2:
+            _render_html('<a href="#how-it-works" class="rl-ghost-btn">See how it works ↓</a>')
 
     with col_hero_right:
         # STICKY LOGIN CARD CONTAINER
@@ -1237,7 +1154,7 @@ def render_auth_interface(on_navigate_home=None) -> None:
                     <div class="rl-star-logo" style="margin: 0 auto 0.75rem auto;">
                         ★
                     </div>
-                    <h2 style="font-size: 1.4rem; font-weight: 700; color: #FFFFFF; margin: 0 0 0.35rem 0; letter-spacing: -0.02em;">
+                    <h2 style="font-size: 1.4rem; font-weight: 700; color: var(--text); margin: 0 0 0.35rem 0; letter-spacing: -0.02em;">
                         Sign in to ReviewLens
                     </h2>
                     <p style="font-size: 0.88rem; color: var(--muted); margin: 0;">
@@ -1249,11 +1166,11 @@ def render_auth_interface(on_navigate_home=None) -> None:
                 # Controlled Evaluator / Demo Button (visible in Demo Mode)
                 if is_demo_mode_enabled():
                     _render_html("""
-                    <div style="background: var(--panel-2); border: 1px solid rgba(245, 158, 11, 0.35); border-radius: 8px; padding: 0.45rem 0.75rem; margin-bottom: 1rem; text-align: center;">
-                        <span style="color: #FBBF24; font-size: 0.76rem; font-weight: 600;">⚡ DEMO MODE: Quick Evaluator Access</span>
+                    <div style="background: var(--panel-2); border: 1px solid rgba(251, 191, 36, 0.35); border-radius: 8px; padding: 0.45rem 0.75rem; margin-bottom: 1rem; text-align: center;">
+                        <span style="color: var(--mixed); font-size: 0.76rem; font-weight: 600;">⚡ DEMO MODE: Quick Evaluator Access</span>
                     </div>
                     """)
-                    if st.button("🚀 Enter Instant Demo Mode →", key="btn_hero_instant_demo", use_container_width=True):
+                    if st.button("Enter Instant Demo Mode →", key="btn_hero_instant_demo", use_container_width=True):
                         login_as_guest()
                         if on_navigate_home:
                             on_navigate_home()
@@ -1278,10 +1195,17 @@ def render_auth_interface(on_navigate_home=None) -> None:
                     key="auth_field_password"
                 )
 
+                # Right-aligned text link "Forgot password?" under password field
+                c_sp, c_fp = st.columns([1, 1])
+                with c_fp:
+                    if st.button("Forgot password?", key="btn_toggle_forgot", use_container_width=True):
+                        st.session_state["auth_mode"] = "forgot"
+                        st.rerun()
+
                 if is_demo_mode_enabled():
                     st.caption("💡 Demo: `demo@reviewlens.com` • `Password@123`")
 
-                if st.button("Sign In →", key="btn_submit_signin", type="primary", use_container_width=True):
+                if st.button("Sign In", key="btn_submit_signin", type="primary", use_container_width=True):
                     with st.spinner("Authenticating credentials..."):
                         res = authenticate_user(login_email, login_password)
                         if res["success"]:
@@ -1293,6 +1217,9 @@ def render_auth_interface(on_navigate_home=None) -> None:
                                 st.rerun()
                         else:
                             st.error(f"⚠️ {res['message']}")
+
+                # "or" divider between Sign In and Google/Guest
+                _render_html('<div class="rl-divider"><span>or</span></div>')
 
                 # Ghost Continue with Google
                 if hasattr(st, "login") and is_google_oauth_configured():
@@ -1312,21 +1239,15 @@ def render_auth_interface(on_navigate_home=None) -> None:
                         st.session_state["pending_nav"] = "🏠 Home / Discovery"
                         st.rerun()
 
-                _render_html("<div style='height: 0.4rem;'></div>")
-
-                # Text links: Forgot password? & Create account
-                col_f, col_c = st.columns(2)
-                with col_f:
-                    if st.button("Forgot password?", key="btn_toggle_forgot", use_container_width=True):
-                        st.session_state["auth_mode"] = "forgot"
-                        st.rerun()
-                with col_c:
-                    if st.button("Create account", key="btn_goto_signup", use_container_width=True):
-                        st.session_state["auth_mode"] = "signup"
-                        st.rerun()
-
-                if st.button("📱 Phone SMS Login", key="btn_switch_phone", use_container_width=True):
+                # Small text link for Phone SMS
+                if st.button("Sign in with phone number", key="btn_switch_phone", use_container_width=True):
                     st.session_state["auth_mode"] = "phone"
+                    st.rerun()
+
+                # Centered text link for Create account at bottom
+                _render_html('<div class="rl-signup-prompt">Don\'t have an account?</div>')
+                if st.button("Create an account", key="btn_goto_signup", use_container_width=True):
+                    st.session_state["auth_mode"] = "signup"
                     st.rerun()
 
             # ------------------------------------------------
@@ -1339,7 +1260,7 @@ def render_auth_interface(on_navigate_home=None) -> None:
                 _render_html(f"""
                 <div style="text-align: center; margin-bottom: 1.3rem;">
                     <div style="font-size: 2.2rem; margin-bottom: 0.5rem;">🔒</div>
-                    <h2 style="font-size: 1.65rem; font-weight: 800; color: #FFFFFF; margin: 0 0 0.35rem 0;">
+                    <h2 style="font-size: 1.65rem; font-weight: 800; color: var(--text); margin: 0 0 0.35rem 0;">
                         2-Step Verification
                     </h2>
                     <p style="font-size: 0.88rem; color: var(--muted); margin: 0;">
@@ -1392,7 +1313,7 @@ def render_auth_interface(on_navigate_home=None) -> None:
                 _render_html("""
                 <div style="text-align: center; margin-bottom: 1.4rem;">
                     <div class="rl-star-logo" style="margin: 0 auto 0.75rem auto;">★</div>
-                    <h2 style="font-size: 1.65rem; font-weight: 800; color: #FFFFFF; margin: 0 0 0.35rem 0;">
+                    <h2 style="font-size: 1.65rem; font-weight: 800; color: var(--text); margin: 0 0 0.35rem 0;">
                         Mobile Verification
                     </h2>
                     <p style="font-size: 0.88rem; color: var(--muted); margin: 0;">
@@ -1410,7 +1331,7 @@ def render_auth_interface(on_navigate_home=None) -> None:
                 else:
                     if is_demo_mode_enabled() and not is_sms_configured():
                         _render_html("""
-                        <div style="background: var(--panel-2); border: 1px solid rgba(245, 158, 11, 0.4); border-radius: 8px; padding: 0.5rem 0.75rem; margin-bottom: 1rem; font-size: 0.78rem; color: #FCD34D;">
+                        <div style="background: var(--panel-2); border: 1px solid rgba(251, 191, 36, 0.4); border-radius: 8px; padding: 0.5rem 0.75rem; margin-bottom: 1rem; font-size: 0.78rem; color: var(--mixed);">
                             ⚡ <b>DEMO MODE ACTIVE:</b> Twilio credentials not detected. Phone verification runs in demo sandbox.
                         </div>
                         """)
@@ -1469,7 +1390,7 @@ def render_auth_interface(on_navigate_home=None) -> None:
                 _render_html("""
                 <div style="text-align: center; margin-bottom: 1.4rem;">
                     <div class="rl-star-logo" style="margin: 0 auto 0.75rem auto;">★</div>
-                    <h2 style="font-size: 1.65rem; font-weight: 800; color: #FFFFFF; margin: 0 0 0.35rem 0;">
+                    <h2 style="font-size: 1.65rem; font-weight: 800; color: var(--text); margin: 0 0 0.35rem 0;">
                         Create Your Account
                     </h2>
                     <p style="font-size: 0.88rem; color: var(--muted); margin: 0;">
@@ -1524,7 +1445,7 @@ def render_auth_interface(on_navigate_home=None) -> None:
                     reg_info = st.session_state["pending_registration"]
                     _render_html(f"""
                     <div style="background: var(--panel-2); border: 1px solid var(--border-hover); border-radius: var(--radius); padding: 0.8rem 1rem; margin-bottom: 1.1rem; text-align: center;">
-                        <div style="font-size: 0.86rem; font-weight: 700; color: #FFFFFF; margin-bottom: 0.2rem;">
+                        <div style="font-size: 0.86rem; font-weight: 700; color: var(--text); margin-bottom: 0.2rem;">
                             Verify Your Email Address
                         </div>
                         <div style="font-size: 0.78rem; color: var(--muted);">
@@ -1586,7 +1507,7 @@ def render_auth_interface(on_navigate_home=None) -> None:
                 _render_html("""
                 <div style="text-align: center; margin-bottom: 1.4rem;">
                     <div class="rl-star-logo" style="margin: 0 auto 0.75rem auto;">★</div>
-                    <h2 style="font-size: 1.65rem; font-weight: 800; color: #FFFFFF; margin: 0 0 0.35rem 0;">
+                    <h2 style="font-size: 1.65rem; font-weight: 800; color: var(--text); margin: 0 0 0.35rem 0;">
                         Reset Password
                     </h2>
                     <p style="font-size: 0.88rem; color: var(--muted); margin: 0;">
@@ -1665,7 +1586,7 @@ def render_auth_interface(on_navigate_home=None) -> None:
             elif st.session_state["auth_mode"] == "google":
                 _render_html("""
                 <div style="text-align: center; margin-bottom: 1.3rem;">
-                    <div style="display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 50%; background: #FFFFFF; box-shadow: 0 4px 15px rgba(0,0,0,0.35); margin-bottom: 0.75rem;">
+                    <div style="display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 50%; background: var(--panel-2); box-shadow: 0 4px 15px rgba(0,0,0,0.35); margin-bottom: 0.75rem; border: 1px solid var(--border);">
                         <svg width="24" height="24" viewBox="0 0 48 48">
                             <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/>
                             <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/>
@@ -1673,7 +1594,7 @@ def render_auth_interface(on_navigate_home=None) -> None:
                             <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/>
                         </svg>
                     </div>
-                    <h2 style="font-size: 1.65rem; font-weight: 800; color: #FFFFFF; margin: 0 0 0.35rem 0;">
+                    <h2 style="font-size: 1.65rem; font-weight: 800; color: var(--text); margin: 0 0 0.35rem 0;">
                         Sign in with Google
                     </h2>
                     <p style="font-size: 0.88rem; color: var(--muted); margin: 0;">
@@ -1691,7 +1612,7 @@ def render_auth_interface(on_navigate_home=None) -> None:
 
                     if is_demo_mode_enabled():
                         _render_html("""
-                        <div style="background: var(--panel-2); border: 1px solid rgba(245, 158, 11, 0.4); border-radius: 8px; padding: 0.5rem 0.75rem; margin-bottom: 1rem; font-size: 0.78rem; color: #FCD34D;">
+                        <div style="background: var(--panel-2); border: 1px solid rgba(251, 191, 36, 0.4); border-radius: 8px; padding: 0.5rem 0.75rem; margin-bottom: 1rem; font-size: 0.78rem; color: var(--mixed);">
                             ⚡ <b>DEMO MODE ACTIVE:</b> Evaluator sandbox Google simulation available.
                         </div>
                         """)
@@ -1711,7 +1632,7 @@ def render_auth_interface(on_navigate_home=None) -> None:
                         oauth_url = get_google_oauth_url()
                         if oauth_url:
                             st.markdown(
-                                f'<a href="{oauth_url}" target="_self" style="display: block; text-align: center; background: #FFFFFF; color: #1F2937; padding: 0.65rem 1rem; border-radius: 8px; font-weight: 700; text-decoration: none; margin-bottom: 1rem; box-shadow: 0 2px 8px rgba(0,0,0,0.15);">'
+                                f'<a href="{oauth_url}" target="_self" style="display: block; text-align: center; background: var(--panel-2); color: var(--text); border: 1px solid var(--border-strong); padding: 0.65rem 1rem; border-radius: 8px; font-weight: 700; text-decoration: none; margin-bottom: 1rem; box-shadow: 0 2px 8px rgba(0,0,0,0.15);">'
                                 '🌐 Proceed to Google Account Sign-In ↗</a>',
                                 unsafe_allow_html=True
                             )
@@ -1738,3 +1659,224 @@ def render_auth_interface(on_navigate_home=None) -> None:
             Passwords are salted and hashed (PBKDF2).
         </div>
         """)
+
+    # ----------------------------------------------------
+    # PRODUCT PREVIEW (WIDE CARD BELOW HERO)
+    # ----------------------------------------------------
+    _render_html(f"""
+    <div class="rl-preview-wide rl-reveal">
+        <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 1.1rem; flex-wrap: wrap; gap: 0.6rem;">
+            <div style="display: flex; align-items: center; gap: 0.5rem;">
+                <span class="rl-star-logo" style="width: 24px; height: 24px; font-size: 12px;">★</span>
+                <span class="rl-tile-title" style="color: var(--accent); margin: 0; font-size: 12px;">LIVE REVIEW ANALYZER PREVIEW</span>
+            </div>
+            <span class="rl-chip rl-chip-pos">Verified Authentic (0.04 Deceptive Score)</span>
+        </div>
+
+        <div style="background: var(--panel-2); border: 1px solid var(--border); border-radius: var(--radius); padding: 1.1rem 1.25rem; color: var(--text); font-size: 0.95rem; line-height: 1.6; margin-bottom: 1.25rem;">
+            "The <span class="rl-word-pos">battery life</span> is <span class="rl-word-pos">phenomenal</span> and <span class="rl-word-pos">easily lasts</span> two full days of heavy use, but the camera autofocus is <span class="rl-word-neg">sluggish</span> and <span class="rl-word-neg-wavy">not responsive</span> in low light."
+        </div>
+
+        <div class="rl-preview-cols" style="display: grid; grid-template-columns: 2fr 1fr; gap: 1.25rem; align-items: center;">
+            <div>
+                <div style="margin-bottom: 1rem;">
+                    <div style="display: flex; justify-content: space-between; font-size: 0.8rem; font-weight: 600; margin-bottom: 0.4rem;">
+                        <span style="color: var(--pos);">Positive Polarity (72%)</span>
+                        <span style="color: var(--text); font-variant-numeric: tabular-nums;">+62 Net Sentiment (NSS)</span>
+                        <span style="color: var(--neg);">Negative (10%)</span>
+                    </div>
+                    <div style="display: flex; height: 8px; border-radius: 4px; overflow: hidden; background: var(--panel-2);">
+                        <div class="rl-bar-animated-pos" style="background: var(--pos); height: 100%;"></div>
+                        <div style="width: 18%; background: var(--mixed);"></div>
+                        <div style="width: 10%; background: var(--neg);"></div>
+                    </div>
+                </div>
+
+                <div style="display: flex; gap: 0.6rem; flex-wrap: wrap;">
+                    <span class="rl-chip rl-chip-pos rl-float-chip rl-float-delay-1">Battery: +0.88 (Positive)</span>
+                    <span class="rl-chip rl-chip-neg rl-float-chip rl-float-delay-2">Camera: -0.42 (Negative)</span>
+                    <span class="rl-chip rl-chip-pos rl-float-chip rl-float-delay-3">Performance: +0.65 (Positive)</span>
+                </div>
+            </div>
+
+            <div style="background: var(--panel-2); border: 1px solid var(--border); border-radius: var(--radius); padding: 1rem; display: flex; align-items: center; gap: 1rem; justify-content: center;">
+                <div class="rl-gauge-ring">
+                    <div class="rl-gauge-inner">
+                        <span class="rl-gauge-val">96%</span>
+                        <span class="rl-gauge-lbl">AUTHENTIC</span>
+                    </div>
+                </div>
+                <div>
+                    <div style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); font-weight: 600;">Fake Review Check</div>
+                    <div style="font-size: 13px; font-weight: 700; color: var(--text); margin-top: 2px;">Ott et al. Classifier</div>
+                    <div style="font-size: 11.5px; color: var(--pos); margin-top: 2px;">F1: {html.escape(landing_metrics['spam_num'])} Verified</div>
+                </div>
+            </div>
+        </div>
+    </div>
+    """)
+
+    # ----------------------------------------------------
+    # SECTIONS BELOW: HOW IT WORKS
+    # ----------------------------------------------------
+    _render_html(f"""
+    <div id="how-it-works" class="rl-reveal" style="margin: 3.5rem 0 2.5rem 0;">
+        <div class="rl-tile-title" style="color: var(--muted); margin-bottom: 0.6rem;">WORKFLOW OVERVIEW</div>
+        <h3 style="font-size: 1.55rem; font-weight: 700; color: var(--text); margin: 0 0 1rem 0;">How ReviewLens Works</h3>
+        <div class="rl-how-it-works-row">
+            <div class="rl-step-card">
+                <div class="rl-step-num">01</div>
+                <div style="font-weight: 700; color: var(--text); font-size: 1rem; margin-bottom: 0.4rem;">Collect Reviews</div>
+                <div style="color: var(--muted); font-size: 0.88rem; line-height: 1.55;">Ingest e-commerce feeds, CSV batches, or raw customer reviews with automated text cleansing and normalization.</div>
+            </div>
+            <div class="rl-step-card">
+                <div class="rl-step-num" style="color: var(--cyan); opacity: 0.6;">02</div>
+                <div style="font-weight: 700; color: var(--text); font-size: 1rem; margin-bottom: 0.4rem;">Analyze with NLP</div>
+                <div style="color: var(--muted); font-size: 0.88rem; line-height: 1.55;">Execute dual sentiment models (VADER + Linear), aspect decomposition, and deceptive spam filtering with transparent heuristics.</div>
+            </div>
+            <div class="rl-step-card">
+                <div class="rl-step-num" style="color: var(--pos); opacity: 0.6;">03</div>
+                <div style="font-weight: 700; color: var(--text); font-size: 1rem; margin-bottom: 0.4rem;">Decide with Evidence</div>
+                <div style="color: var(--muted); font-size: 0.88rem; line-height: 1.55;">Compare trade-offs, explore grounded review citations, and export verified intelligence dossiers.</div>
+            </div>
+        </div>
+    </div>
+    """)
+
+    # ----------------------------------------------------
+    # FEATURE BENTO GRID
+    # ----------------------------------------------------
+    _render_html(f"""
+    <div class="rl-reveal" style="margin: 3.5rem 0 2.5rem 0;">
+        <div class="rl-tile-title" style="color: var(--muted); margin-bottom: 0.6rem;">CAPABILITIES MATRIX</div>
+        <h3 style="font-size: 1.55rem; font-weight: 700; color: var(--text); margin: 0 0 1rem 0;">Core Intelligence Features</h3>
+        <div class="rl-bento-grid">
+            <div class="rl-bento-card rl-bento-span-2">
+                <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 0.75rem;">
+                    <div>
+                        <div style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--accent); font-weight: 700; margin-bottom: 0.25rem;">DEEP OPINION MINING</div>
+                        <div style="font-weight: 700; color: var(--text); font-size: 1.15rem;">Aspect-Based Sentiment Decomposition</div>
+                    </div>
+                    <span class="rl-chip rl-chip-pos">5 Dimensions</span>
+                </div>
+                <div style="color: var(--muted); font-size: 0.88rem; line-height: 1.55; margin-bottom: 1.25rem;">
+                    Breaks unstructured feedback into discrete feature dimensions: Battery, Camera, Display, Performance, and Build Quality.
+                </div>
+                <div style="background: var(--panel-2); border: 1px solid var(--border); border-radius: var(--radius); padding: 0.9rem 1.1rem;">
+                    <div style="display: flex; justify-content: space-between; font-size: 0.78rem; font-weight: 600; color: var(--muted); margin-bottom: 0.35rem;">
+                        <span>Battery (+0.88)</span>
+                        <span style="color: var(--pos);">Very Positive</span>
+                    </div>
+                    <div style="height: 6px; border-radius: 3px; background: rgba(255,255,255,0.06); overflow: hidden; margin-bottom: 0.75rem;">
+                        <div style="width: 88%; height: 100%; background: var(--pos);"></div>
+                    </div>
+                    <div style="display: flex; justify-content: space-between; font-size: 0.78rem; font-weight: 600; color: var(--muted); margin-bottom: 0.35rem;">
+                        <span>Camera (-0.42)</span>
+                        <span style="color: var(--neg);">Needs Improvement</span>
+                    </div>
+                    <div style="height: 6px; border-radius: 3px; background: rgba(255,255,255,0.06); overflow: hidden;">
+                        <div style="width: 42%; height: 100%; background: var(--neg);"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="rl-bento-card">
+                <div style="font-size: 1.4rem; margin-bottom: 0.5rem;">🛡️</div>
+                <div style="font-weight: 700; color: var(--text); font-size: 0.98rem; margin-bottom: 0.35rem;">Fake Review Detection</div>
+                <div style="color: var(--muted); font-size: 0.84rem; line-height: 1.5;">Multi-signal classifier trained on Ott et al. benchmark to isolate deceptive opinion spam with high F1.</div>
+            </div>
+
+            <div class="rl-bento-card">
+                <div style="font-size: 1.4rem; margin-bottom: 0.5rem;">⚔️</div>
+                <div style="font-weight: 700; color: var(--text); font-size: 0.98rem; margin-bottom: 0.35rem;">Product Comparison Tray</div>
+                <div style="color: var(--muted); font-size: 0.84rem; line-height: 1.5;">Side-by-side spec and sentiment comparison tray with normalized Net Sentiment Scores.</div>
+            </div>
+
+            <div class="rl-bento-card">
+                <div style="font-size: 1.4rem; margin-bottom: 0.5rem;">✨</div>
+                <div style="font-weight: 700; color: var(--text); font-size: 0.98rem; margin-bottom: 0.35rem;">Explainable Highlights</div>
+                <div style="color: var(--muted); font-size: 0.84rem; line-height: 1.5;">Lexical attribution reveals the exact keywords and negation cues driving customer polarity.</div>
+            </div>
+
+            <div class="rl-bento-card">
+                <div style="font-size: 1.4rem; margin-bottom: 0.5rem;">💬</div>
+                <div style="font-weight: 700; color: var(--text); font-size: 0.98rem; margin-bottom: 0.35rem;">Grounded Q&A with Citations</div>
+                <div style="color: var(--muted); font-size: 0.84rem; line-height: 1.5;">Ask open-ended product questions with answers directly anchored to customer review citations.</div>
+            </div>
+
+            <div class="rl-bento-card">
+                <div style="font-size: 1.4rem; margin-bottom: 0.5rem;">📄</div>
+                <div style="font-weight: 700; color: var(--text); font-size: 0.98rem; margin-bottom: 0.35rem;">Audit-Ready PDF Reports</div>
+                <div style="color: var(--muted); font-size: 0.84rem; line-height: 1.5;">Generate executive decision dossiers with methodology breakdowns, audit trails, and charts.</div>
+            </div>
+        </div>
+    </div>
+    """)
+
+    # ----------------------------------------------------
+    # BUILT WITH MARQUEE
+    # ----------------------------------------------------
+    tech_items = [
+        "Python 3.12", "Streamlit", "spaCy", "NLTK (VADER)",
+        "scikit-learn", "FastAPI", "Plotly", "PBKDF2 SHA-256", "PWA Ready"
+    ]
+    pills_html = "".join(f'<span class="mono-badge" style="padding: 0.35rem 0.85rem; font-size: 12px;">{t}</span>' for t in tech_items)
+    _render_html(f"""
+    <div class="rl-reveal" style="margin: 3rem 0 2rem 0;">
+        <div class="rl-tile-title" style="color: var(--muted); margin-bottom: 0.75rem; text-align: center; justify-content: center;">BUILT WITH PRODUCTION-GRADE NLP</div>
+        <div class="rl-marquee-wrapper">
+            <div class="rl-marquee-inner">
+                {pills_html}
+                {pills_html}
+            </div>
+        </div>
+    </div>
+    """)
+
+    # ----------------------------------------------------
+    # FINAL CTA BAND
+    # ----------------------------------------------------
+    _render_html(f"""
+    <div class="rl-cta-band rl-reveal">
+        <h3 style="font-size: 1.85rem; font-weight: 700; color: var(--text); margin: 0 0 0.5rem 0;">
+            Ready to decide with evidence?
+        </h3>
+        <p style="color: var(--muted); font-size: 1rem; max-width: 520px; margin: 0 auto 1.5rem auto;">
+            Explore verified product comparisons, inspect sentiment distributions, and detect fake reviews instantly.
+        </p>
+    </div>
+    """)
+
+    col_cta1, col_cta2 = st.columns(2)
+    with col_cta1:
+        if st.button("Try ReviewLens as Guest →", key="btn_cta_guest", type="primary", use_container_width=True):
+            login_as_guest()
+            if on_navigate_home:
+                on_navigate_home()
+            else:
+                st.session_state["pending_nav"] = "🏠 Home / Discovery"
+                st.rerun()
+    with col_cta2:
+        if st.button("Create an Account →", key="btn_cta_signup", use_container_width=True):
+            st.session_state["auth_mode"] = "signup"
+            st.rerun()
+
+    # ----------------------------------------------------
+    # FOOTER
+    # ----------------------------------------------------
+    _render_html(f"""
+    <div class="rl-reveal" style="margin-top: 3.5rem; padding: 1.5rem 0; border-top: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+        <div>
+            <div style="font-weight: 700; color: var(--text); font-size: 0.95rem;">ReviewLens</div>
+            <div style="color: var(--muted); font-size: 0.8rem;">Explainable NLP Intelligence & Decision Platform</div>
+        </div>
+        <div style="display: flex; align-items: center; gap: 1.5rem;">
+            <a href="https://github.com/Vinayvardhan224/Reviewlens" target="_blank" style="color: var(--muted); text-decoration: none; font-size: 0.86rem; transition: color 0.15s ease;">
+                GitHub Repository ↗
+            </a>
+            <span style="color: var(--accent); font-size: 0.86rem; font-weight: 600;">
+                Install App 📲
+            </span>
+        </div>
+    </div>
+    """)

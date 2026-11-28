@@ -645,40 +645,81 @@ def get_theme_css(reduce_effects: bool = False) -> str:
             letter-spacing: 0.08em !important;
         }}
 
-        /* Auth Card Container */
-        .rl-auth-card,
-        div[data-testid="stVerticalBlockBorderWrapper"]:has(.rl-auth-card-marker) {{
-            background: var(--panel) !important;
-            border: 1px solid var(--border-strong) !important;
-            border-radius: var(--radius) !important;
-            {card_glow}
-            padding: 2.2rem 1.8rem !important;
-            max-width: 400px !important;
-            width: 100% !important;
-            margin: 0 auto !important;
+        /* ====================================================
+           BACKGROUND DEPTH: 3 BLURRED GLOW ORBS
+           ==================================================== */
+        .rl-bg-orb-container {{
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            pointer-events: none;
+            z-index: 0;
+            overflow: hidden;
+        }}
+        .rl-bg-orb {{
+            position: absolute;
+            border-radius: 50%;
+            filter: blur(100px);
+            -webkit-filter: blur(100px);
+            pointer-events: none;
+            opacity: 0.22;
+        }}
+        .rl-orb-purple {{
+            top: -80px;
+            left: -80px;
+            width: 580px;
+            height: 580px;
+            background: radial-gradient(circle, var(--accent) 0%, rgba(155, 92, 255, 0) 70%);
+            animation: rl-drift-1 26s ease-in-out infinite alternate;
+        }}
+        .rl-orb-cyan {{
+            top: 35%;
+            right: -80px;
+            width: 520px;
+            height: 520px;
+            background: radial-gradient(circle, var(--cyan) 0%, rgba(34, 211, 238, 0) 70%);
+            animation: rl-drift-2 28s ease-in-out infinite alternate;
+        }}
+        .rl-orb-magenta {{
+            bottom: -120px;
+            left: 20%;
+            width: 600px;
+            height: 600px;
+            background: radial-gradient(circle, rgba(236, 72, 153, 0.9) 0%, rgba(236, 72, 153, 0) 70%);
+            animation: rl-drift-3 24s ease-in-out infinite alternate;
+        }}
+        @keyframes rl-drift-1 {{
+            0% {{ transform: translate(0, 0) scale(1); }}
+            100% {{ transform: translate(70px, 50px) scale(1.1); }}
+        }}
+        @keyframes rl-drift-2 {{
+            0% {{ transform: translate(0, 0) scale(1); }}
+            100% {{ transform: translate(-60px, -40px) scale(0.95); }}
+        }}
+        @keyframes rl-drift-3 {{
+            0% {{ transform: translate(0, 0) scale(1); }}
+            100% {{ transform: translate(50px, -60px) scale(1.06); }}
         }}
 
-        @media (min-width: 769px) {{
-            div[data-testid="column"]:has(.rl-sticky-login-marker),
-            div[data-testid="stColumn"]:has(.rl-sticky-login-marker),
-            div[data-testid="column"]:has(.rl-sticky-login-marker) > div,
-            div[data-testid="stColumn"]:has(.rl-sticky-login-marker) > div {{
-                position: sticky !important;
-                top: 2rem !important;
-                align-self: flex-start !important;
-                z-index: 10 !important;
-            }}
-        }}
-
-        /* Slim Top Bar */
-        .rl-top-bar {{
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            padding: 0.6rem 0.4rem;
-            margin-bottom: 1.25rem;
-            border-bottom: 1px solid var(--border);
-            min-height: 48px;
+        /* ====================================================
+           SLIM 64px STICKY TOP BAR
+           ==================================================== */
+        div[data-testid="stHorizontalBlock"]:has(.rl-top-bar-brand) {{
+            position: sticky !important;
+            top: 0 !important;
+            z-index: 999 !important;
+            background: rgba(14, 11, 31, 0.7) !important;
+            backdrop-filter: blur(12px) !important;
+            -webkit-backdrop-filter: blur(12px) !important;
+            border-bottom: 1px solid var(--border) !important;
+            height: 64px !important;
+            min-height: 64px !important;
+            max-height: 64px !important;
+            align-items: center !important;
+            padding: 0 0.8rem !important;
+            margin-bottom: 1.5rem !important;
         }}
         .rl-top-bar-brand {{
             display: flex;
@@ -695,23 +736,475 @@ def get_theme_css(reduce_effects: bool = False) -> str:
             align-items: center;
             justify-content: center;
             font-size: 16px;
-            color: #FFFFFF;
+            color: var(--text);
             box-shadow: 0 0 14px rgba(155, 92, 255, 0.4);
         }}
         .rl-brand-name {{
             font-size: 1.25rem;
             font-weight: 800;
-            color: #FFFFFF;
+            color: var(--text);
             letter-spacing: -0.02em;
         }}
         .rl-brand-name span {{
             color: var(--accent);
         }}
+
+        /* Top Bar text links: "Log in" and "Create account" (14px, muted, hover = white) */
+        div[data-testid="stHorizontalBlock"]:has(.rl-top-bar-brand) button[kind="secondary"],
+        div[data-testid="stHorizontalBlock"]:has(.rl-top-bar-brand) button:not([kind="primary"]) {{
+            background: transparent !important;
+            border: none !important;
+            color: var(--muted) !important;
+            font-size: 14px !important;
+            font-weight: 500 !important;
+            height: 36px !important;
+            min-height: 36px !important;
+            box-shadow: none !important;
+            padding: 0 0.5rem !important;
+            transition: color 0.15s ease !important;
+        }}
+        div[data-testid="stHorizontalBlock"]:has(.rl-top-bar-brand) button[kind="secondary"]:hover,
+        div[data-testid="stHorizontalBlock"]:has(.rl-top-bar-brand) button:not([kind="primary"]):hover {{
+            color: var(--text) !important;
+            background: transparent !important;
+        }}
+
+        /* ONE accent pill button "Download app" (filled accent, 36px high, download icon) */
+        div[data-testid="stHorizontalBlock"]:has(.rl-top-bar-brand) button[kind="primary"] {{
+            background: var(--accent) !important;
+            border: 1px solid var(--accent) !important;
+            border-radius: 9999px !important;
+            color: var(--text) !important;
+            font-size: 13.5px !important;
+            font-weight: 600 !important;
+            height: 36px !important;
+            min-height: 36px !important;
+            padding: 0 1.15rem !important;
+            box-shadow: 0 2px 12px rgba(155, 92, 255, 0.4) !important;
+            transition: all 0.15s ease !important;
+        }}
+        div[data-testid="stHorizontalBlock"]:has(.rl-top-bar-brand) button[kind="primary"]:hover {{
+            background: var(--accent-2) !important;
+            border-color: var(--accent-2) !important;
+            transform: translateY(-1px) !important;
+            box-shadow: 0 4px 16px rgba(155, 92, 255, 0.5) !important;
+        }}
+
+        /* Top Bar HTML static fallback container */
+        .rl-top-bar {{
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0.6rem 0.4rem;
+            margin-bottom: 1.25rem;
+            border-bottom: 1px solid var(--border);
+            min-height: 48px;
+        }}
         .rl-top-bar-actions {{
             display: flex;
             align-items: center;
-            gap: 0.75rem;
+            gap: 0.85rem;
         }}
+        .rl-tb-btn-accent {{
+            background: var(--accent) !important;
+            border: none !important;
+            border-radius: 9999px !important;
+            color: var(--text) !important;
+            font-size: 13.5px !important;
+            font-weight: 600 !important;
+            height: 36px !important;
+            padding: 0 1.15rem !important;
+            cursor: pointer;
+            box-shadow: 0 2px 12px rgba(155, 92, 255, 0.4);
+        }}
+
+        /* ====================================================
+           HERO & LANDING TYPOGRAPHY & STAT BLOCKS
+           ==================================================== */
+        .rl-hero-headline {{
+            font-size: 58px !important;
+            font-weight: 700 !important;
+            color: var(--text) !important;
+            line-height: 1.12 !important;
+            letter-spacing: -0.035em !important;
+            margin: 0 0 1rem 0 !important;
+        }}
+        .rl-hero-gradient-text {{
+            background: linear-gradient(135deg, var(--accent) 0%, var(--cyan) 100%) !important;
+            -webkit-background-clip: text !important;
+            -webkit-text-fill-color: transparent !important;
+            display: inline-block !important;
+        }}
+        .rl-hero-subtitle {{
+            font-size: 18px !important;
+            color: var(--muted) !important;
+            line-height: 1.6 !important;
+            max-width: 560px !important;
+            margin: 0 0 1.5rem 0 !important;
+        }}
+        .rl-stat-blocks-row {{
+            display: flex;
+            gap: 2rem;
+            flex-wrap: wrap;
+            margin-bottom: 1.75rem;
+        }}
+        .rl-stat-block {{
+            display: flex;
+            flex-direction: column;
+        }}
+        .rl-stat-num {{
+            font-size: 28px !important;
+            font-weight: 700 !important;
+            color: var(--text) !important;
+            font-variant-numeric: tabular-nums !important;
+            letter-spacing: -0.02em !important;
+            line-height: 1.15 !important;
+        }}
+        .rl-stat-lbl {{
+            font-size: 12px !important;
+            color: var(--muted) !important;
+            text-transform: uppercase !important;
+            letter-spacing: 0.06em !important;
+            font-weight: 500 !important;
+            margin-top: 0.25rem !important;
+        }}
+        .rl-ghost-btn {{
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            height: 40px;
+            border-radius: var(--radius);
+            border: 1px solid var(--border);
+            color: var(--text) !important;
+            text-decoration: none !important;
+            font-size: 14px;
+            font-weight: 600;
+            transition: all 0.15s ease;
+            padding: 0 1.1rem;
+        }}
+        .rl-ghost-btn:hover {{
+            background: var(--panel-2) !important;
+            border-color: var(--border-hover) !important;
+        }}
+
+        /* ====================================================
+           LOGIN CARD: SOFT PURPLE GLOW & GRADIENT BORDER
+           ==================================================== */
+        .rl-auth-card,
+        div[data-testid="stVerticalBlockBorderWrapper"]:has(.rl-auth-card-marker) {{
+            background: var(--panel) !important;
+            border: 1px solid transparent !important;
+            background-image: linear-gradient(var(--panel), var(--panel)), linear-gradient(135deg, rgba(155, 92, 255, 0.55) 0%, rgba(34, 211, 238, 0.3) 100%) !important;
+            background-origin: border-box !important;
+            background-clip: padding-box, border-box !important;
+            border-radius: var(--radius) !important;
+            box-shadow: 0 0 80px rgba(155, 92, 255, 0.25), 0 16px 40px -8px rgba(0, 0, 0, 0.45) !important;
+            padding: 2.2rem 1.8rem !important;
+            max-width: 420px !important;
+            width: 100% !important;
+            margin: 0 auto !important;
+        }}
+
+        @media (min-width: 769px) {{
+            div[data-testid="column"]:has(.rl-sticky-login-marker),
+            div[data-testid="stColumn"]:has(.rl-sticky-login-marker),
+            div[data-testid="column"]:has(.rl-sticky-login-marker) > div,
+            div[data-testid="stColumn"]:has(.rl-sticky-login-marker) > div {{
+                position: sticky !important;
+                top: 2rem !important;
+                align-self: flex-start !important;
+                z-index: 10 !important;
+            }}
+        }}
+
+        /* Login Card Elements */
+        .rl-divider {{
+            display: flex;
+            align-items: center;
+            text-align: center;
+            margin: 1.1rem 0;
+            color: var(--faint);
+            font-size: 12px;
+            text-transform: lowercase;
+        }}
+        .rl-divider::before, .rl-divider::after {{
+            content: '';
+            flex: 1;
+            border-bottom: 1px solid var(--border);
+        }}
+        .rl-divider span {{
+            padding: 0 0.75rem;
+        }}
+
+        /* Forgot password text button under password field */
+        div:has(> button[key="btn_toggle_forgot"]) button,
+        button[key="btn_toggle_forgot"] {{
+            background: transparent !important;
+            border: none !important;
+            color: var(--muted) !important;
+            font-size: 12px !important;
+            padding: 0 !important;
+            min-height: 24px !important;
+            height: 24px !important;
+            text-align: right !important;
+            justify-content: flex-end !important;
+        }}
+        div:has(> button[key="btn_toggle_forgot"]) button:hover,
+        button[key="btn_toggle_forgot"]:hover {{
+            color: var(--text) !important;
+            background: transparent !important;
+        }}
+
+        /* Ghost buttons for Google & Guest in login card */
+        div:has(> button[key="btn_login_google"]) button,
+        div:has(> button[key="btn_auth_guest_preview"]) button {{
+            background: transparent !important;
+            border: 1px solid var(--border) !important;
+            color: var(--text) !important;
+            height: 40px !important;
+            min-height: 40px !important;
+        }}
+        div:has(> button[key="btn_login_google"]) button:hover,
+        div:has(> button[key="btn_auth_guest_preview"]) button:hover {{
+            background: var(--panel-2) !important;
+            border-color: var(--border-hover) !important;
+        }}
+
+        /* Phone SMS link */
+        div:has(> button[key="btn_switch_phone"]) button {{
+            background: transparent !important;
+            border: none !important;
+            color: var(--muted) !important;
+            font-size: 12.5px !important;
+            padding: 0 !important;
+            min-height: 28px !important;
+            height: 28px !important;
+            margin: 0.25rem auto 0 auto !important;
+        }}
+        div:has(> button[key="btn_switch_phone"]) button:hover {{
+            color: var(--text) !important;
+            background: transparent !important;
+        }}
+
+        /* Create account text link at bottom */
+        .rl-signup-prompt {{
+            text-align: center;
+            font-size: 13px;
+            color: var(--muted);
+            margin: 1.1rem 0 0.2rem 0;
+        }}
+        div:has(> button[key="btn_goto_signup"]) button {{
+            background: transparent !important;
+            border: none !important;
+            color: var(--accent) !important;
+            font-size: 13.5px !important;
+            font-weight: 600 !important;
+            padding: 0 !important;
+            min-height: 28px !important;
+            height: 28px !important;
+            margin: 0 auto !important;
+        }}
+        div:has(> button[key="btn_goto_signup"]) button:hover {{
+            color: var(--text) !important;
+            background: transparent !important;
+            text-decoration: underline !important;
+        }}
+
+        /* ====================================================
+           PRODUCT PREVIEW: WIDE CARD & ANIMATIONS
+           ==================================================== */
+        .rl-preview-wide {{
+            background: var(--panel) !important;
+            border: 1px solid var(--border-strong) !important;
+            border-radius: var(--radius) !important;
+            padding: 1.8rem 2rem !important;
+            box-shadow: 0 20px 60px -15px rgba(155, 92, 255, 0.22), 0 0 0 1px rgba(255, 255, 255, 0.05) !important;
+            margin: 2rem 0 !important;
+            position: relative;
+        }}
+        .rl-float-chip {{
+            animation: rl-float 6s ease-in-out infinite;
+        }}
+        .rl-float-delay-1 {{ animation-delay: 0s; }}
+        .rl-float-delay-2 {{ animation-delay: 2s; }}
+        .rl-float-delay-3 {{ animation-delay: 4s; }}
+
+        @keyframes rl-float {{
+            0%, 100% {{ transform: translateY(0); }}
+            50% {{ transform: translateY(-6px); }}
+        }}
+
+        @keyframes rl-bar-fill {{
+            from {{ width: 0%; }}
+            to {{ width: 72%; }}
+        }}
+        .rl-bar-animated-pos {{
+            animation: rl-bar-fill 0.8s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }}
+
+        .rl-word-pos {{
+            color: var(--pos) !important;
+            background: rgba(52, 211, 153, 0.15) !important;
+            padding: 2px 6px !important;
+            border-radius: 4px !important;
+            font-weight: 600 !important;
+        }}
+        .rl-word-neg {{
+            color: var(--neg) !important;
+            background: rgba(248, 113, 113, 0.15) !important;
+            padding: 2px 6px !important;
+            border-radius: 4px !important;
+            font-weight: 600 !important;
+        }}
+        .rl-word-neg-wavy {{
+            color: var(--neg) !important;
+            text-decoration: underline wavy var(--neg) !important;
+            font-weight: 600 !important;
+        }}
+
+        /* Score Ring with CSS conic-gradient */
+        .rl-gauge-ring {{
+            width: 80px;
+            height: 80px;
+            border-radius: 50%;
+            background: conic-gradient(var(--pos) 0deg 345deg, rgba(255, 255, 255, 0.08) 345deg 360deg);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+        }}
+        .rl-gauge-inner {{
+            width: 62px;
+            height: 62px;
+            border-radius: 50%;
+            background: var(--panel-2);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }}
+        .rl-gauge-val {{
+            font-size: 16px;
+            font-weight: 800;
+            color: var(--pos);
+            font-variant-numeric: tabular-nums;
+            line-height: 1;
+        }}
+        .rl-gauge-lbl {{
+            font-size: 8.5px;
+            color: var(--muted);
+            text-transform: uppercase;
+            font-weight: 600;
+            margin-top: 2px;
+        }}
+
+        /* ====================================================
+           SECTIONS BELOW: HOW IT WORKS, BENTO, MARQUEE, CTA
+           ==================================================== */
+        .rl-how-it-works-row {{
+            position: relative;
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 1.25rem;
+            margin-top: 1.25rem;
+        }}
+        .rl-how-it-works-row::before {{
+            content: '';
+            position: absolute;
+            top: 48px;
+            left: 12%;
+            right: 12%;
+            height: 1px;
+            border-top: 1px dashed var(--border-strong);
+            z-index: 0;
+            pointer-events: none;
+        }}
+        .rl-step-card {{
+            background: var(--panel) !important;
+            border: 1px solid var(--border) !important;
+            border-radius: var(--radius) !important;
+            padding: 1.4rem !important;
+            position: relative;
+            z-index: 1;
+        }}
+        .rl-step-num {{
+            font-size: 32px !important;
+            font-weight: 800 !important;
+            color: var(--faint) !important;
+            opacity: 0.45 !important;
+            line-height: 1 !important;
+            margin-bottom: 0.5rem !important;
+            font-variant-numeric: tabular-nums !important;
+        }}
+
+        /* Bento Grid */
+        .rl-bento-grid {{
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 1rem;
+            margin-top: 1.25rem;
+        }}
+        .rl-bento-card {{
+            background: var(--panel) !important;
+            border: 1px solid var(--border) !important;
+            border-radius: var(--radius) !important;
+            padding: 1.3rem !important;
+            transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease !important;
+        }}
+        .rl-bento-card:hover {{
+            transform: translateY(-4px) !important;
+            border-color: rgba(155, 92, 255, 0.55) !important;
+            box-shadow: 0 12px 30px rgba(155, 92, 255, 0.22) !important;
+        }}
+        .rl-bento-span-2 {{
+            grid-column: span 2;
+        }}
+
+        /* Built with Marquee */
+        .rl-marquee-wrapper {{
+            overflow: hidden;
+            white-space: nowrap;
+            position: relative;
+            padding: 0.5rem 0;
+            mask-image: linear-gradient(to right, transparent, black 10%, black 90%, transparent);
+            -webkit-mask-image: linear-gradient(to right, transparent, black 10%, black 90%, transparent);
+        }}
+        .rl-marquee-inner {{
+            display: inline-flex;
+            gap: 0.85rem;
+            animation: rl-marquee 24s linear infinite;
+        }}
+        .rl-marquee-wrapper:hover .rl-marquee-inner {{
+            animation-play-state: paused;
+        }}
+        @keyframes rl-marquee {{
+            0% {{ transform: translateX(0); }}
+            100% {{ transform: translateX(-50%); }}
+        }}
+
+        /* CTA Band */
+        .rl-cta-band {{
+            background: linear-gradient(135deg, rgba(155, 92, 255, 0.18) 0%, rgba(34, 211, 238, 0.08) 100%) !important;
+            border: 1px solid var(--border-strong) !important;
+            border-radius: var(--radius) !important;
+            padding: 2.5rem 2rem !important;
+            text-align: center;
+            margin: 3rem 0 1.5rem 0 !important;
+            box-shadow: 0 16px 40px -10px rgba(155, 92, 255, 0.2) !important;
+        }}
+
+        /* Scroll reveal staggered */
+        @keyframes rl-fade-in-up {{
+            from {{ opacity: 0; transform: translateY(12px); }}
+            to {{ opacity: 1; transform: translateY(0); }}
+        }}
+        .rl-reveal {{
+            animation: rl-fade-in-up 0.4s ease forwards;
+        }}
+        .rl-delay-1 {{ animation-delay: 80ms; }}
+        .rl-delay-2 {{ animation-delay: 160ms; }}
+        .rl-delay-3 {{ animation-delay: 240ms; }}
+        .rl-delay-4 {{ animation-delay: 320ms; }}
 
         /* ====================================================
            MOBILE RESPONSIVENESS (<= 768px & 390px)
@@ -724,6 +1217,7 @@ def get_theme_css(reduce_effects: bool = False) -> str:
                 max-width: 100% !important;
             }}
             div[data-testid="stHorizontalBlock"]:not(:has(.rl-top-bar-brand)) {{
+                display: flex !important;
                 flex-direction: column !important;
                 flex-wrap: wrap !important;
                 width: 100% !important;
@@ -733,8 +1227,14 @@ def get_theme_css(reduce_effects: bool = False) -> str:
                 display: flex !important;
                 flex-direction: row !important;
                 align-items: center !important;
-                flex-wrap: wrap !important;
-                gap: 0.5rem !important;
+                justify-content: space-between !important;
+                height: 56px !important;
+                min-height: 56px !important;
+                padding: 0 0.5rem !important;
+            }}
+            div[data-testid="stHorizontalBlock"]:has(.rl-top-bar-brand) div:has(button[key="tb_btn_signup"]),
+            div[data-testid="stHorizontalBlock"]:has(.rl-top-bar-brand) div[data-testid="column"]:has(button[key="tb_btn_signup"]) {{
+                display: none !important;
             }}
             div[data-testid="column"]:not(:has(.rl-top-bar-brand)),
             div[data-testid="stColumn"]:not(:has(.rl-top-bar-brand)) {{
@@ -761,11 +1261,40 @@ def get_theme_css(reduce_effects: bool = False) -> str:
             div[data-testid="stColumn"]:has(.rl-landing-content) {{
                 order: 2 !important;
             }}
+            .rl-hero-headline {{
+                font-size: 36px !important;
+                line-height: 1.15 !important;
+            }}
+            .rl-hero-subtitle {{
+                font-size: 16px !important;
+            }}
+            .rl-stat-blocks-row {{
+                gap: 1.25rem !important;
+            }}
+            .rl-stat-num {{
+                font-size: 24px !important;
+            }}
+            .rl-preview-cols {{
+                grid-template-columns: 1fr !important;
+            }}
+            .rl-how-it-works-row {{
+                grid-template-columns: 1fr !important;
+            }}
+            .rl-how-it-works-row::before {{
+                display: none !important;
+            }}
+            .rl-bento-grid {{
+                grid-template-columns: 1fr !important;
+            }}
+            .rl-bento-span-2 {{
+                grid-column: span 1 !important;
+            }}
             .rl-kpi-value {{
                 font-size: 1.55rem !important;
             }}
             .stButton > button,
-            div[data-testid="stButton"] button {{
+            div[data-testid="stButton"] button,
+            .rl-ghost-btn {{
                 width: 100% !important;
                 min-height: 44px !important;
             }}
@@ -788,7 +1317,7 @@ def get_theme_css(reduce_effects: bool = False) -> str:
         }}
 
         @media (max-width: 390px) {{
-            .rl-glass, .rl-glass-strong {{
+            .rl-glass, .rl-glass-strong, .rl-preview-wide, .rl-step-card, .rl-bento-card {{
                 padding: 0.9rem !important;
             }}
             html, body, .stApp, [data-testid="stAppViewContainer"], [data-testid="stMain"] {{
@@ -800,10 +1329,16 @@ def get_theme_css(reduce_effects: bool = False) -> str:
         /* Accessibility: Prefers Reduced Motion */
         @media (prefers-reduced-motion: reduce) {{
             *, *::before, *::after {{
+                animation: none !important;
                 animation-duration: 0.01ms !important;
                 animation-iteration-count: 1 !important;
                 transition-duration: 0.01ms !important;
                 scroll-behavior: auto !important;
+            }}
+            .rl-bg-orb, .rl-float-chip, .rl-bar-animated-pos, .rl-marquee-inner, .rl-reveal {{
+                animation: none !important;
+                transform: none !important;
+                opacity: 1 !important;
             }}
         }}
     </style>
@@ -819,6 +1354,15 @@ def inject_theme(reduce_effects: Optional[bool] = None) -> None:
         reduce_effects = bool(st.session_state.get("rl_reduce_effects", False))
     css = get_theme_css(reduce_effects=reduce_effects)
     st.markdown(css, unsafe_allow_html=True)
+    if not reduce_effects:
+        orbs_html = (
+            '<div class="rl-bg-orb-container" aria-hidden="true">'
+            '<div class="rl-bg-orb rl-orb-purple"></div>'
+            '<div class="rl-bg-orb rl-orb-cyan"></div>'
+            '<div class="rl-bg-orb rl-orb-magenta"></div>'
+            '</div>'
+        )
+        st.markdown(orbs_html, unsafe_allow_html=True)
 
 
 def glass_card(
