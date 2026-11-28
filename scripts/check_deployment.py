@@ -50,7 +50,7 @@ def check_pwa_config() -> bool:
 
 
 def check_manifest() -> bool:
-    """Verifies manifest validity, icon presence, and purpose separation."""
+    """Verifies manifest validity, relative scope/start_url, icon presence & purpose separation, and screenshots."""
     manifest_path = PROJECT_ROOT / "pwa" / "manifest.webmanifest"
     if not manifest_path.exists():
         print("❌ FAIL: pwa/manifest.webmanifest not found.", file=sys.stderr)
@@ -62,30 +62,93 @@ def check_manifest() -> bool:
         print(f"❌ FAIL: Manifest {manifest_path.name} is invalid JSON: {e}", file=sys.stderr)
         return False
 
-    required_keys = ["name", "start_url", "icons"]
+    required_keys = ["name", "start_url", "scope", "icons", "screenshots"]
     for k in required_keys:
         if k not in data:
             print(f"❌ FAIL: Manifest missing required key: {k}", file=sys.stderr)
             return False
 
+    # Verify start_url and scope are relative ("./")
+    start_url = data.get("start_url", "")
+    if not start_url.startswith("./"):
+        print(f"❌ FAIL: Manifest start_url '{start_url}' must be relative (start with './').", file=sys.stderr)
+        return False
+
+    scope = data.get("scope", "")
+    if not scope.startswith("./"):
+        print(f"❌ FAIL: Manifest scope '{scope}' must be relative (start with './').", file=sys.stderr)
+        return False
+
+    # Check icons: 192 and 512 for both "any" and "maskable" separately
     icons = data.get("icons", [])
     if not icons:
         print("❌ FAIL: Manifest contains no icons.", file=sys.stderr)
         return False
 
+    icon_purposes = {}
     for icon in icons:
         src = icon.get("src", "")
+        sizes = icon.get("sizes", "")
         icon_path = (PROJECT_ROOT / "pwa" / src).resolve()
         if not icon_path.exists():
             print(f"❌ FAIL: Referenced icon does not exist: {src}", file=sys.stderr)
             return False
 
-        purpose = icon.get("purpose", "")
+        purpose = icon.get("purpose", "any")
         if "any" in purpose and "maskable" in purpose and purpose != "any" and purpose != "maskable":
             print(f"❌ FAIL: Combined purpose '{purpose}' in icon {src}. Must split into separate 'any' and 'maskable' entries.", file=sys.stderr)
             return False
 
-    print(f"✅ PASS: Manifest ({manifest_path.name}) is valid with {len(icons)} correctly configured icon entries.")
+        key = f"{sizes}_{purpose}"
+        icon_purposes[key] = src
+
+    # Verify exact presence of 192/512 any and maskable
+    required_icon_specs = ["192x192_any", "192x192_maskable", "512x512_any", "512x512_maskable"]
+    for spec in required_icon_specs:
+        if spec not in icon_purposes:
+            print(f"❌ FAIL: Manifest missing required icon entry for: {spec}", file=sys.stderr)
+            return False
+
+    # Check screenshots
+    screenshots = data.get("screenshots", [])
+    if len(screenshots) < 2:
+        print(f"❌ FAIL: Manifest must define at least 2 screenshots (wide and narrow). Found {len(screenshots)}.", file=sys.stderr)
+        return False
+
+    has_wide = False
+    has_narrow = False
+    for ss in screenshots:
+        src = ss.get("src", "")
+        ss_path = (PROJECT_ROOT / "pwa" / src).resolve()
+        if not ss_path.exists():
+            print(f"❌ FAIL: Referenced screenshot does not exist: {src}", file=sys.stderr)
+            return False
+        if ss.get("form_factor") == "wide" or "1280" in ss.get("sizes", ""):
+            has_wide = True
+        if "720x1280" in ss.get("sizes", "") or "narrow" in src:
+            has_narrow = True
+
+    if not has_wide or not has_narrow:
+        print(f"❌ FAIL: Manifest must contain both wide and narrow screenshots. has_wide={has_wide}, has_narrow={has_narrow}", file=sys.stderr)
+        return False
+
+    print(f"✅ PASS: Manifest ({manifest_path.name}) is valid with {len(icons)} icons, 2 screenshots, and relative paths.")
+    return True
+
+
+def check_service_worker() -> bool:
+    """Verifies that pwa/sw.js exists and contains a versioned cache constant."""
+    sw_path = PROJECT_ROOT / "pwa" / "sw.js"
+    if not sw_path.exists():
+        print("❌ FAIL: pwa/sw.js is missing.", file=sys.stderr)
+        return False
+
+    content = sw_path.read_text(encoding="utf-8")
+    if not re.search(r'\b(?:const|let|var)\s+VERSION\s*=\s*["\'][^"\']+["\']', content):
+        print("❌ FAIL: pwa/sw.js missing VERSION constant declaration.", file=sys.stderr)
+        return False
+
+    print("✅ PASS: pwa/sw.js exists and declares a VERSION constant.")
     return True
 
 
@@ -199,6 +262,7 @@ def main() -> int:
     checks = [
         check_pwa_config,
         check_manifest,
+        check_service_worker,
         check_requirements_consistency,
         check_git_untracked_secrets,
         check_for_leaked_secrets

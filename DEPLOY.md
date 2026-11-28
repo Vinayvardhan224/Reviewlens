@@ -84,7 +84,11 @@ The `pwa/` folder contains a standalone Progressive Web App shell that can be in
    ```bash
    python scripts/set_app_url.py https://reviewlens.streamlit.app
    ```
-4. Once deployed, users visiting the GitHub Pages site can click **"Install App"** to install ReviewLens directly to their home screen or desktop.
+4. **Live GitHub Pages URL**:
+   ```text
+   https://vinayvardhan224.github.io/Reviewlens/
+   ```
+   Users visiting this URL can click **"Install App"** to install ReviewLens directly to their home screen or desktop. Automatic deployments trigger whenever changes in `pwa/**` are pushed to `main`.
 
 ---
 
@@ -106,3 +110,53 @@ chmod +x run_reviewlens.sh
 ```bash
 python -m unittest discover tests
 ```
+
+---
+
+## 5. Android APK (Capacitor & PWABuilder)
+
+ReviewLens can be packaged into a standalone native Android application (`.apk`) using either **Capacitor** (locally via Android Studio) or **PWABuilder** (cloud-based Trusted Web Activity).
+
+### Option A: Local Capacitor Build (`android/`)
+1. **Prerequisites**: Node.js (v18+), Android Studio with Android SDK API 33/34 and Build-Tools.
+2. **Setup and Sync**:
+   ```bash
+   cd android
+   npm install
+   npx cap add android
+   npx cap sync
+   ```
+3. **Build in Android Studio**:
+   - Run `npx cap open android`
+   - In Android Studio menu: **Build** > **Build Bundle(s) / APK(s)** > **Build APK(s)**.
+   - Debug APK is generated at:
+     ```text
+     android/android/app/build/outputs/apk/debug/app-debug.apk
+     ```
+4. **Release Signing**:
+   - Create keystore via `keytool -genkey -v -keystore reviewlens.keystore -alias reviewlens -keyalg RSA -keysize 2048 -validity 10000`
+   - Use **Build** > **Generate Signed Bundle / APK** in Android Studio to sign the release APK (`app-release.apk`).
+5. Complete documentation is available in [android/README.md](file:///android/README.md).
+
+### Option B: Cloud-Based PWABuilder (Zero Local Setup)
+- Follow the step-by-step guide in [scripts/build_apk_help.md](file:///scripts/build_apk_help.md).
+- Visit [pwabuilder.com](https://www.pwabuilder.com/), enter your live ReviewLens URL (`https://reviewlens.streamlit.app`), and generate a signed Trusted Web Activity (TWA) package.
+
+### Configuring Direct APK Download in Streamlit UI:
+To expose a direct **"Download APK"** button on the Install App page and the Download dialog:
+1. Host your compiled `.apk` file (e.g., GitHub Releases, AWS S3, or Supabase Storage).
+2. Add the URL to your Streamlit secrets (`.streamlit/secrets.toml` or Streamlit Cloud Secrets):
+   ```toml
+   APK_URL = "https://github.com/Vinayvardhan224/Reviewlens/releases/download/v1.0.0/ReviewLens.apk"
+   ```
+3. When `APK_URL` is set, ReviewLens displays a prominent **"Download APK"** button and sideload instructions. If unset, the button is safely hidden.
+
+> [!NOTE]
+> **Android Installation (Sideloading)**:
+> Open the downloaded APK on your phone and enable *"Install from unknown sources"* (or *"Allow from this source"*).
+> **iPhone Users**: Apple iOS does not support sideloaded APK files; iPhone and iPad users should use Safari's **"Add to Home Screen"** to install the Progressive Web App.
+
+> [!WARNING]
+> **Google Sign-in in Android WebView**:
+> Google disallows OAuth sign-in inside embedded mobile WebViews (`Error 403: disallowed_useragent`). When using the APK, authenticate using **Email OTP**, **SMS OTP**, **Password**, or **Guest Mode**. For Google Single Sign-On, use the Progressive Web App in Chrome.
+
