@@ -63,11 +63,11 @@
                 <a href="#absa" class="hover:text-blue-600 transition">Aspect Engine</a>
                 <a href="#amazon-scanner" class="hover:text-blue-600 transition">Amazon Scanner</a>
                 <a href="#swot" class="hover:text-blue-600 transition">SWOT & Insights</a>
-                <a href="#" onclick="window.open(window.location.protocol + '//' + (window.location.hostname || 'localhost') + ':8501', '_blank'); return false;" class="streamlit-link text-indigo-600 hover:text-indigo-700 font-semibold flex items-center gap-1">
+                <a href="https://reviewlens-9k8vcvrrt97d99gtjoddvq.streamlit.app" target="_blank" class="streamlit-link text-indigo-600 hover:text-indigo-700 font-semibold flex items-center gap-1">
                     Streamlit App ↗
                 </a>
-                <a href="/docs" target="_blank" class="px-3.5 py-1.5 rounded-lg bg-slate-900 text-white hover:bg-slate-800 transition shadow-sm text-xs">
-                    Swagger API ↗
+                <a href="./pwa/" class="px-3.5 py-1.5 rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 transition shadow-sm text-xs font-semibold">
+                    Install App 📲
                 </a>
             </nav>
         </div>
@@ -552,24 +552,104 @@
                     throw new Error('API offline');
                 }
             } catch (err) {
-                // Offline client heuristic fallback
-                const lower = text.toLowerCase();
-                const isPos = lower.includes('good') || lower.includes('great') || lower.includes('amazing') || lower.includes('love') || lower.includes('superb');
-                const isNeg = lower.includes('bad') || lower.includes('terrible') || lower.includes('broken') || lower.includes('horrible') || lower.includes('waste');
-                const isSpam = lower.includes('free gift') || lower.includes('click') || lower.includes('whatsapp') || text.includes('!!!!');
+                // Client-side NLP fallback: sentence-level ABSA and sentiment engine
+                const sentences = text.match(/[^.!?]+[.!?]+|\S[^.!?]*$/g) || [text];
+
+                // Check presets first for exact matches
+                const matchingPresetKey = Object.keys(presets).find(k => presets[k].text.trim() === text.trim());
+                if (matchingPresetKey) {
+                    renderAnalysis(presets[matchingPresetKey]);
+                    return;
+                }
+
+                const aspectKeywords = {
+                    'Sound & Audio': ['sound', 'bass', 'audio', 'music', 'volume', 'noise', 'anc', 'roar', 'treble', 'clarity', 'microphone', 'mic', 'hear'],
+                    'Comfort & Ergonomics': ['comfort', 'comfortable', 'tight', 'ear', 'earcups', 'headband', 'pain', 'heavy', 'fit', 'wearing', 'soft', 'padding', 'pressure', 'weight'],
+                    'Battery & Power': ['battery', 'charge', 'charging', 'drain', 'hours', 'lasting', 'mah', 'power', 'standby'],
+                    'Build Quality & Durability': ['build', 'durability', 'plastic', 'metal', 'sturdy', 'premium', 'hinge', 'broken', 'scratch', 'craftsmanship'],
+                    'Display & Screen': ['screen', 'display', 'amoled', 'oled', 'brightness', 'refresh', 'colors', 'resolution', 'vibrant'],
+                    'Performance & Speed': ['speed', 'fast', 'slow', 'lag', 'gaming', 'heat', 'hot', 'processor', 'smooth', 'fps']
+                };
+
+                const posWords = ['phenomenal', 'great', 'good', 'amazing', 'love', 'superb', 'excellent', 'gorgeous', 'vibrant', 'crisp', 'clear', 'stellar', 'fantastic', 'fast', 'blocks', 'seamless'];
+                const negWords = ['tight', 'pain', 'uncomfortable', 'bad', 'terrible', 'broken', 'horrible', 'waste', 'drain', 'drains', 'rapidly', 'hot', 'sluggish', 'lag', 'disappointing', 'poor'];
+
+                function scoreSentence(s) {
+                    const low = s.toLowerCase();
+                    let posCount = 0, negCount = 0;
+                    posWords.forEach(w => { if (low.includes(w)) posCount++; });
+                    negWords.forEach(w => { if (low.includes(w)) negCount++; });
+                    return { posCount, negCount };
+                }
+
+                const extractedAspects = [];
+                Object.keys(aspectKeywords).forEach(category => {
+                    const keywords = aspectKeywords[category];
+                    for (const s of sentences) {
+                        const low = s.toLowerCase();
+                        if (keywords.some(kw => low.includes(kw))) {
+                            const sc = scoreSentence(s);
+                            const isAspectNeg = sc.negCount > sc.posCount;
+                            const isAspectPos = sc.posCount > sc.negCount;
+                            const pol = isAspectNeg ? 'NEGATIVE' : (isAspectPos ? 'POSITIVE' : 'NEUTRAL');
+                            const scoreNum = isAspectNeg ? '-0.45' : (isAspectPos ? '+0.75' : '+0.10');
+                            const cleanQuote = s.trim().replace(/^however,?\s*/i, '');
+                            extractedAspects.push({
+                                category,
+                                polarity: pol,
+                                score: scoreNum,
+                                quote: cleanQuote
+                            });
+                            break;
+                        }
+                    }
+                });
+
+                let totalPos = 0, totalNeg = 0;
+                sentences.forEach(s => {
+                    const sc = scoreSentence(s);
+                    totalPos += sc.posCount;
+                    totalNeg += sc.negCount;
+                });
+
+                const isOverallNeg = totalNeg > totalPos;
+                const isOverallPos = totalPos > totalNeg;
+                const isBalanced = totalPos > 0 && totalNeg > 0;
+
+                let sentimentLabel = 'NEUTRAL';
+                let scoreStr = '+0.00';
+                let starsStr = '3.0 / 5.0';
+                let emotionStr = 'Informative';
+
+                if (isBalanced) {
+                    sentimentLabel = 'POSITIVE';
+                    scoreStr = '+0.65';
+                    starsStr = '4.0 / 5.0';
+                    emotionStr = 'Balanced & Nuanced';
+                } else if (isOverallPos) {
+                    sentimentLabel = 'POSITIVE';
+                    scoreStr = '+0.78';
+                    starsStr = '4.5 / 5.0';
+                    emotionStr = 'Joy & Delight';
+                } else if (isOverallNeg) {
+                    sentimentLabel = 'NEGATIVE';
+                    scoreStr = '-0.60';
+                    starsStr = '2.0 / 5.0';
+                    emotionStr = 'Frustration & Dissatisfaction';
+                }
+
+                const isSpam = text.toLowerCase().includes('free gift') || text.toLowerCase().includes('click') || text.toLowerCase().includes('whatsapp') || text.includes('!!!!');
 
                 renderAnalysis({
-                    sentiment: isNeg ? 'NEGATIVE' : (isPos ? 'POSITIVE' : 'NEUTRAL'),
-                    score: isNeg ? '-0.55' : (isPos ? '+0.65' : '+0.00'),
-                    stars: isNeg ? '2.0 / 5.0' : (isPos ? '4.5 / 5.0' : '3.0 / 5.0'),
-                    emotion: isNeg ? 'Frustration & Anger' : (isPos ? 'Joy & Delight' : 'Informative'),
-                    confidence: '82%',
+                    sentiment: sentimentLabel,
+                    score: scoreStr,
+                    stars: starsStr,
+                    emotion: emotionStr,
+                    confidence: '86%',
                     isSpam: isSpam,
-                    aspects: [
-                        lower.includes('battery') ? { category: 'Battery & Power', polarity: isNeg ? 'NEGATIVE' : 'POSITIVE', score: isNeg ? '-0.50' : '+0.70', quote: text.substring(0, 60) } : null,
-                        (lower.includes('sound') || lower.includes('audio')) ? { category: 'Sound & Audio', polarity: isNeg ? 'NEGATIVE' : 'POSITIVE', score: isNeg ? '-0.50' : '+0.75', quote: text.substring(0, 60) } : null,
-                        (lower.includes('comfort') || lower.includes('ear')) ? { category: 'Comfort & Ergonomics', polarity: 'NEGATIVE', score: '-0.40', quote: text.substring(0, 60) } : null,
-                    ].filter(Boolean)
+                    aspects: extractedAspects.length > 0 ? extractedAspects : [
+                        { category: 'General Experience', polarity: sentimentLabel, score: scoreStr, quote: sentences[0].trim() }
+                    ]
                 });
             } finally {
                 analyzeBtn.disabled = false;
