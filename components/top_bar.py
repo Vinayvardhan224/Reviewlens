@@ -80,32 +80,32 @@ def render_top_bar(
     if not app_url:
         app_url = get_app_url()
     pwa_url = get_pwa_url()
-    col_brand, col_actions = st.columns([1.2, 2.8])
-
-    with col_brand:
-        brand_html = (
-            '<div class="rl-top-bar-brand" aria-label="ReviewLens" style="padding: 0.2rem 0;">'
-            '<div class="rl-star-logo">★</div>'
-            '<div class="rl-brand-name" aria-label="ReviewLens">Review<span>Lens</span></div>'
-            '</div>'
-        )
-        st.markdown(brand_html, unsafe_allow_html=True)
-
-    with col_actions:
-        if not is_authenticated:
-            cb_space, cb_login, cb_signup, cb_dl = st.columns([0.4, 0.9, 1.2, 1.3])
-            with cb_login:
-                if st.button("Log in", key="tb_btn_login", use_container_width=True):
-                    st.session_state["auth_mode"] = "login"
-                    st.rerun()
-            with cb_signup:
-                if st.button("Create account", key="tb_btn_signup", use_container_width=True):
-                    st.session_state["auth_mode"] = "signup"
-                    st.rerun()
-            with cb_dl:
-                if st.button("📥 Download app", key="tb_btn_dl_login", type="primary", use_container_width=True):
-                    show_install_dialog(app_url, pwa_shell_url=pwa_url)
-        else:
+    if not is_authenticated:
+        col_brand, col_dl = st.columns([1.4, 1.2])
+        with col_brand:
+            brand_html = (
+                '<div class="rl-top-bar-brand" aria-label="ReviewLens" style="padding: 0.2rem 0;">'
+                '<div class="rl-star-logo">★</div>'
+                '<div class="rl-brand-name" aria-label="ReviewLens">Review<span>Lens</span></div>'
+                '</div>'
+            )
+            st.markdown(brand_html, unsafe_allow_html=True)
+        with col_dl:
+            st.markdown('<div class="rl-tb-dl-wrap" style="display: flex; justify-content: flex-end; align-items: center;">', unsafe_allow_html=True)
+            if st.button("📥 Download app", key="tb_btn_dl_login", type="primary", use_container_width=True):
+                show_install_dialog(app_url, pwa_shell_url=pwa_url)
+            st.markdown('</div>', unsafe_allow_html=True)
+    else:
+        col_brand, col_actions = st.columns([1.2, 2.8])
+        with col_brand:
+            brand_html = (
+                '<div class="rl-top-bar-brand" aria-label="ReviewLens" style="padding: 0.2rem 0;">'
+                '<div class="rl-star-logo">★</div>'
+                '<div class="rl-brand-name" aria-label="ReviewLens">Review<span>Lens</span></div>'
+                '</div>'
+            )
+            st.markdown(brand_html, unsafe_allow_html=True)
+        with col_actions:
             u_name = html.escape(str(user.get("display_name", "Shopper"))) if user else "Shopper"
             user_badge_html = (
                 f'<div style="background: rgba(52, 211, 153, 0.12); border: 1px solid rgba(52, 211, 153, 0.35); '

@@ -722,6 +722,23 @@ def get_theme_css(reduce_effects: bool = False) -> str:
             padding: 0 0.8rem !important;
             margin-bottom: 1.5rem !important;
         }}
+        div[data-testid="stHorizontalBlock"]:has(.rl-top-bar-brand) div[data-testid="stHorizontalBlock"],
+        div[data-testid="stHorizontalBlock"]:has(.rl-top-bar-brand) [data-testid="stHorizontalBlock"] {{
+            display: flex !important;
+            flex-direction: row !important;
+            align-items: center !important;
+            justify-content: flex-end !important;
+            flex-wrap: nowrap !important;
+            gap: 0.5rem !important;
+            width: auto !important;
+        }}
+        div[data-testid="stHorizontalBlock"]:has(.rl-top-bar-brand) div[data-testid="column"],
+        div[data-testid="stHorizontalBlock"]:has(.rl-top-bar-brand) div[data-testid="stColumn"] {{
+            width: auto !important;
+            min-width: 0 !important;
+            display: flex !important;
+            align-items: center !important;
+        }}
         .rl-top-bar-brand {{
             display: flex;
             align-items: center;
@@ -1224,21 +1241,48 @@ def get_theme_css(reduce_effects: bool = False) -> str:
                 width: 100% !important;
                 min-width: 0 !important;
             }}
-            div[data-testid="stHorizontalBlock"]:has(.rl-top-bar-brand) {{
+            div[data-testid="stHorizontalBlock"]:has(.rl-top-bar-brand),
+            div[data-testid="stHorizontalBlock"]:has(.rl-top-bar-brand) div[data-testid="stHorizontalBlock"],
+            div[data-testid="stHorizontalBlock"]:has(.rl-top-bar-brand) [data-testid="stHorizontalBlock"] {{
                 display: flex !important;
                 flex-direction: row !important;
                 align-items: center !important;
                 justify-content: space-between !important;
+                flex-wrap: nowrap !important;
                 height: 56px !important;
                 min-height: 56px !important;
+                max-height: 56px !important;
+                width: 100% !important;
                 padding: 0 0.5rem !important;
+                margin-bottom: 0.75rem !important;
             }}
-            div[data-testid="stHorizontalBlock"]:has(.rl-top-bar-brand) div:has(button[key="tb_btn_signup"]),
-            div[data-testid="stHorizontalBlock"]:has(.rl-top-bar-brand) div[data-testid="column"]:has(button[key="tb_btn_signup"]) {{
+            div[data-testid="stHorizontalBlock"]:has(.rl-top-bar-brand) div[data-testid="column"],
+            div[data-testid="stHorizontalBlock"]:has(.rl-top-bar-brand) div[data-testid="stColumn"] {{
+                width: auto !important;
+                flex: 0 1 auto !important;
+                min-width: 0 !important;
+                max-width: none !important;
+                margin-bottom: 0 !important;
+                display: flex !important;
+                align-items: center !important;
+            }}
+            /* On mobile, hide secondary text buttons ('Log in', 'Create account') and empty spacers in top bar */
+            div[data-testid="stHorizontalBlock"]:has(.rl-top-bar-brand) div[data-testid="column"]:has(button:not([kind="primary"])),
+            div[data-testid="stHorizontalBlock"]:has(.rl-top-bar-brand) div[data-testid="stColumn"]:has(button:not([kind="primary"])),
+            div[data-testid="stHorizontalBlock"]:has(.rl-top-bar-brand) div[data-testid="column"]:not(:has(button)):not(:has(.rl-top-bar-brand)):not(:has(span)),
+            div[data-testid="stHorizontalBlock"]:has(.rl-top-bar-brand) div[data-testid="stColumn"]:not(:has(button)):not(:has(.rl-top-bar-brand)):not(:has(span)) {{
                 display: none !important;
             }}
-            div[data-testid="column"]:not(:has(.rl-top-bar-brand)),
-            div[data-testid="stColumn"]:not(:has(.rl-top-bar-brand)) {{
+            /* Download button on mobile: compact 34px pill aligned right */
+            div[data-testid="stHorizontalBlock"]:has(.rl-top-bar-brand) button[kind="primary"] {{
+                height: 34px !important;
+                min-height: 34px !important;
+                font-size: 12px !important;
+                padding: 0 0.75rem !important;
+                white-space: nowrap !important;
+            }}
+            div[data-testid="stMain"] div[data-testid="column"]:not(:has(.rl-top-bar-brand)),
+            div[data-testid="stMain"] div[data-testid="stColumn"]:not(:has(.rl-top-bar-brand)) {{
                 width: 100% !important;
                 flex: 1 1 100% !important;
                 min-width: 0 !important;
@@ -1256,7 +1300,10 @@ def get_theme_css(reduce_effects: bool = False) -> str:
             div[data-testid="column"]:has(.rl-sticky-login-marker),
             div[data-testid="stColumn"]:has(.rl-sticky-login-marker) {{
                 order: -1 !important;
+                margin-top: 0.75rem !important;
                 margin-bottom: 2rem !important;
+                position: relative !important;
+                z-index: 10 !important;
             }}
             div[data-testid="column"]:has(.rl-landing-content),
             div[data-testid="stColumn"]:has(.rl-landing-content) {{
