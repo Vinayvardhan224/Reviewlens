@@ -9,7 +9,7 @@ from typing import Optional, Dict, Any
 import streamlit as st
 
 from components.install_page import show_install_dialog
-from modules.app_config import get_app_url
+from modules.app_config import get_app_url, get_pwa_url
 
 
 def get_top_bar_html(
@@ -21,6 +21,7 @@ def get_top_bar_html(
     Generates the HTML representation for the slim 64px top bar.
     Contains exactly one accent pill button ("Download app") alongside text links.
     """
+    pwa_url = get_pwa_url()
     if is_authenticated and user and user.get("authenticated"):
         u_name = html.escape(str(user.get("display_name", "Shopper")))
         user_badge_html = (
@@ -42,7 +43,7 @@ def get_top_bar_html(
             f'<div class="rl-top-bar-actions" style="display: flex; align-items: center; gap: 0.65rem; flex-wrap: wrap;">'
             f'{user_badge_html}'
             f'{compare_badge_html}'
-            f'<button class="rl-tb-btn-accent">📥 Download app</button>'
+            f'<a href="{pwa_url}" target="_blank" class="rl-tb-btn-accent" style="background: var(--accent); color: var(--text); border: none; border-radius: 9999px; height: 36px; padding: 0 1rem; font-size: 13.5px; font-weight: 600; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center;">📥 Download app</a>'
             f'</div>'
         )
     else:
@@ -50,7 +51,7 @@ def get_top_bar_html(
             f'<div class="rl-top-bar-actions" style="display: flex; align-items: center; gap: 0.85rem; flex-wrap: wrap;">'
             f'<a href="#login" class="rl-tb-link" style="font-size: 14px; color: var(--muted); text-decoration: none; font-weight: 500;">Log in</a>'
             f'<a href="#signup" class="rl-tb-link rl-tb-signup" style="font-size: 14px; color: var(--muted); text-decoration: none; font-weight: 500;">Create account</a>'
-            f'<button class="rl-tb-btn-accent" style="background: var(--accent); color: var(--text); border: none; border-radius: 9999px; height: 36px; padding: 0 1rem; font-size: 13.5px; font-weight: 600; cursor: pointer;">📥 Download app</button>'
+            f'<a href="{pwa_url}" target="_blank" class="rl-tb-btn-accent" style="background: var(--accent); color: var(--text); border: none; border-radius: 9999px; height: 36px; padding: 0 1rem; font-size: 13.5px; font-weight: 600; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center;">📥 Download app</a>'
             f'</div>'
         )
 
@@ -78,6 +79,7 @@ def render_top_bar(
     """
     if not app_url:
         app_url = get_app_url()
+    pwa_url = get_pwa_url()
     col_brand, col_actions = st.columns([1.2, 2.8])
 
     with col_brand:
@@ -102,7 +104,7 @@ def render_top_bar(
                     st.rerun()
             with cb_dl:
                 if st.button("📥 Download app", key="tb_btn_dl_login", type="primary", use_container_width=True):
-                    show_install_dialog(app_url)
+                    show_install_dialog(app_url, pwa_shell_url=pwa_url)
         else:
             u_name = html.escape(str(user.get("display_name", "Shopper"))) if user else "Shopper"
             user_badge_html = (
@@ -128,5 +130,5 @@ def render_top_bar(
             with cb_dl:
                 st.markdown('<div class="rl-tb-dl-wrap">', unsafe_allow_html=True)
                 if st.button("📥 Download app", key="tb_btn_dl_auth", type="primary", use_container_width=True):
-                    show_install_dialog(app_url)
+                    show_install_dialog(app_url, pwa_shell_url=pwa_url)
                 st.markdown('</div>', unsafe_allow_html=True)

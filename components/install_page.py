@@ -12,41 +12,22 @@ import streamlit as st
 
 from components.theme import glass_card, kpi_tile
 from modules.secrets_util import get_secret
-from modules.app_config import get_app_url
+from modules.app_config import get_app_url, get_pwa_url
 
 
-def get_pwa_shell_url(default_app_url: str = "") -> str:
+def get_pwa_shell_url(default_pwa_url: str = "") -> str:
     """
-    Resolves the standalone PWA shell URL:
-    1. Explicit secret: APP_URL, REVIEWLENS_INSTALL_URL, or REVIEWLENS_APP_URL.
-    2. PWA config in pwa/config.js.
-    3. GitHub Pages deployment URL.
-    4. Fallback to provided default_app_url.
+    Resolves the standalone PWA shell URL hosted on GitHub Pages:
+    1. Explicit secret: PWA_URL, REVIEWLENS_PWA_URL, or REVIEWLENS_INSTALL_URL.
+    2. Fallback to get_pwa_url() (GitHub Pages: https://vinayvardhan224.github.io/Reviewlens/).
     """
-    # 1. Configured secrets
-    shell_url = (
-        get_secret("APP_URL")
+    return (
+        get_secret("PWA_URL")
+        or get_secret("REVIEWLENS_PWA_URL")
         or get_secret("REVIEWLENS_INSTALL_URL")
-        or get_secret("REVIEWLENS_APP_URL")
+        or default_pwa_url
+        or get_pwa_url()
     )
-    if shell_url:
-        return shell_url.strip()
-
-    # 2. Check pwa/config.js
-    try:
-        pwa_config = Path(__file__).resolve().parent.parent / "pwa" / "config.js"
-        if pwa_config.exists():
-            content = pwa_config.read_text(encoding="utf-8")
-            m = re.search(r'const\s+APP_URL\s*=\s*["\']([^"\']+)["\']', content)
-            if m:
-                target_url = m.group(1).strip()
-                if target_url.startswith("https://"):
-                    return target_url
-    except Exception:
-        pass
-
-    # 3. Default to GitHub Pages or default_app_url
-    return default_app_url or "https://vinayvardhan224.github.io/Reviewlens/"
 
 
 def render_install_content(
@@ -64,9 +45,10 @@ def render_install_content(
         raw_app_url = get_app_url()
 
     if pwa_shell_url is None:
-        pwa_shell_url = get_pwa_shell_url(default_app_url=raw_app_url)
+        pwa_shell_url = get_pwa_shell_url()
 
     safe_app_url = html.escape(raw_app_url, quote=True)
+    safe_pwa_url = html.escape(pwa_shell_url, quote=True)
 
     # 1. Optional Android APK Sideload Section (rendered only when APK_URL secret is set)
     release_apk_url = (get_secret("APK_URL") or "").strip()
@@ -101,7 +83,7 @@ def render_install_content(
         <div>
             <div class="rl-tile-title" style="color: var(--pos);">🤖 Android (Google Chrome)</div>
             <ol style="margin: 0.5rem 0 0.8rem 1.2rem; padding: 0; color: var(--text); font-size: 0.92rem; line-height: 1.75;">
-                <li>Open the app link (<code style="background: var(--panel-2); padding: 2px 6px; border-radius: 4px; color: var(--accent);">{safe_app_url}</code>) in Google Chrome.</li>
+                <li>Open the app link (<code style="background: var(--panel-2); padding: 2px 6px; border-radius: 4px; color: var(--accent);">{safe_app_url}</code>) or click <strong>Open installable version</strong> below.</li>
                 <li>Tap the browser <strong>menu (three dots ⋮)</strong> in the top-right corner.</li>
                 <li>Select <strong>"Install app"</strong> or <strong>"Add to Home screen"</strong>.</li>
                 <li>Tap <strong>Install</strong> to add ReviewLens to your home screen and app drawer.</li>
@@ -118,7 +100,7 @@ def render_install_content(
         <div>
             <div class="rl-tile-title" style="color: var(--accent);">🍎 iPhone / iPad (Safari only)</div>
             <ol style="margin: 0.5rem 0 0.8rem 1.2rem; padding: 0; color: var(--text); font-size: 0.92rem; line-height: 1.75;">
-                <li>Open the app link (<code style="background: var(--panel-2); padding: 2px 6px; border-radius: 4px; color: var(--accent);">{safe_app_url}</code>) in Safari.</li>
+                <li>Open the app link (<code style="background: var(--panel-2); padding: 2px 6px; border-radius: 4px; color: var(--accent);">{safe_app_url}</code>) or click <strong>Open installable version</strong> below in Safari.</li>
                 <li>Tap the <strong>Share button</strong> (the square icon with an arrow pointing up at the bottom).</li>
                 <li>Scroll down and tap <strong>"Add to Home Screen"</strong>.</li>
                 <li>Tap <strong>Add</strong> in the top-right corner to place ReviewLens on your iOS Home Screen.</li>
@@ -135,7 +117,7 @@ def render_install_content(
         <div>
             <div class="rl-tile-title" style="color: var(--accent-2);">💻 Windows / Mac / Linux (Chrome, Edge, Brave)</div>
             <ol style="margin: 0.5rem 0 0.8rem 1.2rem; padding: 0; color: var(--text); font-size: 0.92rem; line-height: 1.75;">
-                <li>Open the app link in Google Chrome, Microsoft Edge, or Brave.</li>
+                <li>Open the app link (<code style="background: var(--panel-2); padding: 2px 6px; border-radius: 4px; color: var(--accent);">{safe_app_url}</code>) or click <strong>Open installable version</strong> below.</li>
                 <li>Click the <strong>Install icon</strong> (computer monitor with a down arrow) in the address bar, or menu (⋮).</li>
                 <li>Click <strong>"Install ReviewLens"</strong> when prompted.</li>
                 <li>ReviewLens will launch in its own standalone desktop window and create desktop/taskbar shortcuts.</li>
@@ -178,7 +160,7 @@ def render_install_content(
             box_size=4 if in_dialog else 5,
             border=2,
         )
-        qr.add_data(raw_app_url)
+        qr.add_data(pwa_shell_url)
         qr.make(fit=True)
         img = qr.make_image(fill_color="#FFFFFF", back_color="#0E0B1F")
         buf = io.BytesIO()
@@ -197,15 +179,15 @@ def render_install_content(
 
 
 if hasattr(st, "dialog"):
-    @st.dialog("Install ReviewLens")
-    def show_install_dialog(app_url: str = "") -> None:
+    @st.dialog("Install ReviewLens App")
+    def show_install_dialog(app_url: str = "", pwa_shell_url: Optional[str] = None) -> None:
         """Modal dialog displaying the shared ReviewLens install guide."""
-        render_install_content(app_url=app_url, in_dialog=True)
+        render_install_content(app_url=app_url, pwa_shell_url=pwa_shell_url, in_dialog=True)
 else:
-    def show_install_dialog(app_url: str = "") -> None:
+    def show_install_dialog(app_url: str = "", pwa_shell_url: Optional[str] = None) -> None:
         """Fallback when st.dialog is not available."""
-        with st.expander("📲 Install ReviewLens", expanded=True):
-            render_install_content(app_url=app_url, in_dialog=True)
+        with st.expander("📲 Install ReviewLens App", expanded=True):
+            render_install_content(app_url=app_url, pwa_shell_url=pwa_shell_url, in_dialog=True)
 
 
 def render_install_page(app_url: str, pwa_shell_url: Optional[str] = None) -> None:
@@ -220,7 +202,7 @@ def render_install_page(app_url: str, pwa_shell_url: Optional[str] = None) -> No
         raw_app_url = get_app_url()
 
     if pwa_shell_url is None:
-        pwa_shell_url = get_pwa_shell_url(default_app_url=raw_app_url)
+        pwa_shell_url = get_pwa_shell_url()
 
     # 1. HERO TITLE & VALUE PROPOSITION
     hero_html = """
