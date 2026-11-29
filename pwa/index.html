@@ -409,6 +409,12 @@
       const isStandalone = window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
 
       if (!isStandalone) {
+        // Show install button on mobile devices so mobile users have an explicit install action
+        const isMobileDevice = /android|iphone|ipad|ipod/i.test(navigator.userAgent.toLowerCase());
+        if (isMobileDevice) {
+          installBtn.style.display = "inline-flex";
+        }
+
         window.addEventListener("beforeinstallprompt", function(e) {
           e.preventDefault();
           deferredPrompt = e;
@@ -423,6 +429,14 @@
               installBtn.style.display = "none";
             }
             deferredPrompt = null;
+          } else {
+            const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent.toLowerCase());
+            if (isIOS) {
+              const iosTip = document.getElementById("ios-tip");
+              if (iosTip) iosTip.style.display = "flex";
+            } else {
+              alert("To install ReviewLens:\n1. Tap the browser menu (⋮) in the top-right corner.\n2. Tap 'Install app' or 'Add to Home screen'.");
+            }
           }
         });
 

@@ -11,7 +11,7 @@ from typing import Optional
 import streamlit as st
 
 from components.theme import glass_card, kpi_tile
-from modules.secrets_util import get_secret
+from modules.secrets_util import get_secret, is_demo_mode_enabled
 from modules.app_config import get_app_url, get_pwa_url
 
 
@@ -130,6 +130,12 @@ def render_install_content(
         st.markdown(glass_card(desktop_html), unsafe_allow_html=True)
 
     # 2. Copy App Link Box & Actions
+    try:
+        query_params = getattr(st, "query_params", {})
+        is_embedded = query_params.get("embed") in ("true", True, ["true"]) or query_params.get("source") == "pwa"
+    except Exception:
+        is_embedded = False
+
     col_act1, col_act2 = st.columns([1.5, 1] if not in_dialog else [1, 1], gap="small")
     with col_act1:
         st.markdown(
@@ -143,12 +149,25 @@ def render_install_content(
             '<div class="rl-tile-title" style="color: var(--text); margin: 0.6rem 0 0.2rem 0;">🚀 Direct Launch</div>',
             unsafe_allow_html=True,
         )
-        st.link_button(
-            "Open installable version",
-            pwa_shell_url,
-            use_container_width=True,
-            type="primary",
-        )
+        if is_embedded:
+            st.markdown(
+                '<div style="font-size: 0.82rem; color: var(--pos); font-weight: 600; margin-bottom: 0.35rem;">'
+                '✅ You are already in the PWA!'
+                '</div>',
+                unsafe_allow_html=True,
+            )
+            if is_demo_mode_enabled():
+                if st.button("⚡ Enter Demo Mode", key="btn_dlg_demo_mode", type="primary", use_container_width=True):
+                    from modules.auth import login_as_guest
+                    login_as_guest()
+                    st.rerun()
+        else:
+            st.link_button(
+                "Open installable version",
+                pwa_shell_url,
+                use_container_width=True,
+                type="primary",
+            )
 
     # 3. QR Code Generator (silently skipped if qrcode not installed)
     try:
