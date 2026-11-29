@@ -171,8 +171,12 @@ def render_install_content(
 
     # 4. Good to know note
     note_html = """
-    <div style="font-size: 0.84rem; color: var(--muted); margin-top: 0.6rem; line-height: 1.55;">
-        💡 <strong>Good to know:</strong> Needs internet connection. Free cloud hosting may take ~30 s to wake up. Google sign-in may need the browser version.
+    <div style="font-size: 0.84rem; color: var(--muted); margin-top: 0.75rem; line-height: 1.6; background: rgba(155, 92, 255, 0.08); padding: 0.65rem 0.85rem; border-radius: 8px; border: 1px solid rgba(155, 92, 255, 0.2);">
+        💡 <strong>Already viewing in your browser?</strong> You do not need to download a file. To install on your home screen or desktop:
+        <br>• <strong>Android</strong>: Tap Chrome menu (<strong>⋮</strong>) ➔ <strong>"Install app"</strong>.
+        <br>• <strong>iPhone</strong>: In Safari, tap Share (<strong>⎋</strong>) ➔ <strong>"Add to Home Screen"</strong>.
+        <br>• <strong>Laptop/Desktop</strong>: Click the <strong>Install</strong> icon in Chrome/Edge URL bar.
+        <br>• <strong>To start right away</strong>: Close this dialog and tap <strong>⚡ Enter Instant Demo Mode</strong> on the login card!
     </div>
     """
     st.markdown(note_html, unsafe_allow_html=True)
