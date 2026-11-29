@@ -6,6 +6,7 @@
 [![Streamlit](https://img.shields.io/badge/Streamlit-1.40+-FF4B4B.svg)](https://streamlit.io)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.115+-009688.svg)](https://fastapi.tiangolo.com)
 [![Docker](https://img.shields.io/badge/Docker-Ready-2496ED.svg)](https://www.docker.com/)
+[![Download Android APK](https://img.shields.io/badge/Download-Android%20APK-34D399?logo=android&logoColor=white)](https://github.com/Vinayvardhan224/Reviewlens/releases/latest/download/ReviewLens.apk)
 
 **ReviewLens** is an explainable Natural Language Processing (NLP) intelligence platform and decision-support system designed to analyze consumer product reviews. It deconstructs raw, unstructured feedback into granular aspect dimensions, identifies rating-sentiment anomalies and suspicious review patterns, compares products side-by-side with multi-dimensional radar visualizations, and provides transparent, mathematically auditable buying recommendations.
 
@@ -388,10 +389,11 @@ ReviewLens provides two dedicated native mobile installation pathways in additio
 - Supports full Google OAuth OIDC sign-in.
 
 ### 2. Standalone Android APK (`.apk`)
+- **Direct Download**: [![Download Android APK](https://img.shields.io/badge/Download-Android%20APK-34D399?logo=android&logoColor=white)](https://github.com/Vinayvardhan224/Reviewlens/releases/latest/download/ReviewLens.apk) [**Download Android APK**](https://github.com/Vinayvardhan224/Reviewlens/releases/latest/download/ReviewLens.apk) — Direct APK package hosted on GitHub Releases, always available without requiring an `APK_URL` secret.
 - **Capacitor Project**: Full native wrapper project located in `android/` with dark purple palette theme (`#0E0B1F`), native splash screen, and app icons.
 - **Build from Source**: Follow [android/README.md](file:///android/README.md) to build via Android Studio (`npm install && npx cap add android && npx cap sync`).
 - **Cloud-Based Build (Zero Setup)**: Follow [scripts/build_apk_help.md](file:///scripts/build_apk_help.md) to generate a Trusted Web Activity (TWA) package using PWABuilder.
-- **Direct Download Button**: Set `APK_URL` in `.streamlit/secrets.toml` to automatically display the **"Download APK"** button in the UI.
+- **Custom APK Override**: Set `APK_URL` in `.streamlit/secrets.toml` if you wish to override the default GitHub release URL.
 - **Sideloading Notice**: Sideloaded APKs require enabling *"Install from unknown sources"*. For iPhone users, use Safari's *"Add to Home Screen"*.
 - **Authentication in WebView**: Standard WebViews disallow Google OAuth (`disallowed_useragent`); use Email OTP, SMS OTP, Password, or Guest access inside the APK.
 

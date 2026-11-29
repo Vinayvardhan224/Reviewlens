@@ -12,7 +12,7 @@ import streamlit as st
 
 from components.theme import glass_card, kpi_tile
 from modules.secrets_util import get_secret, is_demo_mode_enabled
-from modules.app_config import get_app_url, get_pwa_url
+from modules.app_config import get_app_url, get_pwa_url, get_apk_url, DEFAULT_APK_URL
 
 
 def get_pwa_shell_url(default_pwa_url: str = "") -> str:
@@ -50,28 +50,64 @@ def render_install_content(
     safe_app_url = html.escape(raw_app_url, quote=True)
     safe_pwa_url = html.escape(pwa_shell_url, quote=True)
 
-    # 1. Optional Android APK Sideload Section (rendered only when APK_URL secret is set)
-    release_apk_url = (get_secret("APK_URL") or "").strip()
-    if release_apk_url:
-        apk_card_html = """
-        <div style="margin-bottom: 0.5rem;">
-            <div class="rl-tile-title" style="color: var(--pos);">🤖 Android APK</div>
-            <div style="font-size: 0.92rem; color: var(--text); margin: 0.2rem 0 0.4rem 0;">
-                Direct sideload package for Android devices.
-            </div>
-            <div style="font-size: 0.84rem; color: var(--muted); margin-bottom: 0.4rem; line-height: 1.5;">
-                Open the file and allow 'Install from unknown sources'. iPhone: use Add to Home Screen.
-            </div>
+    # 1. Android APK Sideload Section (always available via get_apk_url())
+    apk_url = get_apk_url()
+    apk_size_info = ""
+    for candidate_path in [
+        Path("android/app/build/outputs/apk/release/app-release.apk"),
+        Path("android/ReviewLens.apk"),
+        Path("ReviewLens.apk"),
+        Path("share_assets/ReviewLens.apk"),
+    ]:
+        if candidate_path.exists():
+            size_mb = candidate_path.stat().st_size / (1024 * 1024)
+            apk_size_info = f" • ~{size_mb:.1f} MB"
+            break
+
+    sideload_note = (
+        "Open the file, allow 'Install from unknown sources' for your browser or file manager; "
+        "your phone may show a safety warning because the app is not from the Play Store"
+    )
+
+    apk_card_html = f"""
+    <div style="margin-bottom: 0.5rem;">
+        <div class="rl-tile-title" style="color: var(--pos);">🤖 Android APK{html.escape(apk_size_info)}</div>
+        <div style="font-size: 0.92rem; color: var(--text); margin: 0.2rem 0 0.4rem 0;">
+            Direct standalone package for Android devices.
         </div>
-        """
-        st.markdown(glass_card(apk_card_html), unsafe_allow_html=True)
-        st.link_button(
-            "Download APK",
-            release_apk_url,
-            type="primary",
-            use_container_width=True,
+        <div style="font-size: 0.84rem; color: var(--muted); margin-bottom: 0.4rem; line-height: 1.5;">
+            {html.escape(sideload_note)}
+        </div>
+    </div>
+    """
+    st.markdown(glass_card(apk_card_html), unsafe_allow_html=True)
+    st.link_button(
+        "Download Android APK",
+        apk_url,
+        type="primary",
+        use_container_width=True,
+    )
+
+    # QR Code for APK link (skip silently if qrcode is not installed)
+    try:
+        import qrcode
+        import io
+
+        qr_apk = qrcode.QRCode(
+            version=1,
+            box_size=3 if in_dialog else 4,
+            border=2,
         )
-        st.markdown("<div style='height: 0.75rem;'></div>", unsafe_allow_html=True)
+        qr_apk.add_data(apk_url)
+        qr_apk.make(fit=True)
+        img_apk = qr_apk.make_image(fill_color="#FFFFFF", back_color="#0E0B1F")
+        buf_apk = io.BytesIO()
+        img_apk.save(buf_apk, format="PNG")
+        st.image(buf_apk.getvalue(), caption="Scan to download APK", width=120 if in_dialog else 150)
+    except Exception:
+        pass
+
+    st.markdown("<div style='height: 0.75rem;'></div>", unsafe_allow_html=True)
 
     # 2. Platform Tabs
     tab_android, tab_ios, tab_desktop = st.tabs(

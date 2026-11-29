@@ -183,6 +183,33 @@
       border-color: rgba(155, 92, 255, 0.4);
     }
 
+    /* Top-right "Download APK" button */
+    #download-apk-btn {
+      position: fixed;
+      top: calc(env(safe-area-inset-top, 0px) + 10px);
+      right: calc(env(safe-area-inset-right, 0px) + 140px);
+      z-index: 1000;
+      background: rgba(52, 211, 153, 0.16);
+      backdrop-filter: blur(8px);
+      border: 1px solid rgba(52, 211, 153, 0.4);
+      color: var(--pos);
+      padding: 6px 10px;
+      border-radius: 20px;
+      font-size: 0.76rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      text-decoration: none;
+      transition: all 0.2s ease;
+    }
+    #download-apk-btn:hover {
+      background: rgba(52, 211, 153, 0.28);
+      color: #FFFFFF;
+      border-color: var(--pos);
+    }
+
     /* Bottom-left Offline chip */
     #offline-chip {
       position: fixed;
@@ -302,6 +329,7 @@
       <div class="timeout-actions">
         <button id="retry-btn" class="btn btn-secondary">🔄 Retry</button>
         <a id="open-full-btn" href="#" target="_blank" class="btn btn-primary">🚀 Open full app</a>
+        <a id="timeout-apk-btn" href="https://github.com/Vinayvardhan224/Reviewlens/releases/latest/download/ReviewLens.apk" target="_blank" class="btn btn-secondary">🤖 Download APK</a>
       </div>
     </div>
   </div>
@@ -315,6 +343,10 @@
       sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-downloads allow-modals">
     </iframe>
   </div>
+
+  <a id="download-apk-btn" href="https://github.com/Vinayvardhan224/Reviewlens/releases/latest/download/ReviewLens.apk" target="_blank" title="Download Android APK">
+    <span>🤖 Download APK</span>
+  </a>
 
   <a id="open-browser-btn" href="#" target="_blank" title="Open directly in browser">
     <span>Open in browser ↗</span>
@@ -362,6 +394,13 @@
       // Bind direct links
       openBrowserBtn.href = resolvedAppUrl;
       openFullBtn.href = resolvedAppUrl;
+
+      const defaultApkUrl = "https://github.com/Vinayvardhan224/Reviewlens/releases/latest/download/ReviewLens.apk";
+      let resolvedApkUrl = (typeof APK_URL !== "undefined" && APK_URL) ? APK_URL.trim() : defaultApkUrl;
+      const downloadApkBtn = document.getElementById("download-apk-btn");
+      if (downloadApkBtn) downloadApkBtn.href = resolvedApkUrl;
+      const timeoutApkBtn = document.getElementById("timeout-apk-btn");
+      if (timeoutApkBtn) timeoutApkBtn.href = resolvedApkUrl;
 
       // Load the Streamlit app in iframe
       frame.src = embedUrl;

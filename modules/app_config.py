@@ -7,6 +7,7 @@ from modules.secrets_util import get_secret
 
 DEFAULT_APP_URL = "https://reviewlens-9k8vcvrrt97d99gtjoddvq.streamlit.app"
 DEFAULT_PWA_URL = "https://vinayvardhan224.github.io/Reviewlens/"
+DEFAULT_APK_URL = "https://github.com/Vinayvardhan224/Reviewlens/releases/latest/download/ReviewLens.apk"
 
 
 def get_app_url() -> str:
@@ -37,3 +38,16 @@ def get_pwa_url() -> str:
     if configured and configured.startswith("https://"):
         return configured
     return DEFAULT_PWA_URL
+
+
+def get_apk_url() -> str:
+    """
+    Returns the canonical Android APK download URL.
+    Checks secret 'APK_URL' first. If set, non-empty, and uses HTTPS, returns it.
+    Otherwise returns DEFAULT_APK_URL.
+    """
+    configured = (get_secret("APK_URL") or "").strip()
+    if configured and configured.startswith("https://"):
+        return configured
+    return DEFAULT_APK_URL
+

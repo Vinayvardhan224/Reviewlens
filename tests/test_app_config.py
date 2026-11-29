@@ -4,7 +4,12 @@ Unit tests for ReviewLens Application Configuration (modules/app_config.py).
 
 import unittest
 from unittest.mock import patch
-from modules.app_config import DEFAULT_APP_URL, get_app_url
+from modules.app_config import (
+    DEFAULT_APP_URL,
+    get_app_url,
+    DEFAULT_APK_URL,
+    get_apk_url,
+)
 
 
 class TestAppConfig(unittest.TestCase):
@@ -30,6 +35,34 @@ class TestAppConfig(unittest.TestCase):
         """When secret APP_URL is non-https, get_app_url safely falls back to DEFAULT_APP_URL."""
         with patch("modules.app_config.get_secret", return_value="http://insecure.streamlit.app"):
             self.assertEqual(get_app_url(), DEFAULT_APP_URL)
+
+    def test_default_apk_url_specification(self):
+        """Verifies DEFAULT_APK_URL is https and points to the GitHub release."""
+        self.assertEqual(
+            DEFAULT_APK_URL,
+            "https://github.com/Vinayvardhan224/Reviewlens/releases/latest/download/ReviewLens.apk",
+        )
+        self.assertTrue(DEFAULT_APK_URL.startswith("https://"))
+        self.assertIn("github.com/Vinayvardhan224/Reviewlens/releases", DEFAULT_APK_URL)
+        self.assertTrue(DEFAULT_APK_URL.endswith(".apk"))
+
+    def test_get_apk_url_default_when_unset(self):
+        """When secret APK_URL is unset or empty, get_apk_url returns DEFAULT_APK_URL."""
+        with patch("modules.app_config.get_secret", return_value=""):
+            url = get_apk_url()
+            self.assertEqual(url, DEFAULT_APK_URL)
+            self.assertTrue(url.startswith("https://"))
+            self.assertIn("releases", url)
+
+        with patch("modules.app_config.get_secret", return_value=None):
+            self.assertEqual(get_apk_url(), DEFAULT_APK_URL)
+
+    def test_get_apk_url_overridden_by_secret(self):
+        """When secret APK_URL is set, it overrides the default URL."""
+        custom_apk = "https://example.com/custom/release/ReviewLens-v2.apk"
+        with patch("modules.app_config.get_secret", return_value=custom_apk):
+            self.assertEqual(get_apk_url(), custom_apk)
+            self.assertNotEqual(get_apk_url(), DEFAULT_APK_URL)
 
 
 if __name__ == "__main__":
