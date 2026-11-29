@@ -5,6 +5,8 @@ on:
     branches: [ main ]
     paths:
       - 'pwa/**'
+      - '.github/workflows/pages.yml'
+      - 'scripts/check_deployment.py'
   workflow_dispatch:
 
 permissions:
@@ -17,10 +19,7 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  deploy-pwa:
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+  build:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -37,17 +36,19 @@ jobs:
       - name: Setup Pages
         id: pages
         uses: actions/configure-pages@v4
-        with:
-          enablement: true
-        continue-on-error: true
 
       - name: Upload artifact
-        if: steps.pages.outcome == 'success'
         uses: actions/upload-pages-artifact@v3
         with:
           path: './pwa'
 
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
       - name: Deploy to GitHub Pages
-        if: steps.pages.outcome == 'success'
         id: deployment
         uses: actions/deploy-pages@v4
