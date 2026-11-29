@@ -290,7 +290,7 @@ python -m unittest discover tests
 
 Expected output:
 ```
-Ran 181 tests in ~55.0s
+Ran 187 tests in ~55.0s
 
 OK
 ```

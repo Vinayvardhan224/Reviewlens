@@ -86,6 +86,7 @@ from modules.pdf_report import generate_product_pdf_report
 from modules.csv_analyzer import analyze_custom_reviews_csv, decompose_review_words
 from modules.navigation import NAV_GROUPS, ALL_NAV_VIEWS, get_group_for_view
 from modules.secrets_util import get_secret
+from modules.app_config import get_app_url
 from modules.auth import get_current_user, render_auth_interface, logout_user, check_session_timeout
 from components.header import render_header
 from components.product_card import render_product_card
@@ -2703,19 +2704,7 @@ elif st.session_state["nav_view"] == "📖 Methodology & Transparency":
 # VIEW 15: INSTALL APP (PWA GUIDE)
 # ==========================================
 elif st.session_state["nav_view"] == "📲 Install App":
-    target_app_url = get_secret("APP_URL")
-    if not target_app_url:
-        try:
-            config_p = PROJECT_ROOT / "pwa" / "config.js"
-            if config_p.exists():
-                m = re.search(r'const\s+APP_URL\s*=\s*["\']([^"\']+)["\']', config_p.read_text(encoding="utf-8"))
-                if m:
-                    target_app_url = m.group(1).strip()
-        except Exception:
-            pass
-    if not target_app_url:
-        target_app_url = "https://reviewlens.streamlit.app"
-
+    target_app_url = get_app_url()
     render_install_page(target_app_url)
 
 

@@ -26,7 +26,7 @@ pwa/
 To configure the live Streamlit destination URL embedded inside the PWA shell, run the helper script from the repository root:
 
 ```bash
-python scripts/set_app_url.py https://reviewlens.streamlit.app
+python scripts/set_app_url.py https://YOUR-APP.streamlit.app
 ```
 
 This validates the HTTPS protocol and updates `pwa/config.js`. The service worker fetches `config.js` using a **network-first** strategy, ensuring target changes take effect immediately without clearing browser cache.

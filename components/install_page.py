@@ -12,6 +12,7 @@ import streamlit as st
 
 from components.theme import glass_card, kpi_tile
 from modules.secrets_util import get_secret
+from modules.app_config import get_app_url
 
 
 def get_pwa_shell_url(default_app_url: str = "") -> str:
@@ -60,7 +61,7 @@ def render_install_content(
     """
     raw_app_url = str(app_url or "").strip()
     if not raw_app_url:
-        raw_app_url = "https://reviewlens.streamlit.app"
+        raw_app_url = get_app_url()
 
     if pwa_shell_url is None:
         pwa_shell_url = get_pwa_shell_url(default_app_url=raw_app_url)
@@ -216,7 +217,7 @@ def render_install_page(app_url: str, pwa_shell_url: Optional[str] = None) -> No
     """
     raw_app_url = str(app_url or "").strip()
     if not raw_app_url:
-        raw_app_url = "https://reviewlens.streamlit.app"
+        raw_app_url = get_app_url()
 
     if pwa_shell_url is None:
         pwa_shell_url = get_pwa_shell_url(default_app_url=raw_app_url)

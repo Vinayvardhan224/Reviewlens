@@ -28,7 +28,7 @@ class TestInstallPage(unittest.TestCase):
 
     def test_render_install_page_escapes_url(self):
         """Verifies that render_install_page strictly escapes URLs to prevent XSS/injection."""
-        malicious_url = 'https://reviewlens.streamlit.app/?q="><script>alert("xss")</script>&param=<img src=x onerror=alert(1)>'
+        malicious_url = 'https://test-reviewlens.streamlit.app/?q="><script>alert("xss")</script>&param=<img src=x onerror=alert(1)>'
         captured_markdown = []
 
         mock_tab = MagicMock()
@@ -112,7 +112,7 @@ class TestInstallPage(unittest.TestCase):
              patch("streamlit.tabs", return_value=[mock_tab, mock_tab, mock_tab]), \
              patch("streamlit.columns", side_effect=lambda spec, *args, **kwargs: [mock_col] * (spec if isinstance(spec, int) else len(spec))):
 
-            render_install_page("https://reviewlens.streamlit.app")
+            render_install_page("https://test-reviewlens.streamlit.app")
 
             # Check that "Download APK" link_button was NOT called
             for call in mock_link_button.call_args_list:
@@ -146,7 +146,7 @@ class TestInstallPage(unittest.TestCase):
              patch("streamlit.tabs", return_value=[mock_tab, mock_tab, mock_tab]), \
              patch("streamlit.columns", side_effect=lambda spec, *args, **kwargs: [mock_col] * (spec if isinstance(spec, int) else len(spec))):
 
-            render_install_page("https://reviewlens.streamlit.app")
+            render_install_page("https://test-reviewlens.streamlit.app")
 
             # Check link_button was called with "Download APK" and test_apk_url
             button_calls = [call[0] for call in mock_link_button.call_args_list]

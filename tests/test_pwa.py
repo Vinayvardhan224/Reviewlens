@@ -99,8 +99,8 @@ class TestPWAShell(unittest.TestCase):
     def test_set_app_url_https_validation(self):
         # Valid HTTPS URLs
         self.assertEqual(
-            validate_and_format_url("https://reviewlens.streamlit.app"),
-            "https://reviewlens.streamlit.app"
+            validate_and_format_url("https://test-reviewlens.streamlit.app"),
+            "https://test-reviewlens.streamlit.app"
         )
         self.assertEqual(
             validate_and_format_url("https://share.streamlit.io/user/repo/app.py"),
@@ -121,22 +121,29 @@ class TestPWAShell(unittest.TestCase):
             validate_and_format_url("not-a-url")
 
     def test_set_app_url_file_writing(self):
-        original = None
-        if CONFIG_PATH.exists():
-            with open(CONFIG_PATH, "r", encoding="utf-8") as f:
-                original = f.read()
+        from scripts.set_app_url import PWA_INDEX_PATH, CAPACITOR_CONFIG_PATH, ANDROID_INDEX_PATH
+        orig_config = CONFIG_PATH.read_text(encoding="utf-8") if CONFIG_PATH.exists() else None
+        orig_index = PWA_INDEX_PATH.read_text(encoding="utf-8") if PWA_INDEX_PATH.exists() else None
+        orig_cap = CAPACITOR_CONFIG_PATH.read_text(encoding="utf-8") if CAPACITOR_CONFIG_PATH.exists() else None
+        orig_android = ANDROID_INDEX_PATH.read_text(encoding="utf-8") if ANDROID_INDEX_PATH.exists() else None
 
         try:
             test_target = "https://custom-test-deploy.streamlit.app"
-            set_app_url(test_target)
+            changed = set_app_url(test_target)
             self.assertTrue(CONFIG_PATH.exists())
-            with open(CONFIG_PATH, "r", encoding="utf-8") as f:
-                content = f.read()
-            self.assertIn(test_target, content)
+            self.assertIn(test_target, CONFIG_PATH.read_text(encoding="utf-8"))
+            self.assertIn("pwa/config.js", changed)
+            if PWA_INDEX_PATH.exists():
+                self.assertIn(test_target, PWA_INDEX_PATH.read_text(encoding="utf-8"))
         finally:
-            if original is not None:
-                with open(CONFIG_PATH, "w", encoding="utf-8") as f:
-                    f.write(original)
+            if orig_config is not None:
+                CONFIG_PATH.write_text(orig_config, encoding="utf-8")
+            if orig_index is not None:
+                PWA_INDEX_PATH.write_text(orig_index, encoding="utf-8")
+            if orig_cap is not None:
+                CAPACITOR_CONFIG_PATH.write_text(orig_cap, encoding="utf-8")
+            if orig_android is not None:
+                ANDROID_INDEX_PATH.write_text(orig_android, encoding="utf-8")
 
 
 if __name__ == "__main__":

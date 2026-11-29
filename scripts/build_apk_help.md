@@ -10,7 +10,7 @@ PWABuilder generates a **Trusted Web Activity (TWA)** APK, which wraps ReviewLen
 
 ### Step 1: Ensure Your App / PWA is Publicly Accessible
 PWABuilder's online crawler requires a live HTTPS URL to parse your web manifest and icons:
-- **Streamlit Community Cloud URL**: `https://reviewlens.streamlit.app`
+- **Streamlit Community Cloud URL**: `https://YOUR-APP.streamlit.app`
 - **Or GitHub Pages PWA URL**: `https://vinayvardhan224.github.io/Reviewlens/`
 
 ---
@@ -19,7 +19,7 @@ PWABuilder's online crawler requires a live HTTPS URL to parse your web manifest
 1. Open your desktop or mobile browser and navigate to **[https://www.pwabuilder.com/](https://www.pwabuilder.com/)**.
 2. Paste your live ReviewLens URL into the input field:
    ```text
-   https://reviewlens.streamlit.app
+   https://YOUR-APP.streamlit.app
    ```
 3. Click **Start**.
 4. PWABuilder will scan the site. You should see high scores across:

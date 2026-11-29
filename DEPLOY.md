@@ -82,7 +82,7 @@ The `pwa/` folder contains a standalone Progressive Web App shell that can be in
    - Click **Run workflow** > select branch `main` > click **Run workflow**
 3. Configure the PWA target URL:
    ```bash
-   python scripts/set_app_url.py https://reviewlens.streamlit.app
+   python scripts/set_app_url.py https://YOUR-APP.streamlit.app
    ```
 4. **Live GitHub Pages URL**:
    ```text
@@ -140,7 +140,7 @@ ReviewLens can be packaged into a standalone native Android application (`.apk`)
 
 ### Option B: Cloud-Based PWABuilder (Zero Local Setup)
 - Follow the step-by-step guide in [scripts/build_apk_help.md](file:///scripts/build_apk_help.md).
-- Visit [pwabuilder.com](https://www.pwabuilder.com/), enter your live ReviewLens URL (`https://reviewlens.streamlit.app`), and generate a signed Trusted Web Activity (TWA) package.
+- Visit [pwabuilder.com](https://www.pwabuilder.com/), enter your live ReviewLens URL (`https://YOUR-APP.streamlit.app`), and generate a signed Trusted Web Activity (TWA) package.
 
 ### Configuring Direct APK Download in Streamlit UI:
 To expose a direct **"Download APK"** button on the Install App page and the Download dialog:

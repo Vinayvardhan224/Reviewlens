@@ -254,6 +254,49 @@ def check_for_leaked_secrets() -> bool:
     return True
 
 
+def check_no_forbidden_legacy_url() -> bool:
+    """Verifies that no tracked application file (outside tests/ and docs) contains the hardcoded legacy URL."""
+    legacy_url = "https://reviewlens.streamlit.app"
+    try:
+        res = subprocess.run(
+            ["git", "ls-files"],
+            cwd=str(PROJECT_ROOT),
+            capture_output=True,
+            text=True,
+            check=False
+        )
+        tracked_files = [f.strip() for f in res.stdout.splitlines() if f.strip()]
+    except Exception:
+        tracked_files = []
+
+    violations = []
+    for rel_path in tracked_files:
+        # Ignore files inside tests/, markdown documentation files, and this checker script
+        if (
+            rel_path.startswith("tests/")
+            or rel_path.endswith(".md")
+            or rel_path.startswith("docs/")
+            or rel_path == "scripts/check_deployment.py"
+        ):
+            continue
+        full_path = PROJECT_ROOT / rel_path
+        if not full_path.exists() or full_path.is_dir():
+            continue
+        try:
+            content = full_path.read_text(encoding="utf-8", errors="ignore")
+            if legacy_url in content:
+                violations.append(rel_path)
+        except Exception:
+            pass
+
+    if violations:
+        print(f"❌ FAIL: Hardcoded legacy URL '{legacy_url}' found in tracked files: {violations}", file=sys.stderr)
+        return False
+
+    print(f"✅ PASS: No occurrences of '{legacy_url}' in tracked application files.")
+    return True
+
+
 def main() -> int:
     print("=" * 60)
     print("🚀 ReviewLens Deployment Pre-Flight Verification")
@@ -265,7 +308,8 @@ def main() -> int:
         check_service_worker,
         check_requirements_consistency,
         check_git_untracked_secrets,
-        check_for_leaked_secrets
+        check_for_leaked_secrets,
+        check_no_forbidden_legacy_url
     ]
 
     results = [c() for c in checks]

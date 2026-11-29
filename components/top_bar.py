@@ -9,6 +9,7 @@ from typing import Optional, Dict, Any
 import streamlit as st
 
 from components.install_page import show_install_dialog
+from modules.app_config import get_app_url
 
 
 def get_top_bar_html(
@@ -68,13 +69,15 @@ def render_top_bar(
     is_authenticated: bool = False,
     user: Optional[Dict[str, Any]] = None,
     compare_count: int = 0,
-    app_url: str = "https://reviewlens.streamlit.app"
+    app_url: Optional[str] = None
 ) -> None:
     """
     Renders the responsive slim 64px sticky top bar with branding and actions:
     - On login screen: Logo on left; "Log in" and "Create account" text links, and ONE accent pill button on right.
     - On signed-in screen: Logo on left; user status pill, compare count, and ONE accent pill button on right.
     """
+    if not app_url:
+        app_url = get_app_url()
     col_brand, col_actions = st.columns([1.2, 2.8])
 
     with col_brand:
