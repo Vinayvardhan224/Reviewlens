@@ -14,7 +14,7 @@ An exhaustive academic and architectural preparation guide for examiners, profes
 3. **Complex Sarcasm**: Sarcastic remarks containing literal positive adjectives (*"Brilliant battery, lasts 20 minutes"*) will trick lexicon summations.
 
 ### 3. How does ReviewLens calculate the Net Sentiment Score (NSS)?
-**Answer**:
+**Answer**: Net Sentiment Score (NSS) is the percentage of positive reviews minus the percentage of negative reviews, producing a single number from -100 to +100 that reflects the overall customer satisfaction balance.
 $$ \text{NSS} = \frac{\text{Positive Reviews} - \text{Negative Reviews}}{\text{Total Reviews}} \times 100 $$
 NSS produces a normalized scalar between -100 and +100. When an aspect has 0 mentions, ReviewLens outputs `None` rather than 0.0 to prevent misleading consumers into thinking an unmentioned aspect is neutral.
 
@@ -101,3 +101,6 @@ NSS produces a normalized scalar between -100 and +100. When an aspect has 0 men
 
 ### 25. How do you summarize the overarching academic contribution of ReviewLens?
 **Answer**: ReviewLens demonstrates that a thoughtfully engineered hybrid NLP architecture—uniting high-speed rule-based lexicons, syntactic dependency trees, linear machine learning baselines, and transparent error analysis—can deliver actionable, explainable consumer intelligence at a fraction of the carbon and financial cost of unconstrained deep learning pipelines.
+
+### 26. How do you explain Net Sentiment Score (NSS) to a shopper or examiner in one simple sentence?
+**Answer**: Net Sentiment Score (NSS) is the percentage of positive reviews minus the percentage of negative reviews, producing a single number from -100 to +100 that reflects the overall customer satisfaction balance.

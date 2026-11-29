@@ -62,11 +62,14 @@ flowchart TD
    - Calculates **Net Sentiment Score (NSS = % Positive - % Negative)** per aspect spanning from -100 to +100.
    - Extracts authentic positive and negative quote evidence snippets for full auditability.
 
-3. **Multi-Product Side-by-Side Comparison & Radar Duel**:
-   - Compare up to 3 products simultaneously on common hardware specifications.
-   - Computes shared aspect sentiment deltas and highlights head-to-head category winners.
-   - Visualizes multi-trace aspect radar polygons with zero visual collision.
-   - Generates transparent overall winner verdicts and rationales.
+3. **Shopper-Friendly Multi-Product Comparison & Radar Duel**:
+   - Compare 2 or 3 products from the same category side-by-side with strict same-category enforcement to prevent invalid comparisons.
+   - **Verdict Card**: Defensible "Best pick" recommendation or honest "Too close to call" for small samples (<10 reviews), imbalanced samples, or near-equal scores (<=5.0 delta), with transparent "The catch" callout.
+   - **Product Header Cards**: Local static images, INR pricing, star ratings, analysed review volume, "Swap" button, and plain-language scores (e.g., "82% positive, 10% negative" with 5-level sentiment label) with zero "pts" or "Product A (Blue)" jargon.
+   - **Aspect Horizontal Sentiment Bars**: Strict evidence gating requiring $\ge 3$ mentions per product to count as a win; aspects with fewer mentions are flagged as "Not enough reviews". Shows concise summary line (`X wins 3 aspects, Y wins 2, 2 undecided`).
+   - **"What Reviewers Say"**: De-duplicated positive and negative reviewer quotes with aspect tags.
+   - **Differing Specifications Table**: Shows only rows that differ with objective advantage highlights (price lower, battery/RAM higher) and a "Show all specs" toggle.
+   - **Technical Expander**: In-depth mathematical formulas for NSS, CSAT, composite decision score, and multi-product radar chart polygons.
 
 4. **Algorithmic, Defensible Recommendations**:
    - Mathematical composite scoring formula:

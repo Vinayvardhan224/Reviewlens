@@ -23,6 +23,7 @@ class TestSmokeAndViews(unittest.TestCase):
     def setUp(self):
         os.environ["TESTING"] = "1"
         os.environ["REVIEWLENS_DEMO_MODE"] = "0"
+        st.session_state.clear()
         st.session_state["user_profile"] = {
             "authenticated": True,
             "is_guest": True,

@@ -26,17 +26,23 @@ A structured, timed walkthrough designed for academic evaluators, viva panels, a
 
 ---
 
-### Phase 3: Smart Shopping Catalogue & Aspect Duels (1:15 - 2:00)
+### Phase 3: Smart Shopping Catalogue & Shopper-Friendly Aspect Duels (1:15 - 2:00)
 1. **Navigate**: Click **🏠 Home / Discovery**.
 2. **Review Intelligence Bento**:
    - Observe the **Net Sentiment Score (NSS)** metric tile:
      $$ \text{NSS} = \frac{\text{Positive} - \text{Negative}}{\text{Total}} \times 100 $$
    - Highlight the **Aspect Sentiment Breakdown** chart with transparent glass styling.
    - Show the **Unsupervised LDA Topic Discovery** tile with interactive keyword clusters.
-3. **Product Duel**:
-   - Add two smartphones or laptops to the **⚔️ Compare Tray**.
+3. **Shopper-Friendly Product Comparison**:
+   - Add two products from the same category (e.g. two smartphones) to the **⚔️ Compare Tray**.
    - Click **⚔️ Product Comparison**.
-   - Show the multi-axial **Aspect Radar Chart** directly contrasting Battery, Display, Camera, and Build Quality between competitors.
+   - **Enforce Same-Category Rule**: Point out that comparisons are strictly category-constrained to prevent invalid comparisons.
+   - **Verdict Card**: Show the defensible **"Best pick"** or **"Too close to call"** header with plain-language rationale, confidence rating, and transparent **"The catch"** disclosure.
+   - **Product Headers**: Point out local product photos, formatted INR pricing, star rating, verified review counts, and plain-language sentiment (e.g., "82% positive, 10% negative"). Note the absence of jargon like "pts" or "Product A (Blue)".
+   - **Horizontal Aspect Sentiment Bars**: Show how aspect ratings require $\ge 3$ verified mentions to win, with a clean summary line (`X wins 3 aspects, Y wins 2, 2 undecided`).
+   - **What Reviewers Say**: Highlight authentic, de-duplicated positive and negative reviewer quotes tagged by aspect.
+   - **Specifications Differences Table**: Demonstrate the differing specs view with objective advantage highlights (price lower, battery/RAM higher) and the "Show all specs" toggle.
+   - **Technical Expander**: Open `🔬 How this is calculated (technical)` to view the multi-axial aspect radar duel and plain-words formulas.
 
 ---
 

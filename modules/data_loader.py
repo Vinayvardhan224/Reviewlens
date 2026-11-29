@@ -177,9 +177,23 @@ def get_provenance_badge() -> Dict[str, str]:
 def get_product_image_src(prod: Dict[str, Any]) -> str:
     """
     Retrieve locally stored authorized product image as a base64 data URI.
+    Checks static/images/{product_id}.jpg first, then image_path, then image_url.
     Guarantees local rendering without broken external URLs or emojis.
     """
     import base64
+    pid = prod.get("product_id")
+    if pid:
+        for ext in [".jpg", ".jpeg", ".png", ".webp"]:
+            static_img = BASE_DIR / "static" / "images" / f"{pid}{ext}"
+            if static_img.exists():
+                try:
+                    with open(static_img, "rb") as f:
+                        b64_str = base64.b64encode(f.read()).decode("utf-8")
+                        mime = "image/png" if ext == ".png" else "image/jpeg"
+                        return f"data:{mime};base64,{b64_str}"
+                except Exception:
+                    pass
+
     img_path = prod.get("image_path")
     if img_path:
         local_file = BASE_DIR / img_path
