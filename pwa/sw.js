@@ -2,7 +2,7 @@
 // Provides high-reliability caching for the PWA shell while never interfering with
 // cross-origin Streamlit backend data streams, WebSockets, or POST mutations.
 
-const VERSION = "v3";
+const VERSION = "v4";
 const CACHE_NAME = "reviewlens-shell-" + VERSION;
 
 const PRECACHE_ASSETS = [
