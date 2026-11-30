@@ -1154,10 +1154,10 @@ def render_auth_interface(on_navigate_home=None) -> None:
                     <div class="rl-star-logo" style="margin: 0 auto 0.75rem auto;">
                         ★
                     </div>
-                    <h2 style="font-size: 1.4rem; font-weight: 700; color: var(--text); margin: 0 0 0.35rem 0; letter-spacing: -0.02em;">
+                    <div class="rl-auth-heading" role="heading" aria-level="2" style="font-size: 1.4rem; font-weight: 700; color: var(--text); margin: 0 0 0.35rem 0; letter-spacing: -0.02em; text-align: center;">
                         Sign in to ReviewLens
-                    </h2>
-                    <p style="font-size: 0.88rem; color: var(--muted); margin: 0;">
+                    </div>
+                    <p style="font-size: 0.88rem; color: var(--muted); margin: 0; text-align: center;">
                         Sign in to analyze product reviews.
                     </p>
                 </div>
@@ -1260,10 +1260,10 @@ def render_auth_interface(on_navigate_home=None) -> None:
                 _render_html(f"""
                 <div style="text-align: center; margin-bottom: 1.3rem;">
                     <div style="font-size: 2.2rem; margin-bottom: 0.5rem;">🔒</div>
-                    <h2 style="font-size: 1.65rem; font-weight: 800; color: var(--text); margin: 0 0 0.35rem 0;">
+                    <div class="rl-auth-heading" role="heading" aria-level="2" style="font-size: 1.65rem; font-weight: 800; color: var(--text); margin: 0 0 0.35rem 0; text-align: center;">
                         2-Step Verification
-                    </h2>
-                    <p style="font-size: 0.88rem; color: var(--muted); margin: 0;">
+                    </div>
+                    <p style="font-size: 0.88rem; color: var(--muted); margin: 0; text-align: center;">
                         Enter the 6-digit verification code sent to <b>{html.escape(masked_email)}</b>
                     </p>
                 </div>
@@ -1313,10 +1313,10 @@ def render_auth_interface(on_navigate_home=None) -> None:
                 _render_html("""
                 <div style="text-align: center; margin-bottom: 1.4rem;">
                     <div class="rl-star-logo" style="margin: 0 auto 0.75rem auto;">★</div>
-                    <h2 style="font-size: 1.65rem; font-weight: 800; color: var(--text); margin: 0 0 0.35rem 0;">
+                    <div class="rl-auth-heading" role="heading" aria-level="2" style="font-size: 1.65rem; font-weight: 800; color: var(--text); margin: 0 0 0.35rem 0; text-align: center;">
                         Mobile Verification
-                    </h2>
-                    <p style="font-size: 0.88rem; color: var(--muted); margin: 0;">
+                    </div>
+                    <p style="font-size: 0.88rem; color: var(--muted); margin: 0; text-align: center;">
                         Sign in securely with mobile number and SMS OTP code.
                     </p>
                 </div>
@@ -1390,10 +1390,10 @@ def render_auth_interface(on_navigate_home=None) -> None:
                 _render_html("""
                 <div style="text-align: center; margin-bottom: 1.4rem;">
                     <div class="rl-star-logo" style="margin: 0 auto 0.75rem auto;">★</div>
-                    <h2 style="font-size: 1.65rem; font-weight: 800; color: var(--text); margin: 0 0 0.35rem 0;">
+                    <div class="rl-auth-heading" role="heading" aria-level="2" style="font-size: 1.65rem; font-weight: 800; color: var(--text); margin: 0 0 0.35rem 0; text-align: center;">
                         Create Your Account
-                    </h2>
-                    <p style="font-size: 0.88rem; color: var(--muted); margin: 0;">
+                    </div>
+                    <p style="font-size: 0.88rem; color: var(--muted); margin: 0; text-align: center;">
                         Join ReviewLens to analyze product reviews and unlock AI insights.
                     </p>
                 </div>
@@ -1507,10 +1507,10 @@ def render_auth_interface(on_navigate_home=None) -> None:
                 _render_html("""
                 <div style="text-align: center; margin-bottom: 1.4rem;">
                     <div class="rl-star-logo" style="margin: 0 auto 0.75rem auto;">★</div>
-                    <h2 style="font-size: 1.65rem; font-weight: 800; color: var(--text); margin: 0 0 0.35rem 0;">
+                    <div class="rl-auth-heading" role="heading" aria-level="2" style="font-size: 1.65rem; font-weight: 800; color: var(--text); margin: 0 0 0.35rem 0; text-align: center;">
                         Reset Password
-                    </h2>
-                    <p style="font-size: 0.88rem; color: var(--muted); margin: 0;">
+                    </div>
+                    <p style="font-size: 0.88rem; color: var(--muted); margin: 0; text-align: center;">
                         Enter your registered email address to receive a secure password reset code.
                     </p>
                 </div>
@@ -1594,10 +1594,10 @@ def render_auth_interface(on_navigate_home=None) -> None:
                             <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/>
                         </svg>
                     </div>
-                    <h2 style="font-size: 1.65rem; font-weight: 800; color: var(--text); margin: 0 0 0.35rem 0;">
+                    <div class="rl-auth-heading" role="heading" aria-level="2" style="font-size: 1.65rem; font-weight: 800; color: var(--text); margin: 0 0 0.35rem 0; text-align: center;">
                         Sign in with Google
-                    </h2>
-                    <p style="font-size: 0.88rem; color: var(--muted); margin: 0;">
+                    </div>
+                    <p style="font-size: 0.88rem; color: var(--muted); margin: 0; text-align: center;">
                         Streamlit OIDC & Google Single Sign-On
                     </p>
                 </div>

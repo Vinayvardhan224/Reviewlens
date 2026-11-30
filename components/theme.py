@@ -715,11 +715,16 @@ def get_theme_css(reduce_effects: bool = False) -> str:
             backdrop-filter: blur(12px) !important;
             -webkit-backdrop-filter: blur(12px) !important;
             border-bottom: 1px solid var(--border) !important;
+            border-radius: 12px !important;
             height: 64px !important;
             min-height: 64px !important;
             max-height: 64px !important;
+            display: flex !important;
+            flex-direction: row !important;
             align-items: center !important;
-            padding: 0 0.8rem !important;
+            justify-content: space-between !important;
+            width: 100% !important;
+            padding: 0 1rem !important;
             margin-bottom: 1.5rem !important;
         }}
         div[data-testid="stHorizontalBlock"]:has(.rl-top-bar-brand) div[data-testid="stHorizontalBlock"],
@@ -738,6 +743,21 @@ def get_theme_css(reduce_effects: bool = False) -> str:
             min-width: 0 !important;
             display: flex !important;
             align-items: center !important;
+        }}
+        div[data-testid="stHorizontalBlock"]:has(.rl-top-bar-brand) div[data-testid="column"]:first-child,
+        div[data-testid="stHorizontalBlock"]:has(.rl-top-bar-brand) div[data-testid="stColumn"]:first-child {{
+            display: flex !important;
+            align-items: center !important;
+            justify-content: flex-start !important;
+            flex: 1 1 auto !important;
+        }}
+        div[data-testid="stHorizontalBlock"]:has(.rl-top-bar-brand) div[data-testid="column"]:last-child,
+        div[data-testid="stHorizontalBlock"]:has(.rl-top-bar-brand) div[data-testid="stColumn"]:last-child {{
+            display: flex !important;
+            align-items: center !important;
+            justify-content: flex-end !important;
+            flex: 0 0 auto !important;
+            margin-left: auto !important;
         }}
         .rl-top-bar-brand {{
             display: flex;
@@ -765,6 +785,30 @@ def get_theme_css(reduce_effects: bool = False) -> str:
         }}
         .rl-brand-name span {{
             color: var(--accent);
+        }}
+
+        .rl-auth-heading {{
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important;
+            font-size: 1.4rem !important;
+            font-weight: 700 !important;
+            color: var(--text) !important;
+            margin: 0 0 0.35rem 0 !important;
+            letter-spacing: -0.02em !important;
+            text-align: center !important;
+            width: 100% !important;
+            display: block !important;
+        }}
+
+        /* Suppress Streamlit's header hover-action elements inside auth cards and centered headings */
+        div[data-testid="stHeadingWithActionElements"] span[data-testid="stHeaderActionElements"],
+        div:has(> .rl-star-logo) span[data-testid="stHeaderActionElements"],
+        h2 span[data-testid="stHeaderActionElements"],
+        h3 span[data-testid="stHeaderActionElements"] {{
+            display: none !important;
+            width: 0 !important;
+            height: 0 !important;
+            margin: 0 !important;
+            padding: 0 !important;
         }}
 
         /* Top Bar text links: "Log in" and "Create account" (14px, muted, hover = white) */
@@ -1296,6 +1340,7 @@ def get_theme_css(reduce_effects: bool = False) -> str:
             div[data-testid="stHorizontalBlock"]:has(.rl-sticky-login-marker) {{
                 display: flex !important;
                 flex-direction: column !important;
+                gap: 0 !important;
             }}
             div[data-testid="column"]:has(.rl-sticky-login-marker),
             div[data-testid="stColumn"]:has(.rl-sticky-login-marker) {{
@@ -1304,6 +1349,10 @@ def get_theme_css(reduce_effects: bool = False) -> str:
                 margin-bottom: 2rem !important;
                 position: relative !important;
                 z-index: 10 !important;
+                width: 100% !important;
+                max-width: 100% !important;
+                padding-left: 0 !important;
+                padding-right: 0 !important;
             }}
             div[data-testid="column"]:has(.rl-landing-content),
             div[data-testid="stColumn"]:has(.rl-landing-content) {{
