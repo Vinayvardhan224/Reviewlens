@@ -114,6 +114,7 @@ from components.charts import (
 from reviewlens.dashboard import render_original_dashboard
 from components.theme import inject_theme, get_theme_css, glass_card, kpi_tile, apply_glass_layout
 from components.install_page import render_install_page
+from components.intro import render_intro
 from modules.secrets_util import is_demo_mode_enabled
 import logging
 
@@ -245,6 +246,10 @@ def explore_review_intelligence_action(pid: str):
 # ========================================================
 check_session_timeout()
 current_user = get_current_user()
+
+# Opening visual intro animation (shown once per session for logged-out visitors on first run)
+if not current_user.get("authenticated"):
+    render_intro()
 
 if not current_user.get("authenticated"):
     # Enforce pure full-width login page on initial arrival with zero sidebar or header controls
