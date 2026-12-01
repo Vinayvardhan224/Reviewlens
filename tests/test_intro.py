@@ -1,8 +1,8 @@
 """
 Tests for ReviewLens opening visual intro animation component.
-Verifies single-render session behavior, reduce effects suppression,
-inline SVG logo components, CSS-only animations, responsive mobile tokens,
-prefers-reduced-motion, and lack of <script> tags.
+Verifies clock-based rerun-proof emission, reduce-effects skip behavior,
+calm prefers-reduced-motion opacity fade, safe non-blocking fallback defaults,
+inline SVG logo components, responsive mobile tokens, and zero <script> tags.
 """
 
 import unittest
@@ -13,46 +13,58 @@ from components.intro import (
     render_intro,
     get_intro_html,
     is_reduce_effects_active,
+    INTRO_DURATION_SECONDS,
     _INTRO_CSS,
 )
 
 
 class TestIntroComponent(unittest.TestCase):
-    """Test suite for opening visual intro animation overlay."""
+    """Test suite for rerun-proof opening visual intro animation overlay."""
 
     def setUp(self):
-        # Reset session state before each test
         st.session_state.clear()
 
     def tearDown(self):
         st.session_state.clear()
 
-    def test_render_intro_renders_once(self):
-        """Verifies intro renders on first call and sets intro_done, but does not render on second call."""
+    def test_clock_based_reemit_and_completion(self):
+        """With mocked clock: emitted on run 1, identical HTML re-emitted at +1s, not emitted at +4s."""
         captured_markdown = []
 
         def mock_markdown(content, *args, **kwargs):
             captured_markdown.append(str(content))
 
-        with patch("streamlit.markdown", side_effect=mock_markdown) as mock_md:
+        with patch("components.intro._now", side_effect=[1000.0, 1001.0, 1004.0]), \
+             patch("streamlit.markdown", side_effect=mock_markdown) as mock_md:
+            # Run 1 (t = 1000.0): emits intro and records intro_started_at, intro_done stays False
             render_intro()
             self.assertEqual(mock_md.call_count, 1)
+            self.assertEqual(st.session_state.get("intro_started_at"), 1000.0)
+            self.assertFalse(bool(st.session_state.get("intro_done")))
+
+            # Rerun at +1 s (t = 1001.0): re-emits IDENTICAL markup so animation keeps playing
+            render_intro()
+            self.assertEqual(mock_md.call_count, 2)
+            self.assertEqual(captured_markdown[0], captured_markdown[1])
+            self.assertFalse(bool(st.session_state.get("intro_done")))
+
+            # Rerun at +4 s (t = 1004.0): past 3.2 s window -> stops emitting and sets intro_done=True
+            render_intro()
+            self.assertEqual(mock_md.call_count, 2)
             self.assertTrue(st.session_state.get("intro_done"))
 
-            # Second call in same session must render nothing
+            # Subsequent rerun never emits again even without relying on clock
             render_intro()
-            self.assertEqual(mock_md.call_count, 1)
+            self.assertEqual(mock_md.call_count, 2)
 
     def test_render_intro_skipped_when_reduce_effects_on(self):
-        """Verifies intro is skipped if reduce-effects is active in session state."""
-        # Test rl_reduce_effects
+        """Verifies intro is skipped entirely if reduce-effects toggle is active."""
         st.session_state["rl_reduce_effects"] = True
         with patch("streamlit.markdown") as mock_md:
             render_intro()
             mock_md.assert_not_called()
             self.assertTrue(st.session_state.get("intro_done"))
 
-        # Test chk_reduce_effects
         st.session_state.clear()
         st.session_state["chk_reduce_effects"] = True
         with patch("streamlit.markdown") as mock_md:
@@ -73,27 +85,20 @@ class TestIntroComponent(unittest.TestCase):
         """Verifies intro HTML contains the ReviewLens inline SVG logo parts and exact tagline."""
         html = get_intro_html()
 
-        # Tagline
         self.assertIn("Understand every review. Decide with evidence.", html)
-
-        # Wordmark
         self.assertIn("Review", html)
         self.assertIn("Lens", html)
         self.assertIn("rl-intro-gradient", html)
 
-        # SVG logo and components
         self.assertIn("<svg", html)
         self.assertIn("rl-intro-logo", html)
         self.assertIn("rl-intro-ring", html)
         self.assertIn("rl-intro-star", html)
         self.assertIn("rl-intro-handle", html)
-        self.assertIn("#22D3EE", html)  # Cyan handle stroke
+        self.assertIn("#22D3EE", html)
 
-        # Accessibility attributes
         self.assertIn('aria-hidden="true"', html)
         self.assertIn('role="presentation"', html)
-
-        # Skip control & progress line
         self.assertIn("Skip", html)
         self.assertIn("rl-intro-progress-bar", html)
 
@@ -105,37 +110,41 @@ class TestIntroComponent(unittest.TestCase):
         self.assertNotIn("onload=", html.lower())
         self.assertNotIn("onerror=", html.lower())
 
-    def test_intro_includes_prefers_reduced_motion(self):
-        """Verifies CSS includes a prefers-reduced-motion media query that hides the overlay."""
+    def test_intro_reduced_motion_calm_fade_still_renders_logo(self):
+        """Verifies prefers-reduced-motion shows a calm ~1.4s opacity fade without hiding logo or blocking clicks."""
         html = get_intro_html()
-        self.assertIn("@media (prefers-reduced-motion: reduce)", html)
-        self.assertIn("display: none !important", html)
+        self.assertIn("@media (prefers-reduced-motion:reduce)", html)
+        self.assertIn("@media (prefers-reduced-motion:no-preference)", html)
+        self.assertIn("rlCalmFade 1.4s", html)
+        reduce_block = html.split("@media (prefers-reduced-motion:reduce)")[1].split("@keyframes")[0]
+        self.assertNotIn("display:none", reduce_block.replace(" ", ""))
+        self.assertIn(".rl-intro-logo", reduce_block)
+        self.assertIn("opacity:1", reduce_block.replace(" ", ""))
 
-    def test_intro_css_under_6kb(self):
-        """Verifies intro CSS payload size is strictly under 6 KB (6144 bytes)."""
+    def test_intro_css_under_6kb_and_safe_default_hidden(self):
+        """Verifies intro CSS < 6 KB and overlay defaults to non-blocking hidden fallback outside motion queries."""
         css_len = len(_INTRO_CSS)
         self.assertLess(css_len, 6144, f"Intro CSS size is {css_len} bytes, must be under 6144 bytes")
 
+        default_overlay_rule = _INTRO_CSS.split("#rl-intro-overlay {")[1].split("}")[0].replace(" ", "")
+        self.assertIn("visibility:hidden", default_overlay_rule)
+        self.assertIn("pointer-events:none", default_overlay_rule)
+        self.assertIn("opacity:0", default_overlay_rule)
+
     def test_intro_mobile_and_animation_tokens(self):
-        """Verifies mobile responsiveness rules (96px logo, clamp, safe-area) and CSS animations."""
+        """Verifies mobile responsiveness rules (96px logo, clamp, safe-area) and final click-through keyframes."""
         html = get_intro_html()
-
-        # Mobile 96px logo query
+        html_nospace = html.replace(" ", "")
         self.assertIn("96px", html)
-        self.assertIn("max-width: 640px", html)
-
-        # Clamp scaling
+        self.assertIn("max-width:640px", html_nospace)
         self.assertIn("clamp(", html)
-
-        # Safe area insets
         self.assertIn("safe-area-inset", html)
-
-        # Keyframe animations
         self.assertIn("stroke-dasharray", html)
         self.assertIn("stroke-dashoffset", html)
-        self.assertIn("animation-fill-mode: forwards", html)
-        self.assertIn("pointer-events: none", html)
-        self.assertIn("visibility: hidden", html)
+        self.assertIn("animation-fill-mode:forwards", html_nospace)
+        self.assertIn("pointer-events:none", html_nospace)
+        self.assertIn("visibility:hidden", html_nospace)
+        self.assertAlmostEqual(INTRO_DURATION_SECONDS, 3.2)
 
 
 if __name__ == "__main__":
