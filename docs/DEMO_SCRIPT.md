@@ -1,70 +1,38 @@
-# ReviewLens: 3-Minute Live Evaluation & Viva Demonstration Script
+# ReviewLens Live Demonstration Script (3-Min & 5-Min Versions)
 
-A structured, timed walkthrough designed for academic evaluators, viva panels, and project demonstrations.
-
----
-
-### Phase 1: Authentication Gate & Identity Architecture (0:00 - 0:30)
-1. **Launch Screen**: Open `http://localhost:8501` (or deployed URL).
-   - *Presenter Explains*: "ReviewLens enforces a strict authentication gate before any heavy dataset loading to eliminate memory leaks and multi-render flashing."
-2. **Instant Demo Mode**: Click **⚡ Enter Instant Demo Mode →** (or sign in as `demo@reviewlens.com` / `Password@123`).
-   - *Presenter Explains*: "Notice the amber **DEMO MODE ACTIVE** banner at the top. For security, demo OTP bypasses (`123456`) are strictly restricted to designated demo accounts and new registrations; real accounts cannot be compromised via mock codes."
-   - *Technical Note*: "Password storage uses OWASP-standard PBKDF2-HMAC-SHA256 with 600,000 iterations and per-user cryptographic salts."
+Designed for project defense, viva panels, and live jury walkthroughs. Every step includes an explicit fallback so a network hiccup never stalls your presentation.
 
 ---
 
-### Phase 2: Live Review Diagnostic Lab & NLP Decomposition (0:30 - 1:15)
-1. **Navigate**: In the sidebar, select **🧪 Live Review Analyzer**.
-2. **Input Review**: Paste or select a complex consumer review:
-   > *"The vibrant 120Hz OLED display is extraordinary and colors pop, but battery life is terrible and dies after 3 hours of video playback. Do not buy this!"*
-3. **Analyze**: Click **Analyze Review Now →**.
-4. **Key Features to Highlight**:
-   - **Real-Time Word Highlighting**: Green badges for positive tokens (*"vibrant"*, *"extraordinary"*), red badges for negative tokens (*"terrible"*, *"dies"*).
-   - **Aspect Decomposition**: ReviewLens automatically isolates `Display` (+0.88 Positive) and `Battery` (-0.72 Negative) using spaCy syntactic dependency relations rather than hardcoded global rules.
-   - **Authenticity Meter**: Displays Spam Probability Score and authenticity flags.
-   - **Context-Aware AI Reply**: Automatically generates a managerial response acknowledging the display praise while offering diagnostic assistance for battery drain.
+## Pre-Demo Checklist (15 Minutes Before Presenting)
+
+- [ ] **Wake the live Streamlit Cloud app** (`https://reviewlens-9k8vcvrrt97d99gtjoddvq.streamlit.app`) at least 3 minutes prior so cold container boot (~20–30 s) finishes before evaluators watch.
+- [ ] **Open a clean Incognito browser window** with the app URL loaded (so `intro_done` plays cleanly for first-time viewers).
+- [ ] **Local backup terminal ready**: Keep `streamlit run app.py` running or ready locally on `http://localhost:8501` in case venue Wi-Fi drops.
+- [ ] **Laptop battery >= 80%** (or plugged in) and hot-spot / mobile data tethered on standby.
+- [ ] **Installed app on phone**: Verify the ReviewLens PWA / Android APK (`ReviewLens.apk`) is pre-installed and opens cleanly.
+- [ ] **Backup screenshots & screen recording**: Keep `share_assets/` PNGs and your pre-recorded walkthrough video open in a media folder.
 
 ---
 
-### Phase 3: Smart Shopping Catalogue & Shopper-Friendly Aspect Duels (1:15 - 2:00)
-1. **Navigate**: Click **🏠 Home / Discovery**.
-2. **Review Intelligence Bento**:
-   - Observe the **Net Sentiment Score (NSS)** metric tile:
-     $$ \text{NSS} = \frac{\text{Positive} - \text{Negative}}{\text{Total}} \times 100 $$
-   - Highlight the **Aspect Sentiment Breakdown** chart with transparent glass styling.
-   - Show the **Unsupervised LDA Topic Discovery** tile with interactive keyword clusters.
-3. **Shopper-Friendly Product Comparison**:
-   - Add two products from the same category (e.g. two smartphones) to the **⚔️ Compare Tray**.
-   - Click **⚔️ Product Comparison**.
-   - **Enforce Same-Category Rule**: Point out that comparisons are strictly category-constrained to prevent invalid comparisons.
-   - **Verdict Card**: Show the defensible **"Best pick"** or **"Too close to call"** header with plain-language rationale, confidence rating, and transparent **"The catch"** disclosure.
-   - **Product Headers**: Point out local product photos, formatted INR pricing, star rating, verified review counts, and plain-language sentiment (e.g., "82% positive, 10% negative"). Note the absence of jargon like "pts" or "Product A (Blue)".
-   - **Horizontal Aspect Sentiment Bars**: Show how aspect ratings require $\ge 3$ verified mentions to win, with a clean summary line (`X wins 3 aspects, Y wins 2, 2 undecided`).
-   - **What Reviewers Say**: Highlight authentic, de-duplicated positive and negative reviewer quotes tagged by aspect.
-   - **Specifications Differences Table**: Demonstrate the differing specs view with objective advantage highlights (price lower, battery/RAM higher) and the "Show all specs" toggle.
-   - **Technical Expander**: Open `🔬 How this is calculated (technical)` to view the multi-axial aspect radar duel and plain-words formulas.
+## Version A: Crisp 3-Minute Demonstration (180 Seconds)
+
+| Time | View / Clicks | Presenter Script | Fallback if Live Step Fails |
+| :---: | :--- | :--- | :--- |
+| **0:00 – 0:25** | Open Incognito tab -> watch 3s CSS intro reveal login page -> click **Try as guest →** (or **Continue as Guest**) | *"ReviewLens opens with a pure-CSS logo animation (zero JS, respects reduced motion) and gates heavy data behind a single-render auth layer. Let's enter as Guest."* | If Cloud sleeps >20 s: show `share_assets/reviewlens_login_desktop.png` and click into `localhost:8501` or play backup video. |
+| **0:25 – 0:55** | Sidebar -> click **🧪 Live Review Analyzer** -> paste or keep preset text (*"Amazing battery, but camera in low light is terrible"*) -> click **🚀 Analyze Review Now** | *"Here we see word-level highlight badges, clause-level ABSA splitting positive battery from negative camera, 5-class emotion profiling, and the rating-mismatch signal."* | If slow rerun: show pre-captured analyzer output screenshot in `share_assets/`. |
+| **0:55 – 1:35** | Sidebar -> click **🏠 Product Explorer & Storefront** -> click a phone -> view **📦 Product Details** -> return or click **⚔️ Product Comparison** (2 Smartphones) | *"Shoppers filter by department and INR budget, inspect NSS/CSAT tiles, and compare 2 or 3 products strictly within the same category. Notice `< 3` aspect mentions never win awards and narrow deltas show 'Too close to call'."* | If charts stall: show `share_assets/reviewlens_analytics_dashboard.png`. |
+| **1:35 – 2:15** | Sidebar -> click **📈 Model Evaluation & Benchmarks** -> scroll through Amazon UCSD table, SST-2, SemEval, Ott et al., and Error Analysis | *"Every number in this tab comes from evaluated test splits: 75.33% VADER accuracy vs 73.33% LogReg on Amazon reviews, 84.1% SemEval recall (54.5% precision), and 90.42% accuracy on Ott et al. spam—with domain-shift disclosures shown upfront."* | Show `results/cm_logistic_regression.png` and `README.md` generated tables. |
+| **2:15 – 2:45** | Sidebar -> click **📲 Install App** (or open installed phone app / APK) -> show Android APK direct link & QR code | *"ReviewLens deploys as an installable PWA and standalone Android APK wrapper from GitHub Releases, plus 223 automated tests and FastAPI `/docs`."* | Show `share_assets/reviewlens_mobile_view.png` or open already-installed PWA/APK on phone. |
+| **2:45 – 3:00** | Sidebar -> **📖 Methodology & Transparency** -> show **About / Privacy** & wrap up | *"All NLP executes locally—zero review text ever leaves to third-party LLM APIs. Thank you, happy to take questions."* | Summarize privacy guarantees directly from `README.md`. |
 
 ---
 
-### Phase 4: Ground-Truth Model Evaluation & Academic Transparency (2:00 - 2:30)
-1. **Navigate**: Select **📈 Model Evaluation & Benchmarks**.
-2. **Key Evidence to Point Out to the Evaluator**:
-   - **Three-Way Benchmark**: Compare VADER Lexicon (Zero-shot, <1ms) vs Classical Machine Learning (TF-IDF + Logistic Regression, ~2ms) vs Published DistilBERT Transformer (~25ms).
-   - **SemEval-2014 Gold ABSA**: Show 89.7% aspect recall on the official Laptop gold standard.
-   - **Ott et al. Deceptive Spam F1**: Show 90.7% F1 on supervised deception benchmark.
-   - **Transparent Limitations Tile**: Show Section 9 detailing domain shift caveats, neutral class sensitivity, and small demonstration corpus constraints.
+## Version B: Detailed 5-Minute Walkthrough (300 Seconds)
 
----
-
-### Phase 5: Progressive Web App & Offline Installation (2:30 - 3:00)
-1. **Appearance Toggle**: Open sidebar > **🎨 Appearance & Performance** > Toggle **Reduce visual effects** to show instant rendering mode.
-2. **Dedicated Install App Page**:
-   - **Navigate**: Sign in, open **📲 Install App** from the sidebar's **More** group.
-   - *Presenter Explains*: "ReviewLens provides a dedicated, glassmorphic installation hub for Android, iOS, and Desktop with zero app store downloads."
-   - Point out the 3 platform tabs (Android Chrome, iOS Safari Share, and Desktop address-bar install), the copyable app link with QR code generator, and the **🚀 Open installable version** button linking directly to the standalone PWA shell.
-   - Review the "Good to know" operational caveats (network requirement, container wake-up time, Google sign-in).
-3. **PWA Standalone App**:
-   - Show the PWA shell running from GitHub Pages or locally (`pwa/index.html`).
-   - Demonstrate the browser install prompt ("Install ReviewLens").
-   - Disconnect Wi-Fi / simulate offline in DevTools to display the custom branded `pwa/offline.html` service worker fallback.
-4. **Conclusion**: Conclude with test suite evidence (`python -m unittest discover tests` passing with 165+ unit tests).
+- **0:00 – 0:40 | Intro, Security Gate & Auth Flows**: Explain `components/intro.py` (`intro_done`, reduced-motion), `auth.py` gate before CSV load, PBKDF2-HMAC-SHA256 (600,000 iterations), 5-attempt persistent lockout, and Demo Mode isolation -> click **Continue as Guest**. *(Fallback: use `demo@reviewlens.com` in Demo Mode or switch to `localhost:8501`.)*
+- **0:40 – 1:35 | Live Diagnostic Lab, Highlighting & Action Briefs**: In **🧪 Live Review Analyzer**, submit a mixed-aspect review with curly apostrophes (`It’s great battery, won’t lag, but screen flickers`), highlight positive/negative tokens, scroll to **6-Layer Requirement Actionability & Gherkin BDD Ticket**, and export Markdown. *(Fallback: run `python cli.py analyze` in terminal.)*
+- **1:35 – 2:25 | Deep Review Intelligence & Extractive Q&A**: Select **🔍 Review Intelligence**, inspect NSS (`((pos-neg)/total)*100`), interactive LDA clusters (`k=2..6`), Ask a Question (`"How is battery life?"`) showing TF-IDF citations without LLMs, and export the **PDF Intelligence Dossier**. *(Fallback: show `reviewlens_analytics_dashboard.png`.)*
+- **2:25 – 3:15 | Same-Category Product Comparison & Evidence Rules**: Open **⚔️ Product Comparison**, compare 2 Smartphones (then add a 3rd), explain `"Too close to call"` thresholds (`<10` reviews, 4:1 imbalance, `<=5` delta unless `>=15%` cheaper), and explain `<3` mention gating and differing specs table. *(Fallback: open **🎯 Smart Recommendations** table.)*
+- **3:15 – 4:10 | Benchmarks, Error Analysis & Custom CSV Ingestion**: Visit **📈 Model Evaluation & Benchmarks** to walk through `results/model_comparison.json`, `results/fake_review_metrics.json`, DistilBERT reference citation rule, and real `error_analysis.csv` failure cases; briefly show **📂 Data Ingestion & Validator** schema checks. *(Fallback: show `results/cm_logistic_regression.png` & `results/cm_vader.png`.)*
+- **4:10 – 5:00 | Cross-Platform Delivery, Privacy & Q&A**: Open **📲 Install App** (PWA + `ReviewLens.apk` sideload note + QR code), show **📖 Methodology & Transparency** (System Status + About/Privacy), and highlight **FastAPI** (`uvicorn api:app`) + `223` automated unit tests. *(Fallback: demo installed phone app directly.)*
