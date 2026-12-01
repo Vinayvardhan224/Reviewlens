@@ -112,7 +112,7 @@ def run_verification() -> int:
             print("🔍 Testing offline navigation fallback...")
             context.set_offline(True)
             try:
-                offline_resp = page.goto(f"{base_url}offline-test-slug", wait_until="domcontentloaded")
+                page.goto(f"{base_url}offline-test-slug", wait_until="domcontentloaded")
                 # When offline, service worker should catch and serve offline.html
                 content = page.content()
                 assert "You're offline" in content or "No Connection" in content, "Expected offline page content"

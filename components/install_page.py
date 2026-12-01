@@ -48,7 +48,6 @@ def render_install_content(
         pwa_shell_url = get_pwa_shell_url()
 
     safe_app_url = html.escape(raw_app_url, quote=True)
-    safe_pwa_url = html.escape(pwa_shell_url, quote=True)
 
     # 1. Android APK Sideload Section (always available via get_apk_url())
     apk_url = get_apk_url()

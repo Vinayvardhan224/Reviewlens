@@ -296,7 +296,11 @@ async def upload_csv_and_analyze(
 
     # 5. Rating column validation
     if rating_column and rating_column in df.columns:
-        num_ratings = pd.to_numeric(df[rating_column], errors="coerce")
+        raw_ratings = df[rating_column]
+        num_ratings = pd.to_numeric(raw_ratings, errors="coerce")
+        non_numeric = (raw_ratings.notna() & raw_ratings.astype(str).str.strip().ne("") & num_ratings.isna()).sum()
+        if non_numeric > 0:
+            raise HTTPException(status_code=400, detail=f"Rating column '{rating_column}' contains {non_numeric} non-numeric values.")
         out_of_bounds = ((num_ratings < 1.0) | (num_ratings > 5.0)).sum()
         if out_of_bounds > 0:
             raise HTTPException(status_code=400, detail=f"Rating column '{rating_column}' contains {out_of_bounds} values outside the valid 1.0-5.0 range.")

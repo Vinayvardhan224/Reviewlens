@@ -110,7 +110,7 @@ def generate_category_recommendations(
             for c in candidates:
                 val = it["aspect_scores"].get(c)
                 mentions = it["aspect_mentions"].get(c, 0)
-                if val is not None and mentions > 0 and val > best_score:
+                if val is not None and mentions >= 3 and val > best_score:
                     best_score = val
                     best_item = it
                     best_matched_aspect = c
@@ -155,13 +155,13 @@ def generate_category_recommendations(
             "product": best_overall["product"],
             "score": best_overall["composite_score"],
             "review_count": best_overall["total_reviews"],
-            "reason": f"Top composite score ({best_overall['composite_score']}/100) combining star rating, NLP Net Sentiment (+{best_overall['summary'].get('nss', 0):.1f}), and CSAT ({best_overall['summary'].get('csat_estimate', 50):.1f}%) based on {best_overall['total_reviews']} prepared demo reviews."
+            "reason": f"Top composite score ({best_overall['composite_score']}/100) combining star rating, NLP Net Sentiment ({best_overall['summary'].get('nss', 0):+.1f}), and CSAT ({best_overall['summary'].get('csat_estimate', 50):.1f}%) based on {best_overall['total_reviews']} prepared demo reviews."
         },
         "best_budget": {
             "product": best_budget["product"],
             "score": best_budget["composite_score"],
             "review_count": best_budget["total_reviews"],
-            "reason": f"Exceptional feature-to-price ratio at ₹{best_budget['price']:,.0f} with strong customer satisfaction (+{best_budget['summary'].get('nss', 0):.1f} NSS) based on {best_budget['total_reviews']} prepared demo reviews."
+            "reason": f"Exceptional feature-to-price ratio at ₹{best_budget['price']:,.0f} with strong customer satisfaction ({best_budget['summary'].get('nss', 0):+.1f} NSS) based on {best_budget['total_reviews']} prepared demo reviews."
         },
         "best_camera": build_aspect_award(best_camera, cam_score, cam_aspect, cam_mentions, "Camera/Optics"),
         "best_battery": build_aspect_award(best_battery, batt_score, batt_aspect, batt_mentions, "Battery/Endurance"),

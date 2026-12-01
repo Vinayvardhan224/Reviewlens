@@ -153,7 +153,10 @@ def get_taxonomy_for_category(category: Optional[str]) -> Dict[str, Set[str]]:
 def extract_aspects_from_sentence(sentence: str, category: Optional[str] = None) -> List[str]:
     """Identify which category-specific aspect dimensions are referenced in a sentence."""
     taxonomy = get_taxonomy_for_category(category)
-    tokens = re.findall(r"\b[a-zA-Z0-9_\-']+\b", sentence.lower())
+    cleaned_sent = sentence.lower().replace("\u2019", "'").replace("\u2018", "'")
+    # Guard false positive 'drops' in pricing or gaming FPS contexts
+    cleaned_sent = re.sub(r"\b(?:price|cost|value|fps|frame|frames|temperature|market|sales)\s+drops?\b", " ", cleaned_sent)
+    tokens = re.findall(r"\b[a-zA-Z0-9_\-']+\b", cleaned_sent)
     token_set = set(tokens)
     matched = []
 
@@ -162,7 +165,7 @@ def extract_aspects_from_sentence(sentence: str, category: Optional[str] = None)
             matched.append(aspect_name)
         else:
             for kw in keywords:
-                if " " in kw and kw in sentence.lower():
+                if " " in kw and kw in cleaned_sent:
                     matched.append(aspect_name)
                     break
 
@@ -189,6 +192,8 @@ def analyze_reviews_aspects(df_reviews, category: Optional[str] = None) -> Dict[
         for name in taxonomy.keys()
     }
 
+    used_quotes = set()
+
     if df_reviews is not None and len(df_reviews) > 0:
         for _, row in df_reviews.iterrows():
             review_text = str(row.get("review_text", ""))
@@ -204,26 +209,28 @@ def analyze_reviews_aspects(df_reviews, category: Optional[str] = None) -> Dict[
 
                     sentiment = analyze_text_sentiment(clause)
                     label = sentiment["label"]
+                    quote_text = clause.strip() if len(clause.strip()) >= 15 and len(clauses) > 1 else sent.strip()
+                    quote_key = quote_text.lower()
 
                     for asp in aspects_found:
                         if asp in aspect_data:
                             data = aspect_data[asp]
                             data["mention_count"] += 1
 
-                            quote_text = clause.strip() if len(clause.strip()) >= 15 and len(clauses) > 1 else sent.strip()
-
                             if label == "POSITIVE":
                                 data["pos_count"] += 1
-                                if sentiment["compound"] >= 0.05 and len(data["positive_quotes"]) < 5:
+                                if sentiment["compound"] >= 0.05 and len(data["positive_quotes"]) < 5 and quote_key not in used_quotes:
                                     if quote_text not in data["positive_quotes"]:
+                                        used_quotes.add(quote_key)
                                         if asp.lower() in quote_text.lower():
                                             data["positive_quotes"].insert(0, quote_text)
                                         else:
                                             data["positive_quotes"].append(quote_text)
                             elif label == "NEGATIVE":
                                 data["neg_count"] += 1
-                                if sentiment["compound"] <= -0.05 and len(data["negative_quotes"]) < 5:
+                                if sentiment["compound"] <= -0.05 and len(data["negative_quotes"]) < 5 and quote_key not in used_quotes:
                                     if quote_text not in data["negative_quotes"]:
+                                        used_quotes.add(quote_key)
                                         if asp.lower() in quote_text.lower():
                                             data["negative_quotes"].insert(0, quote_text)
                                         else:

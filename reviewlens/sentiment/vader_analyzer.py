@@ -54,8 +54,8 @@ class SentimentAnalyzer:
                 confidence=0.5
             )
 
-        # Pre-replace multi-word domain phrases so VADER matches domain lexicon terms
-        processed_text = text
+        # Normalize curly apostrophes and pre-replace multi-word domain phrases
+        processed_text = text.replace("\u2019", "'").replace("\u2018", "'").replace("\u02bc", "'")
         for phrase, replacement in self.multiword_map.items():
             pattern = r"(?i)\b" + re.escape(phrase) + r"\b"
             processed_text = re.sub(pattern, replacement, processed_text)

@@ -49,6 +49,7 @@ EMOJI_SENTIMENT_MAP = {
 
 def expand_contractions(text: str) -> str:
     """Expand standard English contractions into full words while preserving possessives."""
+    text = text.replace("\u2019", "'").replace("\u2018", "'").replace("\u02bc", "'")
     for pattern, replacement in CONTRACTIONS:
         text = re.sub(pattern, replacement, text, flags=re.IGNORECASE)
     return text
@@ -96,8 +97,11 @@ def clean_text(
     if not isinstance(text, str):
         return ""
 
+    # Normalize curly/smart apostrophes and quotes to standard ASCII apostrophe
+    cleaned = text.replace("\u2019", "'").replace("\u2018", "'").replace("\u02bc", "'")
+
     # Strip HTML
-    cleaned = clean_html(text)
+    cleaned = clean_html(cleaned)
 
     # Process emojis
     if process_emojis:

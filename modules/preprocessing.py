@@ -23,6 +23,7 @@ def clean_text(text: str) -> str:
     """Clean raw review text by stripping HTML, URLs, and standardizing whitespace."""
     if not text or not isinstance(text, str):
         return ""
+    text = text.replace("\u2019", "'").replace("\u2018", "'").replace("\u02bc", "'")
     # Strip HTML tags
     text = HTML_CLEANER.sub(" ", text)
     # Strip URLs

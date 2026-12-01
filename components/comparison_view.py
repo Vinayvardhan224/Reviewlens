@@ -325,7 +325,6 @@ def render_comparison_view(
             cat_name = html.escape(str(asp["category"]))
             winner_text = html.escape(str(asp["winner"]))
             status_note = html.escape(str(asp.get("status_note", "")))
-            is_counted = asp.get("is_counted", False)
 
             # Winner chip
             if winner_text == "Not enough reviews":

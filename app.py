@@ -1247,19 +1247,19 @@ elif st.session_state["nav_view"] == "🔍 Review Intelligence":
     with s_col1:
         st.markdown(f"##### Overall Sentiment Polarity ({sentiment_res['total_reviews']} reviews)")
         fig_donut = create_sentiment_donut_chart(sentiment_res["distribution"])
-        st.plotly_chart(fig_donut, use_container_width=True)
+        st.plotly_chart(fig_donut, use_container_width=True, key="intel_donut_chart")
 
     with s_col2:
         st.markdown(f"##### Aspect Sentiment Breakdown ({prod.get('category')} Taxonomy)")
         fig_bar = create_aspect_breakdown_bar_chart(aspect_list)
-        st.plotly_chart(fig_bar, use_container_width=True)
+        st.plotly_chart(fig_bar, use_container_width=True, key="intel_aspect_bar_chart")
 
     # Radar Chart & Evidence Quotes
     r_col1, r_col2 = st.columns([1, 1])
     with r_col1:
         st.markdown("##### 🕸️ Aspect Net Sentiment Radar")
         fig_radar = create_aspect_radar_chart(aspect_list, product_name=prod["product_name"])
-        st.plotly_chart(fig_radar, use_container_width=True)
+        st.plotly_chart(fig_radar, use_container_width=True, key="intel_aspect_radar_chart")
 
     with r_col2:
         st.markdown("##### 💬 Aspect Evidence & Mention Quotes")
@@ -1327,13 +1327,13 @@ elif st.session_state["nav_view"] == "🔍 Review Intelligence":
             keywords_res.get("positive_drivers", []),
             keywords_res.get("negative_pain_points", [])
         )
-        st.plotly_chart(fig_kw, use_container_width=True)
+        st.plotly_chart(fig_kw, use_container_width=True, key="intel_kw_chart")
 
     with kw_col2:
         st.markdown("### 🚨 **Rating vs. Sentiment Anomaly Explorer**")
         st.caption("Detects mismatched reviews where numeric stars contradict textual sentiment.")
         fig_scatter = create_rating_scatter_chart(sentiment_res.get("records", []))
-        st.plotly_chart(fig_scatter, use_container_width=True)
+        st.plotly_chart(fig_scatter, use_container_width=True, key="intel_scatter_chart")
 
     st.markdown("<br>", unsafe_allow_html=True)
     st.markdown("### 📈 **Temporal Sentiment Drift & Trust Audit**")
@@ -1344,7 +1344,7 @@ elif st.session_state["nav_view"] == "🔍 Review Intelligence":
         timeline_pts = compute_review_timeline_metrics(reviews_df)
         if timeline_pts:
             fig_time = create_temporal_sentiment_chart(timeline_pts)
-            st.plotly_chart(fig_time, use_container_width=True)
+            st.plotly_chart(fig_time, use_container_width=True, key="intel_time_chart")
         else:
             st.info("ℹ️ Insufficient chronological review date timestamps to construct time-series drift curve.")
 

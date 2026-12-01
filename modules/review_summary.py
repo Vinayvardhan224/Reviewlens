@@ -135,7 +135,7 @@ def generate_markdown_dossier(
     ])
     if exec_summary.get("pros"):
         for p in exec_summary["pros"]:
-            md.append(f"- **{p['aspect']}** (+{p['nss']:.0f} NSS): *\"{p['quote']}\"*")
+            md.append(f"- **{p['aspect']}** ({p['nss']:+.0f} NSS): *\"{p['quote']}\"*")
     else:
         md.append("- *No dominant positive drivers flagged in this sample.*")
 
