@@ -17,7 +17,9 @@ import os
 import sys
 import json
 import re
+import ast
 import subprocess
+import unittest
 from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
@@ -297,6 +299,96 @@ def check_no_forbidden_legacy_url() -> bool:
     return True
 
 
+def check_readme_test_count() -> bool:
+    """Verifies that README.md's reported unit test count equals the real unittest discovery count."""
+    readme_path = PROJECT_ROOT / "README.md"
+    if not readme_path.exists():
+        print("❌ FAIL: README.md missing.", file=sys.stderr)
+        return False
+
+    readme_text = readme_path.read_text(encoding="utf-8")
+    match = re.search(r"<!--\s*TEST_COUNT_START\s*-->\*\*(\d+)\s+automated unit tests\*\*", readme_text)
+    if not match:
+        print("❌ FAIL: Dynamic test count marker missing in README.md.", file=sys.stderr)
+        return False
+
+    reported_count = int(match.group(1))
+    if str(PROJECT_ROOT) not in sys.path:
+        sys.path.insert(0, str(PROJECT_ROOT))
+    real_count = unittest.TestLoader().discover(
+        str(PROJECT_ROOT / "tests"),
+        top_level_dir=str(PROJECT_ROOT),
+    ).countTestCases()
+    if reported_count != real_count:
+        print(
+            f"❌ FAIL: README.md test count ({reported_count}) does not match real unittest count ({real_count}). "
+            "Run 'python scripts/update_readme_results.py'.",
+            file=sys.stderr,
+        )
+        return False
+
+    print(f"✅ PASS: README.md test count ({reported_count}) matches discovered tests ({real_count}).")
+    return True
+
+
+def check_no_placeholder_user_strings() -> bool:
+    """Checks that no YOUR-APP, lorem, TODO, or FIXME placeholders appear in app.py, components/, or modules/ strings."""
+    bad_pattern = re.compile(r"\b(?:YOUR-APP|lorem|TODO|FIXME)\b", re.IGNORECASE)
+    targets = (
+        [PROJECT_ROOT / "app.py"]
+        + list((PROJECT_ROOT / "components").rglob("*.py"))
+        + list((PROJECT_ROOT / "modules").rglob("*.py"))
+    )
+
+    hits = []
+    for file_path in targets:
+        if not file_path.exists():
+            continue
+        tree = ast.parse(file_path.read_text(encoding="utf-8"))
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Constant) and isinstance(node.value, str):
+                m = bad_pattern.search(node.value)
+                if m:
+                    rel = file_path.relative_to(PROJECT_ROOT)
+                    hits.append(f"{rel}:{node.lineno} ({m.group(0)})")
+
+    if hits:
+        print(f"❌ FAIL: Placeholder/TODO/FIXME strings detected in UI/module literals: {hits}", file=sys.stderr)
+        return False
+
+    print("✅ PASS: No YOUR-APP, lorem, TODO, or FIXME placeholders in app.py, components/, or modules/.")
+    return True
+
+
+def check_docs_links() -> bool:
+    """Verifies that all internal Markdown file links across README.md and docs/*.md resolve to existing files."""
+    md_files = [PROJECT_ROOT / "README.md"] + sorted((PROJECT_ROOT / "docs").glob("*.md"))
+    link_re = re.compile(r"\[[^\]]+\]\(([^)]+)\)")
+    broken = []
+
+    for md in md_files:
+        if not md.exists():
+            continue
+        content = md.read_text(encoding="utf-8")
+        for m in link_re.finditer(content):
+            target = m.group(1).strip()
+            if target.startswith(("http://", "https://", "mailto:", "#")):
+                continue
+            rel = target[8:] if target.startswith("file:///") else target
+            rel = rel.split("#")[0].strip()
+            if not rel:
+                continue
+            if not (md.parent / rel).exists() and not (PROJECT_ROOT / rel).exists():
+                broken.append(f"{md.relative_to(PROJECT_ROOT)} -> {target}")
+
+    if broken:
+        print(f"❌ FAIL: Broken internal documentation links found: {broken}", file=sys.stderr)
+        return False
+
+    print(f"✅ PASS: All internal links across {len(md_files)} markdown docs resolve cleanly.")
+    return True
+
+
 def main() -> int:
     print("=" * 60)
     print("🚀 ReviewLens Deployment Pre-Flight Verification")
@@ -309,7 +401,10 @@ def main() -> int:
         check_requirements_consistency,
         check_git_untracked_secrets,
         check_for_leaked_secrets,
-        check_no_forbidden_legacy_url
+        check_no_forbidden_legacy_url,
+        check_readme_test_count,
+        check_no_placeholder_user_strings,
+        check_docs_links,
     ]
 
     results = [c() for c in checks]

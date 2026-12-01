@@ -15,6 +15,9 @@ from check_deployment import (
     check_requirements_consistency,
     check_git_untracked_secrets,
     check_for_leaked_secrets,
+    check_readme_test_count,
+    check_no_placeholder_user_strings,
+    check_docs_links,
     main
 )
 
@@ -35,6 +38,15 @@ class TestDeploymentCheck(unittest.TestCase):
 
     def test_no_leaked_secrets_passes(self):
         self.assertTrue(check_for_leaked_secrets())
+
+    def test_readme_test_count_passes(self):
+        self.assertTrue(check_readme_test_count())
+
+    def test_no_placeholder_user_strings_passes(self):
+        self.assertTrue(check_no_placeholder_user_strings())
+
+    def test_docs_links_passes(self):
+        self.assertTrue(check_docs_links())
 
     def test_main_exits_zero(self):
         self.assertEqual(main(), 0)
