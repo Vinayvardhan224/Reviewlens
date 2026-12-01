@@ -18,8 +18,8 @@ def render_header(
     **kwargs
 ) -> None:
     """
-    Renders the modern dark purple header with branding, comparison tray indicator,
-    and download app action.
+    Renders the modern dark purple top bar with breadcrumb, product search,
+    comparison tray count pill, install app trigger, and user avatar.
     """
     if user is None:
         user = kwargs.get("user") or st.session_state.get("user_profile")
@@ -27,5 +27,7 @@ def render_header(
     render_top_bar(
         is_authenticated=True,
         user=user,
-        compare_count=compare_count
+        compare_count=compare_count,
+        active_nav=active_nav,
+        on_navigate=kwargs.get("on_navigate"),
     )

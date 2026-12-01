@@ -70,11 +70,28 @@ elif st.session_state["nav_view"] == "Smartphones":
         self.assertIn("Home", at.markdown[0].value)
 
     def test_every_view_belongs_to_exactly_one_group(self):
-        """Assert that every view in ReviewLens navigation belongs to exactly one group with zero overlap."""
-        from modules.navigation import NAV_GROUPS, ALL_NAV_VIEWS, get_group_for_view
+        """Assert that every view in ReviewLens navigation belongs to expected sections with zero overlap."""
+        from modules.navigation import NAV_GROUPS, UTILITY_NAV_VIEWS, ALL_NAV_VIEWS, get_group_for_view
 
-        expected_groups = ["ANALYZE", "COMPARE", "SHOP (demo)", "MORE"]
+        expected_groups = ["WORKSPACE", "COMPARE", "SHOP", "RESEARCH"]
         self.assertEqual(list(NAV_GROUPS.keys()), expected_groups)
+
+        self.assertEqual(
+            NAV_GROUPS["WORKSPACE"],
+            ["🏠 Product Explorer & Storefront", "🔍 Review Intelligence", "🧪 Live Review Analyzer"],
+        )
+        self.assertEqual(
+            NAV_GROUPS["COMPARE"],
+            ["⚔️ Product Comparison", "🎯 Smart Recommendations"],
+        )
+        self.assertEqual(
+            NAV_GROUPS["SHOP"],
+            ["📱 Smartphones", "💻 Laptops", "🎧 Headphones", "📷 Cameras", "🛍️ All Products", "📦 Product Details"],
+        )
+        self.assertEqual(
+            NAV_GROUPS["RESEARCH"],
+            ["📈 Model Evaluation & Benchmarks", "📖 Methodology & Transparency", "📂 Data Ingestion & Validator", "📊 Original Analytics Dashboard"],
+        )
 
         seen_views = []
         for g_name, views in NAV_GROUPS.items():
@@ -84,8 +101,8 @@ elif st.session_state["nav_view"] == "Smartphones":
                 seen_views.append(v)
                 self.assertEqual(get_group_for_view(v), g_name)
 
-        self.assertEqual(len(seen_views), len(ALL_NAV_VIEWS))
-        self.assertNotIn("🔐 Sign In / Profile", seen_views, "Sign In / Profile must be removed from radio nav list")
+        self.assertEqual(len(seen_views) + len(UTILITY_NAV_VIEWS), len(ALL_NAV_VIEWS))
+        self.assertNotIn("🔐 Sign In / Profile", ALL_NAV_VIEWS, "Sign In / Profile must not be in nav list")
 
 
 if __name__ == "__main__":

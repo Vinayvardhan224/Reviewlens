@@ -5,45 +5,66 @@ across both the login/landing experience and the authenticated workspace.
 """
 
 import html
-from typing import Optional, Dict, Any
+from typing import Optional, Dict, Any, Callable
 import streamlit as st
 
 from components.install_page import show_install_dialog
 from modules.app_config import get_app_url, get_pwa_url
 
 
+def _format_breadcrumb_page(active_nav: str) -> str:
+    """Normalizes a nav_view label into a concise breadcrumb page title."""
+    nav = str(active_nav or "Home").strip()
+    if nav in ("🏠 Home / Discovery", "🏠 Product Explorer & Storefront"):
+        return "Home"
+    parts = nav.split(" ", 1)
+    if len(parts) == 2 and not parts[0].isascii():
+        return parts[1].strip()
+    return nav
+
+
+def _on_topbar_product_search() -> None:
+    """Transfers the top-bar product search query to the catalogue explorer and navigates there."""
+    query = str(st.session_state.get("tb_product_search", "")).strip()
+    if query:
+        st.session_state["catalogue_search_query"] = query
+        st.session_state["nav_view"] = "🛍️ All Products"
+        st.session_state["pending_nav"] = "🛍️ All Products"
+
+
 def get_top_bar_html(
     is_authenticated: bool = False,
     user: Optional[Dict[str, Any]] = None,
-    compare_count: int = 0
+    compare_count: int = 0,
+    active_nav: str = "Home",
 ) -> str:
     """
-    Generates the HTML representation for the slim 64px top bar.
-    Contains exactly one accent pill button ("Download app") alongside text links.
+    Generates the HTML representation for the slim top bar.
+    Login screen keeps branding + text links + 'Download app';
+    Signed-in shell shows breadcrumb 'ReviewLens / <page>', product search,
+    compare tray pill, 'Install app', and user avatar.
     """
     pwa_url = get_pwa_url()
     if is_authenticated and user and user.get("authenticated"):
         u_name = html.escape(str(user.get("display_name", "Shopper")))
-        user_badge_html = (
-            f'<div class="rl-user-pill" style="background: rgba(52, 211, 153, 0.12); border: 1px solid rgba(52, 211, 153, 0.35); '
-            f'padding: 0.35rem 0.85rem; border-radius: 9999px; font-size: 0.82rem; font-weight: 600; '
-            f'color: var(--pos); display: inline-flex; align-items: center; gap: 0.4rem;">'
-            f'<span>👤 {u_name}</span>'
-            f'<span style="background: var(--pos); color: var(--bg); font-size: 0.7rem; padding: 0.05rem 0.4rem; border-radius: 6px; font-weight: 800;">VERIFIED</span>'
+        avatar_letter = html.escape(str(user.get("avatar_letter", (u_name[:1] or "U"))).upper())
+        page_label = html.escape(_format_breadcrumb_page(active_nav))
+        return (
+            f'<div class="rl-top-bar rl-saas-topbar">'
+            f'<div class="rl-tb-crumb" aria-label="Breadcrumb">'
+            f'<span class="rl-tb-crumb-prefix">Review<span>Lens</span> / </span>'
+            f'<span class="rl-tb-crumb-page">{page_label}</span>'
             f'</div>'
-        )
-        compare_badge_html = (
-            f'<div class="rl-tray-pill" style="background: rgba(155, 92, 255, 0.12); border: 1px solid rgba(155, 92, 255, 0.35); '
-            f'padding: 0.35rem 0.85rem; border-radius: 9999px; font-size: 0.82rem; font-weight: 600; '
-            f'color: var(--text); display: inline-flex; align-items: center; gap: 0.4rem;">'
-            f'<span>⚔️ Tray: <b>{compare_count}</b></span>'
+            f'<div class="rl-tb-search-desktop">'
+            f'<input type="search" placeholder="Search products..." aria-label="Search products" '
+            f'style="background: var(--panel); border: 1px solid var(--border); color: var(--text); '
+            f'border-radius: 8px; height: 32px; padding: 0 0.75rem; font-size: 13px;" />'
             f'</div>'
-        )
-        actions_html = (
-            f'<div class="rl-top-bar-actions" style="display: flex; align-items: center; gap: 0.65rem; flex-wrap: wrap;">'
-            f'{user_badge_html}'
-            f'{compare_badge_html}'
-            f'<a href="{pwa_url}" target="_blank" class="rl-tb-btn-accent" style="background: var(--accent); color: var(--text); border: none; border-radius: 9999px; height: 36px; padding: 0 1rem; font-size: 13.5px; font-weight: 600; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center;">📥 Download app</a>'
+            f'<div class="rl-top-bar-actions" style="display: flex; align-items: center; gap: 0.55rem; flex-wrap: nowrap;">'
+            f'<div class="rl-tb-tray-pill"><span>⚔️ {compare_count}/3</span></div>'
+            f'<a href="{pwa_url}" target="_blank" class="rl-tb-btn-accent" style="background: var(--accent); color: var(--text); border: none; border-radius: 8px; height: 32px; padding: 0 0.85rem; font-size: 13px; font-weight: 600; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center;">Install app</a>'
+            f'<span class="rl-sb-avatar" title="{u_name}" aria-label="{u_name}">{avatar_letter}</span>'
+            f'</div>'
             f'</div>'
         )
     else:
@@ -70,12 +91,15 @@ def render_top_bar(
     is_authenticated: bool = False,
     user: Optional[Dict[str, Any]] = None,
     compare_count: int = 0,
-    app_url: Optional[str] = None
+    app_url: Optional[str] = None,
+    active_nav: str = "Home",
+    on_navigate: Optional[Callable[[str], None]] = None,
 ) -> None:
     """
-    Renders the responsive slim 64px sticky top bar with branding and actions:
-    - On login screen: Logo on left; "Log in" and "Create account" text links, and ONE accent pill button on right.
-    - On signed-in screen: Logo on left; user status pill, compare count, and ONE accent pill button on right.
+    Renders the responsive slim top bar:
+    - On login screen: Branding on left; ONE 'Download app' accent pill on right (untouched).
+    - On signed-in screen: Breadcrumb on left, compact product search in middle,
+      compare tray pill, Install app button, and user avatar on right.
     """
     if not app_url:
         app_url = get_app_url()
@@ -96,39 +120,55 @@ def render_top_bar(
                 show_install_dialog(app_url, pwa_shell_url=pwa_url)
             st.markdown('</div>', unsafe_allow_html=True)
     else:
-        col_brand, col_actions = st.columns([1.2, 2.8])
-        with col_brand:
-            brand_html = (
-                '<div class="rl-top-bar-brand" aria-label="ReviewLens" style="padding: 0.2rem 0;">'
-                '<div class="rl-star-logo">★</div>'
-                '<div class="rl-brand-name" aria-label="ReviewLens">Review<span>Lens</span></div>'
-                '</div>'
+        u_name = html.escape(str(user.get("display_name", "Shopper"))) if user else "Shopper"
+        avatar_letter = html.escape(str(user.get("avatar_letter", (u_name[:1] or "U")))).upper() if user else "U"
+        page_label = html.escape(_format_breadcrumb_page(active_nav))
+
+        def _go(target: str) -> None:
+            if on_navigate:
+                on_navigate(target)
+            else:
+                st.session_state["nav_view"] = target
+                st.session_state["pending_nav"] = target
+                st.rerun()
+
+        col_crumb, col_search_desk, col_search_mob, col_tray, col_dl, col_avatar = st.columns([2.2, 2.1, 0.5, 0.85, 1.05, 0.5])
+        with col_crumb:
+            st.markdown(
+                '<div class="rl-saas-topbar-marker" style="display:none;"></div>'
+                '<div class="rl-tb-crumb">'
+                '<span class="rl-tb-crumb-prefix">ReviewLens / </span>'
+                f'<span class="rl-tb-crumb-page">{page_label}</span>'
+                '</div>',
+                unsafe_allow_html=True,
             )
-            st.markdown(brand_html, unsafe_allow_html=True)
-        with col_actions:
-            u_name = html.escape(str(user.get("display_name", "Shopper"))) if user else "Shopper"
-            user_badge_html = (
-                f'<div style="background: rgba(52, 211, 153, 0.12); border: 1px solid rgba(52, 211, 153, 0.35); '
-                f'padding: 0.35rem 0.65rem; border-radius: 9999px; font-size: 0.8rem; font-weight: 600; '
-                f'color: var(--pos); display: inline-flex; align-items: center; gap: 0.35rem; white-space: nowrap; margin-top: 0.2rem;">'
-                f'<span>👤 {u_name}</span>'
-                f'<span style="background: var(--pos); color: var(--bg); font-size: 0.68rem; padding: 0.05rem 0.35rem; border-radius: 6px; font-weight: 800;">VERIFIED</span>'
-                f'</div>'
+        with col_search_desk:
+            st.markdown('<div class="rl-tb-search-desktop">', unsafe_allow_html=True)
+            st.text_input(
+                "Search products",
+                placeholder="🔍 Search products...",
+                key="tb_product_search",
+                label_visibility="collapsed",
+                on_change=_on_topbar_product_search,
             )
-            compare_badge_html = (
-                f'<div style="background: rgba(155, 92, 255, 0.12); border: 1px solid rgba(155, 92, 255, 0.35); '
-                f'padding: 0.35rem 0.65rem; border-radius: 9999px; font-size: 0.8rem; font-weight: 600; '
-                f'color: var(--text); display: inline-flex; align-items: center; gap: 0.35rem; white-space: nowrap; margin-top: 0.2rem;">'
-                f'<span>⚔️ Tray: <b>{compare_count}</b></span>'
-                f'</div>'
+            st.markdown('</div>', unsafe_allow_html=True)
+        with col_search_mob:
+            st.markdown('<div class="rl-tb-search-mobile rl-tb-search-icon-btn">', unsafe_allow_html=True)
+            if st.button("🔍", key="tb_btn_search_mobile", help="Search products"):
+                _go("🛍️ All Products")
+            st.markdown('</div>', unsafe_allow_html=True)
+        with col_tray:
+            st.markdown(
+                f'<div class="rl-tb-tray-pill" title="Products in comparison tray">'
+                f'<span>⚔️ {compare_count}/3</span>'
+                f'</div>',
+                unsafe_allow_html=True,
             )
-            cb_space, cb_user, cb_tray, cb_dl = st.columns([0.1, 1.7, 1.1, 1.3])
-            with cb_user:
-                st.markdown(user_badge_html, unsafe_allow_html=True)
-            with cb_tray:
-                st.markdown(compare_badge_html, unsafe_allow_html=True)
-            with cb_dl:
-                st.markdown('<div class="rl-tb-dl-wrap">', unsafe_allow_html=True)
-                if st.button("📥 Download app", key="tb_btn_dl_auth", type="primary", use_container_width=True):
-                    show_install_dialog(app_url, pwa_shell_url=pwa_url)
-                st.markdown('</div>', unsafe_allow_html=True)
+        with col_dl:
+            if st.button("Install app", key="tb_btn_dl_auth", type="primary"):
+                show_install_dialog(app_url, pwa_shell_url=pwa_url)
+        with col_avatar:
+            st.markdown('<div class="rl-tb-avatar-btn">', unsafe_allow_html=True)
+            if st.button(avatar_letter, key="tb_btn_avatar", help=f"{u_name} — Profile"):
+                _go("🔐 Sign In / Profile")
+            st.markdown('</div>', unsafe_allow_html=True)

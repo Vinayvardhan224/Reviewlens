@@ -401,7 +401,7 @@ def get_theme_css(reduce_effects: bool = False) -> str:
         }}
 
         /* ====================================================
-           SIDEBAR: LEFT-ALIGNED ITEMS, --bg-2 WITH 1px BORDER
+           SIDEBAR: FLAT 260px --bg-2, 1px RIGHT BORDER, 36px LEFT-ALIGNED ITEMS
            ==================================================== */
         div[data-testid="stSidebarNav"],
         ul[data-testid="stSidebarNavItems"],
@@ -411,95 +411,326 @@ def get_theme_css(reduce_effects: bool = False) -> str:
             display: none !important;
         }}
 
+        /* Unauthenticated auth-gate hides sidebar via marker (single CSS source in theme.py) */
+        .stApp:has(.rl-auth-gate-marker) [data-testid="stSidebar"],
+        .stApp:has(.rl-auth-gate-marker) section[data-testid="stSidebar"],
+        .stApp:has(.rl-auth-gate-marker) [data-testid="collapsedControl"],
+        .stApp:has(.rl-auth-gate-marker) div[data-testid="stSidebarCollapsedControl"],
+        .stApp:has(.rl-auth-gate-marker) [data-testid="stSidebarCollapseButton"] {{
+            display: none !important;
+        }}
+        .stApp:has(.rl-auth-gate-marker) .main .block-container {{
+            max-width: 1320px !important;
+            padding-top: 1.8rem !important;
+            padding-bottom: 3rem !important;
+            padding-left: 2rem !important;
+            padding-right: 2rem !important;
+        }}
+
         section[data-testid="stSidebar"],
         [data-testid="stSidebar"] {{
             background-color: var(--bg-2) !important;
             background: var(--bg-2) !important;
+            background-image: none !important;
             border-right: 1px solid var(--border) !important;
             box-shadow: none !important;
             backdrop-filter: none !important;
             -webkit-backdrop-filter: none !important;
+            transition: opacity 0.2s ease !important;
+            transform: none !important;
+        }}
+        section[data-testid="stSidebar"][data-collapsed="false"],
+        [data-testid="stSidebar"][data-collapsed="false"] {{
+            width: 260px !important;
+            min-width: 260px !important;
+            max-width: 260px !important;
+            opacity: 1 !important;
+            visibility: visible !important;
+            pointer-events: auto !important;
+        }}
+        section[data-testid="stSidebar"][data-collapsed="true"],
+        [data-testid="stSidebar"][data-collapsed="true"],
+        section[data-testid="stSidebar"][aria-expanded="false"],
+        [data-testid="stSidebar"][aria-expanded="false"] {{
+            width: 0px !important;
+            min-width: 0px !important;
+            max-width: 0px !important;
+            padding: 0 !important;
+            margin: 0 !important;
+            opacity: 0 !important;
+            visibility: hidden !important;
+            overflow: hidden !important;
+            border-right: none !important;
+            pointer-events: none !important;
+            transform: none !important;
         }}
 
-        section[data-testid="stSidebar"] .block-container {{
-            padding-top: 1.2rem !important;
-            padding-bottom: 2rem !important;
+        section[data-testid="stSidebar"] .block-container,
+        section[data-testid="stSidebar"] > div:first-child {{
+            padding: 1rem 0.75rem 1.25rem 0.75rem !important;
             background: transparent !important;
+            background-image: none !important;
         }}
 
-        /* Sidebar Section Labels: small uppercase --faint */
+        /* Ensure collapse / reopen controls stay visible & opacity-only */
+        [data-testid="collapsedControl"],
+        div[data-testid="stSidebarCollapsedControl"],
+        [data-testid="stSidebarCollapseButton"] {{
+            transition: opacity 0.18s ease !important;
+            transform: none !important;
+        }}
+
+        /* Sidebar Top Brand */
+        .rl-sb-brand {{
+            display: flex;
+            align-items: center;
+            gap: 0.6rem;
+            padding: 0.25rem 0.4rem 0.85rem 0.4rem;
+            margin-bottom: 0.6rem;
+            border-bottom: 1px solid var(--border);
+        }}
+        .rl-sb-logo {{
+            width: 28px;
+            height: 28px;
+            flex-shrink: 0;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }}
+        .rl-sb-title {{
+            font-size: 15px;
+            font-weight: 700;
+            color: var(--text);
+            line-height: 1.15;
+            letter-spacing: -0.02em;
+        }}
+        .rl-sb-sub {{
+            font-size: 11px;
+            font-weight: 500;
+            color: var(--faint);
+            line-height: 1.2;
+        }}
+
+        /* Sidebar Section Labels: small uppercase 11px in --faint */
         .sidebar-section-label {{
             font-size: 11px !important;
             font-weight: 700 !important;
             text-transform: uppercase !important;
             letter-spacing: 0.08em !important;
             color: var(--faint) !important;
-            margin: 0.8rem 0 0.35rem 0.2rem !important;
+            margin: 0.85rem 0 0.25rem 0.45rem !important;
         }}
 
-        /* Radio Navigation and Sidebar Buttons: Left-aligned, 40px height */
+        /* Sidebar Collapsible Sections (SHOP, RESEARCH) styled flat */
+        section[data-testid="stSidebar"] div[data-testid="stExpander"] {{
+            background: transparent !important;
+            border: none !important;
+            border-radius: 8px !important;
+            padding: 0 !important;
+            margin: 0.35rem 0 0.15rem 0 !important;
+            box-shadow: none !important;
+        }}
+        section[data-testid="stSidebar"] div[data-testid="stExpander"] details {{
+            background: transparent !important;
+            border: none !important;
+            padding: 0 !important;
+            margin: 0 !important;
+        }}
+        section[data-testid="stSidebar"] div[data-testid="stExpander"] details summary {{
+            font-size: 11px !important;
+            font-weight: 700 !important;
+            text-transform: uppercase !important;
+            letter-spacing: 0.08em !important;
+            color: var(--faint) !important;
+            padding: 0.35rem 0.45rem !important;
+            border-radius: 6px !important;
+        }}
+        section[data-testid="stSidebar"] div[data-testid="stExpander"] details summary:hover {{
+            background: var(--panel) !important;
+            color: var(--muted) !important;
+        }}
+        section[data-testid="stSidebar"] div[data-testid="stExpander"] div[data-testid="stExpanderDetails"] {{
+            padding: 0.15rem 0 0.25rem 0 !important;
+        }}
+
+        /* Radio Navigation and Sidebar Buttons: Left-aligned, 36px height, 14px, muted */
         div[data-testid="stRadio"] div[role="radiogroup"] > label > div:first-child {{
             display: none !important;
         }}
         div[data-testid="stRadio"] div[role="radiogroup"] > label {{
             background: transparent !important;
-            border: 1px solid transparent !important;
-            border-radius: var(--radius) !important;
-            padding: 0.5rem 0.75rem !important;
-            margin-bottom: 0.25rem !important;
+            border: none !important;
+            border-left: 2px solid transparent !important;
+            border-radius: 8px !important;
+            padding: 0 0.75rem !important;
+            margin-bottom: 2px !important;
             color: var(--muted) !important;
             font-weight: 500 !important;
-            font-size: 13.5px !important;
+            font-size: 14px !important;
             transition: background 0.15s ease, color 0.15s ease !important;
             cursor: pointer !important;
             display: flex !important;
             align-items: center !important;
             justify-content: flex-start !important;
             text-align: left !important;
-            min-height: 40px !important;
-            height: 40px !important;
+            min-height: 36px !important;
+            height: 36px !important;
         }}
         div[data-testid="stRadio"] div[role="radiogroup"] > label:hover {{
             background: var(--panel) !important;
-            border-color: var(--border) !important;
             color: var(--text) !important;
         }}
         div[data-testid="stRadio"] div[role="radiogroup"] > label[data-checked="true"],
         div[data-testid="stRadio"] div[role="radiogroup"] > label:has(input:checked) {{
             background: var(--panel-2) !important;
-            border: 1px solid var(--border-strong) !important;
+            border: none !important;
             border-left: 2px solid var(--accent) !important;
-            color: var(--text) !important;
+            color: #FFFFFF !important;
             font-weight: 600 !important;
         }}
 
         /* Sidebar nav buttons */
+        section[data-testid="stSidebar"] div[data-testid="stButton"] button {{
+            min-height: 36px !important;
+            height: 36px !important;
+            padding: 0 0.65rem !important;
+            font-size: 14px !important;
+            border-radius: 0 8px 8px 0 !important;
+            box-shadow: none !important;
+            text-align: left !important;
+            justify-content: flex-start !important;
+            width: 100% !important;
+        }}
+        section[data-testid="stSidebar"] div[data-testid="stButton"] button > div,
+        section[data-testid="stSidebar"] div[data-testid="stButton"] button [data-testid="stMarkdownContainer"],
+        section[data-testid="stSidebar"] div[data-testid="stButton"] button * {{
+            text-align: left !important;
+            justify-content: flex-start !important;
+        }}
+        section[data-testid="stSidebar"] div[data-testid="stButton"] button > div {{
+            width: 100% !important;
+            display: flex !important;
+            align-items: center !important;
+        }}
+        section[data-testid="stSidebar"] div[data-testid="stButton"] button p {{
+            font-size: 14px !important;
+            font-weight: inherit !important;
+            text-align: left !important;
+            margin: 0 auto 0 0 !important;
+            white-space: nowrap !important;
+            overflow: hidden !important;
+            text-overflow: ellipsis !important;
+            width: 100% !important;
+        }}
         section[data-testid="stSidebar"] div[data-testid="stButton"] button[kind="primary"] {{
             background: var(--panel-2) !important;
-            border: 1px solid var(--border-strong) !important;
+            border: none !important;
             border-left: 2px solid var(--accent) !important;
-            color: var(--text) !important;
+            color: #FFFFFF !important;
             font-weight: 600 !important;
             box-shadow: none !important;
-            min-height: 40px !important;
-            height: 40px !important;
+            min-height: 36px !important;
+            height: 36px !important;
             text-align: left !important;
             justify-content: flex-start !important;
         }}
         section[data-testid="stSidebar"] div[data-testid="stButton"] button:not([kind="primary"]) {{
             background: transparent !important;
-            border: 1px solid transparent !important;
+            border: none !important;
+            border-left: 2px solid transparent !important;
             color: var(--muted) !important;
+            font-weight: 400 !important;
             box-shadow: none !important;
             text-align: left !important;
             justify-content: flex-start !important;
-            min-height: 40px !important;
-            height: 40px !important;
+            min-height: 36px !important;
+            height: 36px !important;
         }}
         section[data-testid="stSidebar"] div[data-testid="stButton"] button:not([kind="primary"]):hover {{
             background: var(--panel) !important;
-            border-color: var(--border) !important;
+            border: none !important;
+            border-left: 2px solid transparent !important;
             color: var(--text) !important;
+        }}
+        /* Sidebar Install Card container styling */
+        section[data-testid="stSidebar"] div[data-testid="stVerticalBlock"]:has(> div .rl-sb-install-card) {{
+            background: var(--panel) !important;
+            border: 1px solid var(--border) !important;
+            border-radius: var(--radius) !important;
+            padding: 0.55rem 0.65rem 0.4rem 0.65rem !important;
+            margin-top: 0.45rem !important;
+        }}
+        .rl-sb-install-card {{
+            background: transparent;
+            border: none;
+            padding: 0 0 0.25rem 0;
+            margin: 0;
+        }}
+
+        /* Bottom Compact User Card & Install App Card */
+        .rl-sb-user-card {{
+            background: var(--panel);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            padding: 0.6rem 0.75rem;
+            display: flex;
+            align-items: center;
+            gap: 0.6rem;
+            margin-top: 0.5rem;
+            margin-bottom: 0.25rem;
+        }}
+        .rl-sb-avatar {{
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            background: var(--panel-2);
+            border: 1px solid var(--border-strong);
+            color: var(--text);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 700;
+            font-size: 0.82rem;
+            flex-shrink: 0;
+        }}
+        .rl-sb-user-name {{
+            font-weight: 600;
+            font-size: 13px;
+            color: var(--text);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            line-height: 1.25;
+        }}
+        .rl-sb-user-role {{
+            font-size: 11px;
+            color: var(--faint);
+            font-weight: 500;
+            line-height: 1.2;
+        }}
+        .rl-sb-text-btn-wrap div[data-testid="stButton"] button {{
+            height: 28px !important;
+            min-height: 28px !important;
+            padding: 0 0.45rem !important;
+            font-size: 12px !important;
+            color: var(--faint) !important;
+            background: transparent !important;
+            border: none !important;
+            justify-content: flex-start !important;
+        }}
+        .rl-sb-text-btn-wrap div[data-testid="stButton"] button:hover {{
+            color: var(--text) !important;
+            background: transparent !important;
+        }}
+        .rl-sb-install-title {{
+            font-size: 12px;
+            font-weight: 600;
+            color: var(--text);
+            margin-bottom: 0.15rem;
+        }}
+        .rl-sb-install-sub {{
+            font-size: 11px;
+            color: var(--faint);
         }}
 
         /* ====================================================
@@ -1269,6 +1500,235 @@ def get_theme_css(reduce_effects: bool = False) -> str:
         .rl-delay-4 {{ animation-delay: 320ms; }}
 
         /* ====================================================
+           SIGNED-IN FLAT SAAS DASHBOARD SHELL
+           ==================================================== */
+        .stApp:has(.rl-saas-shell-marker),
+        .stApp:has(.rl-saas-shell-marker) div[data-testid="stAppViewContainer"],
+        .stApp:has(.rl-saas-shell-marker) section[data-testid="stMain"],
+        .stApp:has(.rl-saas-shell-marker) div[data-testid="stMain"],
+        .stApp:has(.rl-saas-shell-marker) .main .block-container {{
+            background-color: var(--bg) !important;
+            background-image: {"none !important" if reduce_effects else "radial-gradient(900px 420px at 50% -10%, rgba(155, 92, 255, 0.10), transparent 70%) !important"};
+            background-size: 100% 100% !important;
+            background-attachment: scroll !important;
+            font-size: 14px !important;
+        }}
+        .stApp:has(.rl-saas-shell-marker) header[data-testid="stHeader"] {{
+            height: 2.5rem !important;
+            min-height: 2.5rem !important;
+        }}
+        .stApp:has(.rl-saas-shell-marker) div[data-testid="stMainBlockContainer"],
+        .stApp:has(.rl-saas-shell-marker) .main .block-container {{
+            padding: 0.5rem 2rem 2.5rem 2rem !important;
+            max-width: 1320px !important;
+        }}
+        .stApp:has(.rl-saas-shell-marker) .rl-bg-orb-container {{
+            display: none !important;
+        }}
+        .stApp:has(.rl-saas-shell-marker) .rl-glass,
+        .stApp:has(.rl-saas-shell-marker) .rl-glass-strong,
+        .stApp:has(.rl-saas-shell-marker) .metric-card,
+        .stApp:has(.rl-saas-shell-marker) .topic-card,
+        .stApp:has(.rl-saas-shell-marker) .aspect-card,
+        .stApp:has(.rl-saas-shell-marker) .layer-card,
+        .stApp:has(.rl-saas-shell-marker) .spec-box,
+        .stApp:has(.rl-saas-shell-marker) .hero-banner {{
+            background: var(--panel) !important;
+            border: 1px solid var(--border) !important;
+            border-radius: var(--radius) !important;
+            padding: 20px 24px !important;
+            box-shadow: none !important;
+        }}
+        .stApp:has(.rl-saas-shell-marker) .rl-glass:hover,
+        .stApp:has(.rl-saas-shell-marker) .metric-card:hover,
+        .stApp:has(.rl-saas-shell-marker) .topic-card:hover,
+        .stApp:has(.rl-saas-shell-marker) .aspect-card:hover {{
+            background: var(--panel-2) !important;
+            border-color: var(--border-strong) !important;
+        }}
+        .stApp:has(.rl-saas-shell-marker) div[data-testid="stVerticalBlock"] {{
+            gap: 1.1rem !important;
+        }}
+        .stApp:has(.rl-saas-shell-marker) div[data-testid="stHorizontalBlock"] {{
+            gap: 1.1rem !important;
+        }}
+        section[data-testid="stSidebar"] div[data-testid="stVerticalBlock"] {{
+            gap: 0.25rem !important;
+        }}
+
+        /* Dashboard Slim SaaS Top Bar */
+        div[data-testid="stHorizontalBlock"]:has(.rl-saas-topbar-marker) {{
+            position: sticky !important;
+            top: 0 !important;
+            z-index: 999 !important;
+            background: var(--bg) !important;
+            border-bottom: 1px solid var(--border) !important;
+            border-radius: 0 !important;
+            height: 56px !important;
+            min-height: 56px !important;
+            max-height: 56px !important;
+            display: flex !important;
+            flex-direction: row !important;
+            align-items: center !important;
+            justify-content: space-between !important;
+            gap: 0.75rem !important;
+            padding: 0 0.25rem !important;
+            margin-bottom: 1.25rem !important;
+        }}
+        div[data-testid="stHorizontalBlock"]:has(.rl-saas-topbar-marker) div[data-testid="column"],
+        div[data-testid="stHorizontalBlock"]:has(.rl-saas-topbar-marker) div[data-testid="stColumn"] {{
+            display: flex !important;
+            align-items: center !important;
+            min-width: 0 !important;
+            margin-bottom: 0 !important;
+        }}
+        div[data-testid="stHorizontalBlock"]:has(.rl-saas-topbar-marker) div[data-testid="stTextInput"] {{
+            margin: 0 !important;
+        }}
+        div[data-testid="stHorizontalBlock"]:has(.rl-saas-topbar-marker) div[data-testid="stTextInput"] input {{
+            height: 34px !important;
+            min-height: 34px !important;
+            font-size: 13px !important;
+            padding: 0 0.75rem !important;
+            background: var(--panel) !important;
+            border: 1px solid var(--border) !important;
+            border-radius: 8px !important;
+        }}
+        .rl-tb-crumb {{
+            display: flex;
+            align-items: center;
+            gap: 0.35rem;
+            font-size: 13px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }}
+        .rl-tb-crumb-prefix {{
+            color: var(--faint);
+            font-weight: 500;
+        }}
+        .rl-tb-crumb-page {{
+            color: var(--text);
+            font-weight: 600;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }}
+        .rl-tb-tray-pill {{
+            background: var(--panel);
+            border: 1px solid var(--border);
+            color: var(--text);
+            border-radius: 9999px;
+            height: 32px;
+            padding: 0 0.7rem;
+            font-size: 12px;
+            font-weight: 600;
+            font-variant-numeric: tabular-nums;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.3rem;
+            white-space: nowrap;
+        }}
+        .rl-tb-avatar-btn button,
+        .rl-tb-search-icon-btn button {{
+            height: 32px !important;
+            min-height: 32px !important;
+            padding: 0 0.55rem !important;
+            border-radius: 9999px !important;
+            background: var(--panel-2) !important;
+            border: 1px solid var(--border-strong) !important;
+            color: var(--text) !important;
+            font-size: 12px !important;
+            font-weight: 700 !important;
+        }}
+        .rl-tb-search-mobile {{
+            display: none !important;
+        }}
+        @media (min-width: 769px) {{
+            div[data-testid="stHorizontalBlock"]:has(.rl-saas-topbar-marker) div[data-testid="column"]:has(.rl-tb-search-mobile),
+            div[data-testid="stHorizontalBlock"]:has(.rl-saas-topbar-marker) div[data-testid="stColumn"]:has(.rl-tb-search-mobile) {{
+                display: none !important;
+            }}
+        }}
+        div[data-testid="stHorizontalBlock"]:has(.rl-saas-topbar-marker) button[kind="primary"] {{
+            background: var(--accent) !important;
+            border: 1px solid var(--accent) !important;
+            border-radius: 8px !important;
+            color: #FFFFFF !important;
+            font-size: 12.5px !important;
+            font-weight: 600 !important;
+            height: 32px !important;
+            min-height: 32px !important;
+            padding: 0 0.75rem !important;
+            box-shadow: none !important;
+            white-space: nowrap !important;
+        }}
+
+        /* Page Header Pattern (Section Kicker -> 28px Title -> 1-line Muted Description) */
+        .rl-page-header {{
+            margin: 0 0 1.25rem 0;
+            padding-bottom: 0.9rem;
+            border-bottom: 1px solid var(--border);
+        }}
+        .rl-page-kicker {{
+            font-size: 11px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            color: var(--faint);
+            margin-bottom: 0.25rem;
+        }}
+        .rl-page-title {{
+            font-size: 28px !important;
+            font-weight: 700 !important;
+            letter-spacing: -0.025em !important;
+            color: var(--text) !important;
+            margin: 0 0 0.25rem 0 !important;
+            line-height: 1.2 !important;
+        }}
+        .rl-page-desc {{
+            font-size: 14px;
+            color: var(--muted);
+            margin: 0;
+            line-height: 1.45;
+        }}
+
+        /* Flat Product Card & Dismissible Home Banner */
+        .rl-home-banner {{
+            background: var(--panel);
+            border: 1px solid var(--border);
+            border-left: 2px solid var(--accent);
+            border-radius: var(--radius);
+            padding: 16px 20px;
+            margin-bottom: 0.5rem;
+        }}
+        .rl-home-banner-title {{
+            font-size: 14px;
+            font-weight: 600;
+            color: var(--text);
+            margin-bottom: 0.15rem;
+        }}
+        .rl-home-banner-sub {{
+            font-size: 13px;
+            color: var(--muted);
+        }}
+        .rl-product-card {{
+            background: var(--panel);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            padding: 20px;
+            margin-bottom: 0.85rem;
+        }}
+        .rl-ext-link {{
+            font-size: 0.78rem;
+            color: var(--mixed) !important;
+            font-weight: 600;
+            text-decoration: none;
+        }}
+        .rl-num-tabular {{
+            font-variant-numeric: tabular-nums;
+        }}
+
+        /* ====================================================
            MOBILE RESPONSIVENESS (<= 768px & 390px)
            ==================================================== */
         @media (max-width: 768px) {{
@@ -1278,12 +1738,85 @@ def get_theme_css(reduce_effects: bool = False) -> str:
                 padding-top: 0.75rem !important;
                 max-width: 100% !important;
             }}
-            div[data-testid="stHorizontalBlock"]:not(:has(.rl-top-bar-brand)) {{
+            section[data-testid="stSidebar"][data-collapsed="false"],
+            [data-testid="stSidebar"][data-collapsed="false"] {{
+                position: fixed !important;
+                top: 0 !important;
+                left: 0 !important;
+                bottom: 0 !important;
+                width: 260px !important;
+                min-width: 260px !important;
+                max-width: 82vw !important;
+                z-index: 99999 !important;
+                opacity: 1 !important;
+                visibility: visible !important;
+                pointer-events: auto !important;
+            }}
+            section[data-testid="stSidebar"][data-collapsed="true"],
+            [data-testid="stSidebar"][data-collapsed="true"],
+            section[data-testid="stSidebar"][aria-expanded="false"],
+            [data-testid="stSidebar"][aria-expanded="false"] {{
+                width: 0px !important;
+                min-width: 0px !important;
+                max-width: 0px !important;
+                opacity: 0 !important;
+                visibility: hidden !important;
+                overflow: hidden !important;
+                pointer-events: none !important;
+            }}
+            section[data-testid="stSidebar"] div[data-testid="stHorizontalBlock"] {{
+                display: flex !important;
+                flex-direction: row !important;
+                flex-wrap: nowrap !important;
+                align-items: center !important;
+            }}
+            div[data-testid="stMain"] div[data-testid="stHorizontalBlock"]:not(:has(.rl-top-bar-brand)):not(:has(.rl-saas-topbar-marker)) {{
                 display: flex !important;
                 flex-direction: column !important;
                 flex-wrap: wrap !important;
                 width: 100% !important;
                 min-width: 0 !important;
+            }}
+            /* Signed-in top bar stays ONE row on mobile: shortened breadcrumb + search icon + tray/install/avatar */
+            div[data-testid="stHorizontalBlock"]:has(.rl-saas-topbar-marker) {{
+                display: flex !important;
+                flex-direction: row !important;
+                align-items: center !important;
+                justify-content: space-between !important;
+                flex-wrap: nowrap !important;
+                height: 52px !important;
+                min-height: 52px !important;
+                max-height: 52px !important;
+                gap: 0.35rem !important;
+                width: 100% !important;
+            }}
+            div[data-testid="stHorizontalBlock"]:has(.rl-saas-topbar-marker) div[data-testid="column"],
+            div[data-testid="stHorizontalBlock"]:has(.rl-saas-topbar-marker) div[data-testid="stColumn"] {{
+                width: auto !important;
+                flex: 0 1 auto !important;
+                min-width: 0 !important;
+                max-width: none !important;
+                margin-bottom: 0 !important;
+            }}
+            .rl-tb-crumb-prefix {{
+                display: none !important;
+            }}
+            .rl-tb-search-desktop {{
+                display: none !important;
+            }}
+            div[data-testid="stHorizontalBlock"]:has(.rl-saas-topbar-marker) div[data-testid="column"]:has(.rl-tb-search-desktop),
+            div[data-testid="stHorizontalBlock"]:has(.rl-saas-topbar-marker) div[data-testid="stColumn"]:has(.rl-tb-search-desktop) {{
+                display: none !important;
+            }}
+            .rl-tb-search-mobile {{
+                display: inline-flex !important;
+            }}
+            div[data-testid="stHorizontalBlock"]:has(.rl-saas-topbar-marker) .stButton > button,
+            div[data-testid="stHorizontalBlock"]:has(.rl-saas-topbar-marker) div[data-testid="stButton"] button {{
+                width: auto !important;
+                min-height: 44px !important;
+                min-width: 44px !important;
+                padding: 0 0.6rem !important;
             }}
             div[data-testid="stHorizontalBlock"]:has(.rl-top-bar-brand),
             div[data-testid="stHorizontalBlock"]:has(.rl-top-bar-brand) div[data-testid="stHorizontalBlock"],
@@ -1325,8 +1858,8 @@ def get_theme_css(reduce_effects: bool = False) -> str:
                 padding: 0 0.75rem !important;
                 white-space: nowrap !important;
             }}
-            div[data-testid="stMain"] div[data-testid="column"]:not(:has(.rl-top-bar-brand)),
-            div[data-testid="stMain"] div[data-testid="stColumn"]:not(:has(.rl-top-bar-brand)) {{
+            div[data-testid="stMain"] div[data-testid="column"]:not(:has(.rl-top-bar-brand)):not(:has(.rl-saas-topbar-marker)),
+            div[data-testid="stMain"] div[data-testid="stColumn"]:not(:has(.rl-top-bar-brand)):not(:has(.rl-saas-topbar-marker)) {{
                 width: 100% !important;
                 flex: 1 1 100% !important;
                 min-width: 0 !important;
@@ -1414,8 +1947,19 @@ def get_theme_css(reduce_effects: bool = False) -> str:
         }}
 
         @media (max-width: 390px) {{
-            .rl-glass, .rl-glass-strong, .rl-preview-wide, .rl-step-card, .rl-bento-card {{
+            .rl-glass, .rl-glass-strong, .rl-preview-wide, .rl-step-card, .rl-bento-card, .rl-home-banner, .rl-product-card {{
                 padding: 0.9rem !important;
+            }}
+            .rl-tb-crumb {{
+                max-width: 110px !important;
+                font-size: 12px !important;
+            }}
+            .rl-tb-tray-pill {{
+                padding: 0 0.45rem !important;
+                font-size: 11px !important;
+            }}
+            .stApp:has(.rl-saas-shell-marker) .main .block-container {{
+                padding: 0.6rem 0.75rem 2rem 0.75rem !important;
             }}
             html, body, .stApp, [data-testid="stAppViewContainer"], [data-testid="stMain"] {{
                 overflow-x: hidden !important;
@@ -1460,6 +2004,40 @@ def inject_theme(reduce_effects: Optional[bool] = None) -> None:
             '</div>'
         )
         st.markdown(orbs_html, unsafe_allow_html=True)
+
+
+def get_sidebar_logo_svg() -> str:
+    """Returns the inline lens+star SVG logo mark using tokens from THEME_TOKENS."""
+    accent_2 = THEME_TOKENS.get("--accent-2", "#7138F5")
+    cyan = THEME_TOKENS.get("--cyan", "#22D3EE")
+    text = THEME_TOKENS.get("--text", "#F5F4FF")
+    return (
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="26" height="26">'
+        f'<rect width="512" height="512" rx="112" fill="{accent_2}"/>'
+        '<circle cx="226" cy="226" r="118" fill="rgba(255,255,255,0.10)" stroke="#FFFFFF" stroke-width="28"/>'
+        f'<line x1="316" y1="316" x2="402" y2="402" stroke="{cyan}" stroke-width="36" stroke-linecap="round"/>'
+        f'<path fill="{text}" d="M226 150 l20.5 41.6 45.9 6.7 -33.2 32.4 7.8 45.7 -41-21.6 -41 21.6 7.8-45.7 -33.2-32.4 45.9-6.7z"/>'
+        '</svg>'
+    )
+
+
+def get_page_header_html(section_label: str, title: str, description: str) -> str:
+    """Returns consistent SaaS page header HTML: uppercase kicker -> 28px title -> muted 1-line description."""
+    esc_kicker = html.escape(str(section_label).upper())
+    esc_title = html.escape(str(title))
+    esc_desc = html.escape(str(description))
+    return (
+        '<div class="rl-page-header">'
+        f'<div class="rl-page-kicker">{esc_kicker}</div>'
+        f'<h1 class="rl-page-title">{esc_title}</h1>'
+        f'<p class="rl-page-desc">{esc_desc}</p>'
+        '</div>'
+    )
+
+
+def render_page_header(section_label: str, title: str, description: str) -> None:
+    """Renders the unified flat SaaS page header on dashboard views."""
+    st.markdown(get_page_header_html(section_label, title, description), unsafe_allow_html=True)
 
 
 def glass_card(

@@ -112,7 +112,7 @@ from components.charts import (
     create_live_sentiment_gauge
 )
 from reviewlens.dashboard import render_original_dashboard
-from components.theme import inject_theme, get_theme_css, glass_card, kpi_tile, apply_glass_layout
+from components.theme import inject_theme, get_theme_css, glass_card, kpi_tile, apply_glass_layout, render_page_header, get_sidebar_logo_svg
 from components.install_page import render_install_page
 from components.intro import render_intro
 from modules.secrets_util import is_demo_mode_enabled
@@ -252,25 +252,8 @@ if not current_user.get("authenticated"):
     render_intro()
 
 if not current_user.get("authenticated"):
-    # Enforce pure full-width login page on initial arrival with zero sidebar or header controls
-    st.markdown("""
-    <style>
-        [data-testid="stSidebar"],
-        section[data-testid="stSidebar"],
-        [data-testid="collapsedControl"],
-        div[data-testid="stSidebarCollapsedControl"],
-        [data-testid="stSidebarCollapseButton"] {
-            display: none !important;
-        }
-        .main .block-container {
-            max-width: 1320px !important;
-            padding-top: 1.8rem !important;
-            padding-bottom: 3rem !important;
-            padding-left: 2rem !important;
-            padding-right: 2rem !important;
-        }
-    </style>
-    """, unsafe_allow_html=True)
+    # Enforce pure full-width login page on initial arrival with zero sidebar or header controls via theme.py marker
+    st.markdown('<div class="rl-auth-gate-marker" style="display:none;"></div>', unsafe_allow_html=True)
 
     render_auth_interface(on_navigate_home=lambda: navigate_to("🏠 Home / Discovery"))
     st.stop()
@@ -306,405 +289,220 @@ if df_products is None or df_products.empty:
     st.error("⚠️ The product catalogue is empty or missing. Please ensure data/products.csv is present and valid.")
     st.stop()
 
-# Top utility header (rendered only when authenticated)
+# Signed-in dashboard shell marker (enables flat SaaS theme + disables landing dot-grid/orbs)
+st.markdown('<div class="rl-saas-shell-marker" style="display:none;"></div>', unsafe_allow_html=True)
+
+# Top slim utility bar (breadcrumb, compact product search, tray pill, install app, avatar)
 render_header(
     compare_count=len(st.session_state["compare_tray"]),
-    active_nav=st.session_state["nav_view"]
+    active_nav=st.session_state["nav_view"],
+    on_navigate=navigate_to,
 )
 
 # ========================================================
-# SIDEBAR: BRAND LOGO, USER ACCOUNT CARD & NAVIGATION
+# SIDEBAR: BRAND LOGO, SECTIONED NAVIGATION, TRAY & COMPACT FOOTER
 # ========================================================
 esc_u_name = html.escape(str(current_user.get("display_name", "Shopper")))
-esc_u_badge = html.escape(str(current_user.get("tier_badge", "🛡️ Verified")))
-
-# 1. ReviewLens Sidebar Workspace Header
-st.sidebar.markdown("""
-<div style="padding: 0.2rem 0.2rem 0.6rem 0.2rem; border-bottom: 1px solid var(--border); margin-bottom: 0.75rem;">
-    <div class="rl-top-bar-brand" style="margin-bottom: 0.4rem;" aria-label="ReviewLens">
-        <div class="rl-star-logo">★</div>
-        <div class="rl-brand-name">Review<span>Lens</span></div>
-    </div>
-    <div style="font-size: 11px; font-weight: 700; color: var(--faint); text-transform: uppercase; letter-spacing: 0.08em;">
-        WORKSPACE
-    </div>
-</div>
-""", unsafe_allow_html=True)
-
-# 2. Authenticated User Profile Card (Rendered directly in Sidebar)
-st.sidebar.markdown(f"""
-<div class="rl-glass" style="padding: 0.75rem 0.85rem; margin-bottom: 0.75rem; display: flex; align-items: center; gap: 0.75rem;">
-    <div style="width: 36px; height: 36px; border-radius: 50%; background: linear-gradient(135deg, var(--accent-2) 0%, var(--accent) 100%); color: var(--text); display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 1rem; box-shadow: 0 0 12px rgba(155, 92, 255, 0.4);">
-        {current_user.get('avatar_letter', 'U')}
-    </div>
-    <div style="flex: 1; overflow: hidden;">
-        <div style="font-weight: 700; font-size: 0.9rem; color: var(--text); white-space: nowrap; text-overflow: ellipsis; overflow: hidden;">{esc_u_name}</div>
-        <div style="font-size: 0.74rem; color: var(--pos); font-weight: 600;">{esc_u_badge}</div>
-    </div>
-</div>
-""", unsafe_allow_html=True)
-
+esc_avatar_letter = html.escape(str(current_user.get("avatar_letter", (esc_u_name[:1] or "U")))).upper()
 is_guest = bool(current_user.get("is_guest") or current_user.get("auth_method") == "guest")
-if is_guest:
-    if st.sidebar.button("🔐 Sign In / Profile", key="sidebar_btn_guest_profile", use_container_width=True):
-        navigate_to("🔐 Sign In / Profile")
-    if st.sidebar.button("🚪 Exit Guest Mode", key="sidebar_btn_guest_exit", use_container_width=True):
-        logout_user()
-        navigate_to("🔍 Review Intelligence")
-else:
-    col_sb_prof, col_sb_logout = st.sidebar.columns(2)
-    with col_sb_prof:
-        if st.button("👤 Profile", key="sidebar_btn_profile", use_container_width=True):
-            navigate_to("🔐 Sign In / Profile")
-    with col_sb_logout:
-        if st.button("🚪 Sign Out", key="sidebar_btn_logout", use_container_width=True):
-            logout_user()
-            navigate_to("🔍 Review Intelligence")
+user_role_label = "Guest" if is_guest else "Member"
 
-st.sidebar.markdown("<div style='margin-top: 0.8rem; border-top: 1px solid var(--border); padding-top: 0.8rem;'></div>", unsafe_allow_html=True)
+# 1. Compact Logo Mark (lens + star SVG matching pwa/icons) + Wordmark + Subtitle
+st.sidebar.markdown(f"""
+<div class="rl-sb-brand" aria-label="ReviewLens">
+    <span class="rl-sb-logo" aria-hidden="true">{get_sidebar_logo_svg()}</span>
+    <div>
+        <div class="rl-sb-title">ReviewLens</div>
+        <div class="rl-sb-sub">Review intelligence</div>
+    </div>
+</div>
+""", unsafe_allow_html=True)
 
-# Maintain NAV_OPTIONS alias
+# Maintain NAV_OPTIONS alias & normalize Home view alias
 NAV_OPTIONS = ALL_NAV_VIEWS
-
 current_view = st.session_state.get("nav_view", "🔍 Review Intelligence")
 if current_view == "🏠 Home / Discovery":
     current_view = "🏠 Product Explorer & Storefront"
 
-# 1. ANALYZE Group
-st.sidebar.markdown("<div style='font-size: 0.72rem; font-weight: 800; color: var(--accent); letter-spacing: 0.08em; margin: 0.4rem 0 0.2rem 0;'>ANALYZE</div>", unsafe_allow_html=True)
-for item in NAV_GROUPS["ANALYZE"]:
+_SB_SHORT_LABELS = {
+    "🏠 Product Explorer & Storefront": "🏠 Home",
+    "🔍 Review Intelligence": "🔍 Review Intelligence",
+    "🧪 Live Review Analyzer": "🧪 Live Review Analyzer",
+    "⚔️ Product Comparison": "⚔️ Product Comparison",
+    "🎯 Smart Recommendations": "🎯 Smart Recommendations",
+    "📱 Smartphones": "📱 Smartphones",
+    "💻 Laptops": "💻 Laptops",
+    "🎧 Headphones": "🎧 Headphones",
+    "📷 Cameras": "📷 Cameras",
+    "🛍️ All Products": "🛍️ All Products",
+    "📦 Product Details": "📦 Product Details",
+    "📈 Model Evaluation & Benchmarks": "📈 Model Evaluation",
+    "📖 Methodology & Transparency": "📖 Methodology",
+    "📂 Data Ingestion & Validator": "📂 Data Ingestion",
+    "📊 Original Analytics Dashboard": "📊 Original Dashboard",
+}
+
+# WORKSPACE Section
+st.sidebar.markdown('<div class="sidebar-section-label">WORKSPACE</div>', unsafe_allow_html=True)
+for item in NAV_GROUPS["WORKSPACE"]:
     is_active = (current_view == item)
-    if st.sidebar.button(item, key=f"nav_btn_{item}", type="primary" if is_active else "secondary", use_container_width=True):
+    if st.sidebar.button(_SB_SHORT_LABELS.get(item, item), key=f"nav_btn_{item}", type="primary" if is_active else "secondary", use_container_width=True):
         navigate_to(item)
 
-# 2. COMPARE Group
-st.sidebar.markdown("<div style='font-size: 0.72rem; font-weight: 800; color: var(--cyan); letter-spacing: 0.08em; margin: 0.6rem 0 0.2rem 0;'>COMPARE</div>", unsafe_allow_html=True)
+# COMPARE Section
+st.sidebar.markdown('<div class="sidebar-section-label">COMPARE</div>', unsafe_allow_html=True)
 for item in NAV_GROUPS["COMPARE"]:
     is_active = (current_view == item)
-    if st.sidebar.button(item, key=f"nav_btn_{item}", type="primary" if is_active else "secondary", use_container_width=True):
+    if st.sidebar.button(_SB_SHORT_LABELS.get(item, item), key=f"nav_btn_{item}", type="primary" if is_active else "secondary", use_container_width=True):
         navigate_to(item)
 
-# 3. SHOP (demo) Group (in expander, collapsed by default, auto-expanded if current view in SHOP)
-shop_expanded = current_view in NAV_GROUPS["SHOP (demo)"]
-with st.sidebar.expander("🛍️ **SHOP (demo)**", expanded=shop_expanded):
-    for item in NAV_GROUPS["SHOP (demo)"]:
+# SHOP Collapsible Section (collapsed by default except when active)
+shop_expanded = current_view in NAV_GROUPS["SHOP"]
+with st.sidebar.expander("SHOP", expanded=shop_expanded):
+    for item in NAV_GROUPS["SHOP"]:
         is_active = (current_view == item)
-        if st.button(item, key=f"nav_btn_{item}", type="primary" if is_active else "secondary", use_container_width=True):
+        if st.button(_SB_SHORT_LABELS.get(item, item), key=f"nav_btn_{item}", type="primary" if is_active else "secondary", use_container_width=True):
             navigate_to(item)
 
-# 4. MORE Group (in expander, collapsed by default, auto-expanded if current view in MORE)
-more_expanded = current_view in NAV_GROUPS["MORE"]
-with st.sidebar.expander("⚙️ **MORE**", expanded=more_expanded):
-    for item in NAV_GROUPS["MORE"]:
+# RESEARCH Collapsible Section (collapsed by default except when active)
+research_expanded = current_view in NAV_GROUPS["RESEARCH"]
+with st.sidebar.expander("RESEARCH", expanded=research_expanded):
+    for item in NAV_GROUPS["RESEARCH"]:
         is_active = (current_view == item)
-        if st.button(item, key=f"nav_btn_{item}", type="primary" if is_active else "secondary", use_container_width=True):
+        if st.button(_SB_SHORT_LABELS.get(item, item), key=f"nav_btn_{item}", type="primary" if is_active else "secondary", use_container_width=True):
             navigate_to(item)
 
-st.sidebar.markdown("---")
-
-# Quick compare tray widget in sidebar
-st.sidebar.markdown(f"### ⚔️ Compare Tray ({len(st.session_state['compare_tray'])}/3)")
+# Compact Compare Tray Queue
+st.sidebar.markdown(f'<div class="sidebar-section-label">COMPARE TRAY ({len(st.session_state["compare_tray"])}/3)</div>', unsafe_allow_html=True)
 if st.session_state["compare_tray"]:
     for pid in list(st.session_state["compare_tray"]):
         p_info = get_product_by_id(pid)
         p_name = p_info["product_name"] if p_info else pid
         c_row1, c_row2 = st.sidebar.columns([4, 1])
-        c_row1.caption(f"• {p_name[:25]}...")
+        c_row1.caption(f"• {p_name[:22]}...")
         if c_row2.button("✕", key=f"del_tray_{pid}", help="Remove from compare"):
             st.session_state["compare_tray"].remove(pid)
             st.rerun()
-
-    if st.sidebar.button("⚔️ Compare Selected Now", use_container_width=True, type="primary"):
+    if st.sidebar.button("Compare selected →", key="sb_btn_compare_tray", use_container_width=True):
         navigate_to("⚔️ Product Comparison")
 else:
-    st.sidebar.caption("No products queued. Click '⚔️ Compare' on any product card.")
+    st.sidebar.caption("Select items to compare side by side.")
 
-st.sidebar.markdown("---")
-st.sidebar.caption("🛡️ **Data Provenance**: Sample prices & ratings are illustrative. Reviews are tagged `prepared_demo` for transparent NLP research.")
-
-with st.sidebar.expander("🎨 **Appearance & Performance**", expanded=False):
+with st.sidebar.expander("PREFERENCES", expanded=False):
     reduce_eff = st.checkbox(
         "Reduce visual effects",
         value=bool(st.session_state.get("rl_reduce_effects", False)),
         key="chk_reduce_effects",
-        help="Disables background blurs and animations for faster rendering on low-power devices."
+        help="Disables subtle glows and animations for faster rendering."
     )
     if reduce_eff != st.session_state.get("rl_reduce_effects", False):
         st.session_state["rl_reduce_effects"] = reduce_eff
         st.rerun()
 
-install_url = get_secret("REVIEWLENS_INSTALL_URL")
-if install_url:
-    with st.sidebar.expander("📲 **Install on Phone / PC**", expanded=False):
-        st.markdown(f"""
-        Install ReviewLens as a fast standalone app:
-        - **Web App / PWA**: [Launch App Shell]({install_url})
-        - **Mobile**: Tap **Add to Home screen** in your browser
-        - **PC / Mac**: Click the install icon in the address bar
-        """)
+# Bottom: Compact Install App card + Compact User Card with small text Sign out
+with st.sidebar.container():
+    st.markdown("""
+    <div class="rl-sb-install-card">
+        <div class="rl-sb-install-title">Get ReviewLens App</div>
+        <div class="rl-sb-install-sub">Install PWA or Android APK</div>
+    </div>
+    """, unsafe_allow_html=True)
+    install_active = (current_view == "📲 Install App")
+    if st.button("📲 Install app", key="nav_btn_📲 Install App", type="primary" if install_active else "secondary", use_container_width=True):
+        navigate_to("📲 Install App")
+
+st.sidebar.markdown(f"""
+<div class="rl-sb-user-card">
+    <div class="rl-sb-avatar">{esc_avatar_letter}</div>
+    <div style="flex: 1; min-width: 0;">
+        <div class="rl-sb-user-name">{esc_u_name}</div>
+        <div class="rl-sb-user-role">{user_role_label}</div>
+    </div>
+</div>
+""", unsafe_allow_html=True)
+st.sidebar.markdown('<div class="rl-sb-text-btn-wrap">', unsafe_allow_html=True)
+signout_key = "sidebar_btn_guest_exit" if is_guest else "sidebar_btn_logout"
+if st.sidebar.button("Sign out", key=signout_key):
+    logout_user()
+    navigate_to("🔍 Review Intelligence")
+st.sidebar.markdown('</div>', unsafe_allow_html=True)
 
 
 # ==========================================
-# VIEW 1: PRODUCT EXPLORER & STOREFRONT
+# UNIFIED PAGE HEADER ON EVERY VIEW
+# ==========================================
+_VIEW_HEADERS = {
+    "🏠 Product Explorer & Storefront": ("WORKSPACE", "Home", "Explore curated electronics, review trust signals, and start side-by-side comparisons."),
+    "🏠 Home / Discovery": ("WORKSPACE", "Home", "Explore curated electronics, review trust signals, and start side-by-side comparisons."),
+    "🔍 Review Intelligence": ("WORKSPACE", "Review Intelligence", "Deep-dive aspect sentiment, fake-review detection, and LDA topic modeling."),
+    "🧪 Live Review Analyzer": ("WORKSPACE", "Live Review Analyzer", "Evaluate raw customer review text in real time for aspect clauses and spam anomalies."),
+    "⚔️ Product Comparison": ("COMPARE", "Product Comparison", "Compare 2 or 3 same-category products side by side with aspect deltas and transparent verdicts."),
+    "🎯 Smart Recommendations": ("COMPARE", "Smart Recommendations", "Algorithmic category rankings and preference matching backed by verified review sentiment."),
+    "📱 Smartphones": ("SHOP", "Smartphones", "Browse smartphones, filter by hardware specs, and inspect review sentiment."),
+    "💻 Laptops": ("SHOP", "Laptops", "Browse laptops, filter by processor and thermals, and inspect review sentiment."),
+    "🎧 Headphones": ("SHOP", "Headphones", "Browse headphones, compare audio and ANC feedback, and inspect comfort scores."),
+    "📷 Cameras": ("SHOP", "Cameras", "Browse cameras, compare autofocus and low-light evidence, and inspect specs."),
+    "🛍️ All Products": ("SHOP", "All Products", "Search and filter the complete curated electronics catalogue."),
+    "📦 Product Details": ("SHOP", "Product Details", "Complete product specifications, pricing context, and consumer sentiment summary."),
+    "📈 Model Evaluation & Benchmarks": ("RESEARCH", "Model Evaluation & Benchmarks", "Measured accuracy, precision, recall, and confusion matrix across ground-truth benchmarks."),
+    "📖 Methodology & Transparency": ("RESEARCH", "Methodology & Transparency", "Pipeline architecture, aspect taxonomies, academic caveats, and runtime diagnostics."),
+    "📂 Data Ingestion & Validator": ("RESEARCH", "Data Ingestion & Validator", "Validate custom product and review CSV files against the ReviewLens schema."),
+    "📊 Original Analytics Dashboard": ("RESEARCH", "Original Analytics Dashboard", "Legacy 7-tab ReviewLens NLP analytics workspace and batch visualizer."),
+    "📲 Install App": ("WORKSPACE", "Install App", "Install ReviewLens on Android, iOS, or desktop without an app store."),
+    "🔐 Sign In / Profile": ("ACCOUNT", "Account & Profile", "Manage your ReviewLens member identity, session security, and saved comparisons."),
+}
+_hdr_section, _hdr_title, _hdr_desc = _VIEW_HEADERS.get(
+    st.session_state["nav_view"],
+    ("WORKSPACE", "ReviewLens", "Explainable consumer review intelligence."),
+)
+render_page_header(_hdr_section, _hdr_title, _hdr_desc)
+
+
+# ==========================================
+# VIEW 1: HOME (PRODUCT GRID + DISMISSIBLE COMPARE BANNER)
 # ==========================================
 if st.session_state["nav_view"] in ["🏠 Home / Discovery", "🏠 Product Explorer & Storefront"]:
-    render_html_block("""
-    <div class="hero-banner">
-        <div style="display: inline-block; padding: 4px 12px; border-radius: 20px; background: rgba(255,153,0,0.2); border: 1px solid #FF9900; color: #FF9900; font-size: 0.8rem; font-weight: 700; margin-bottom: 0.8rem;">
-            NLP-POWERED SMART SHOPPING PLATFORM
-        </div>
-        <h1 style="font-size: 2.2rem; font-weight: 800; color: #FFFFFF; margin: 0 0 0.8rem 0; line-height: 1.2;">
-            Make Smarter Buying Decisions with Explainable Review AI
-        </h1>
-        <p style="font-size: 1.05rem; color: #CBD5E1; max-width: 800px; line-height: 1.6; margin-bottom: 1.4rem;">
-            ReviewLens cuts through raw customer feedback, extracts category-specific aspect sentiment, 
-            detects fake reviews, models latent review topics with LDA, and compares electronics 
-            side-by-side with 100% mathematical transparency.
-        </p>
-    </div>
-    """)
-
-    # Quick Stats Row
-    stat1, stat2, stat3, stat4 = st.columns(4)
-    with stat1:
-        render_html_block("""
-        <div class="metric-card metric-card-orange">
-            <div class="metric-label">Electronics Catalogue</div>
-            <div class="metric-value">12 Products</div>
-            <div class="metric-sub">Phones, Laptops, Headphones, Cameras</div>
-        </div>
-        """)
-    with stat2:
-        render_html_block("""
-        <div class="metric-card">
-            <div class="metric-label">Prepared Reviews</div>
-            <div class="metric-value">75+ Feedback</div>
-            <div class="metric-sub">Structured research corpus</div>
-        </div>
-        """)
-    with stat3:
-        render_html_block("""
-        <div class="metric-card metric-card-green">
-            <div class="metric-label">Aspect Dimensions</div>
-            <div class="metric-value">Category ABSA</div>
-            <div class="metric-sub">Domain-tailored taxons per category</div>
-        </div>
-        """)
-    with stat4:
-        render_html_block("""
-        <div class="metric-card metric-card-purple">
-            <div class="metric-label">NLP Explainability</div>
-            <div class="metric-value">100% Glass Box</div>
-            <div class="metric-sub">VADER + Rule Lexicon + LDA Topics</div>
-        </div>
-        """)
-
-    # New Features Showcase Callout
-    render_html_block("""
-    <div style="background: linear-gradient(135deg, rgba(113, 56, 245, 0.2) 0%, rgba(155, 92, 255, 0.15) 100%); border: 1.5px solid rgba(155, 92, 255, 0.35); border-radius: 14px; padding: 1.2rem 1.5rem; margin-top: 1rem; margin-bottom: 1.2rem; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);">
-        <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1rem;">
-            <div>
-                <span style="background: linear-gradient(135deg, #7138F5 0%, #9B5CFF 100%); color: #FFFFFF; font-size: 0.75rem; font-weight: 800; padding: 0.25rem 0.65rem; border-radius: 12px; text-transform: uppercase;">✨ New NLP Capabilities</span>
-                <h3 style="margin: 0.5rem 0 0.3rem 0; font-size: 1.3rem; font-weight: 800; color: #FFFFFF;">Live Review Diagnostic Lab & Personalized Matchmaker</h3>
-                <p style="margin: 0; font-size: 0.9rem; color: #B9B3D0; max-width: 750px; line-height: 1.5;">
-                    Test raw customer review text in real-time with clause-level ABSA, spam probability, and rating anomaly checks — or calibrate multi-attribute aspect weights to find products tailored to your preferences.
-                </p>
-            </div>
-        </div>
-    </div>
-    """)
-    feat_nav_col1, feat_nav_col2, feat_nav_col3 = st.columns(3)
-    with feat_nav_col1:
-        if st.button("🧪 Launch Live Review Analyzer →", key="home_btn_live_analyzer", type="primary", use_container_width=True):
-            navigate_to("🧪 Live Review Analyzer")
-    with feat_nav_col2:
-        if st.button("🎛️ Custom Buyer Matchmaker →", key="home_btn_matchmaker", use_container_width=True):
-            navigate_to("🎯 Smart Recommendations")
-    with feat_nav_col3:
-        if st.button("📈 Sentiment Drift & Trust Audit →", key="home_btn_drift", use_container_width=True):
-            navigate_to("🔍 Review Intelligence")
-
-    st.markdown("<br>", unsafe_allow_html=True)
-
-    # Custom Reviews CSV Ingestion & Explainability Panel (Home View)
-    with st.expander("📂 **Analyze Custom Reviews CSV (Instant Batch Upload & Explainability)**", expanded=False):
-        st.markdown("Upload any custom CSV containing consumer reviews (capped at 5,000 rows). ReviewLens will automatically execute full aspect extraction, sentiment scoring, spam bot auditing, and lexical explainability.")
-        up_c1, up_c2 = st.columns([3, 1])
-        with up_c1:
-            uploaded_csv = st.file_uploader(
-                "Upload Reviews CSV (expected columns: `review_text` or `text`, optional: `rating`, `date`):",
-                type=["csv"],
-                key="home_custom_csv_uploader"
-            )
-        with up_c2:
-            custom_cat = st.selectbox(
-                "Target Category:",
-                ["Electronics", "Smartphones", "Laptops", "Headphones", "Cameras"],
-                key="home_custom_csv_cat"
-            )
-
-        if uploaded_csv is not None:
-            try:
-                raw_custom_df = pd.read_csv(uploaded_csv)
-                with st.spinner("Processing reviews with NLP Pipeline & Explainability Engine..."):
-                    custom_res = analyze_custom_reviews_csv(raw_custom_df, category=custom_cat, max_rows=5000)
-
-                if custom_res["is_capped"]:
-                    st.warning("⚠️ Dataset exceeded 5,000 rows. Capped at the first 5,000 rows for real-time responsiveness.")
-
-                k = custom_res["kpis"]
-                st.success(f"✓ Successfully processed {k['total_reviews']} reviews!")
-
-                # Quick KPI Row
-                k1, k2, k3, k4 = st.columns(4)
-                with k1:
-                    st.metric("Total Analyzed", f"{k['total_reviews']:,}")
-                with k2:
-                    st.metric("Net Sentiment Score", f"{k['nss']:+.1f}", help="((Positive - Negative) / Total) * 100")
-                with k3:
-                    st.metric("Spam Anomaly Rate", f"{k['spam_rate_pct']:.1f}%", f"{k['spam_count']} flagged")
-                with k4:
-                    st.metric("Sentiment Polarity", f"{k['positive_count']} Pos / {k['negative_count']} Neg", f"{k['neutral_count']} Neu")
-
-                # Word-Level Explainability Panel
-                st.markdown("#### 🔍 **Word-Level Lexical Drivers (Explainability)**")
-                st.caption("ReviewLens decomposes customer language to identify the highest-impact positive and negative vocabulary driving sentiment polarity.")
-
-                driver_col1, driver_col2 = st.columns(2)
-                with driver_col1:
-                    st.markdown("##### 🟢 **Top Positive Valence Drivers**")
-                    pos_drivers = custom_res["word_drivers"]["positive"]
-                    if pos_drivers:
-                        pos_chips = " ".join([f"<span style='display:inline-block; margin:2px 4px; padding:3px 8px; border-radius:12px; background:rgba(16,185,129,0.15); border:1px solid #10B981; color:#34D399; font-size:0.82rem;'><b>{d['word']}</b> ({d['count']}x, +{d['valence']})</span>" for d in pos_drivers])
-                        st.markdown(pos_chips, unsafe_allow_html=True)
-                    else:
-                        st.info("No dominant positive lexical triggers identified.")
-
-                with driver_col2:
-                    st.markdown("##### 🔴 **Top Negative Valence Drivers**")
-                    neg_drivers = custom_res["word_drivers"]["negative"]
-                    if neg_drivers:
-                        neg_chips = " ".join([f"<span style='display:inline-block; margin:2px 4px; padding:3px 8px; border-radius:12px; background:rgba(239,68,68,0.15); border:1px solid #EF4444; color:#F87171; font-size:0.82rem;'><b>{d['word']}</b> ({d['count']}x, {d['valence']})</span>" for d in neg_drivers])
-                        st.markdown(neg_chips, unsafe_allow_html=True)
-                    else:
-                        st.info("No dominant negative lexical triggers identified.")
-
-                # Review Token Decomposer
-                st.markdown("<br>", unsafe_allow_html=True)
-                st.markdown("##### 🔬 **Inspect Individual Review Explainability**")
-                annotated_df = custom_res["annotated_df"]
-                sample_indices = list(range(min(20, len(annotated_df))))
-                selected_sample_idx = st.selectbox(
-                    "Select a review to decompose word-level impact:",
-                    sample_indices,
-                    format_func=lambda i: f"Review #{i+1}: {annotated_df['clean_text'].iloc[i][:60]}..."
-                )
-                sample_text = annotated_df["clean_text"].iloc[selected_sample_idx]
-                tokens = decompose_review_words(sample_text)
-
-                highlighted_html = []
-                for tok in tokens:
-                    w_esc = html.escape(tok["word"])
-                    if tok["is_positive"]:
-                        highlighted_html.append(f"<span style='background:rgba(16,185,129,0.3); border-bottom:2px solid #10B981; padding:1px 4px; border-radius:3px; color:#FFFFFF;' title='Positive Valence: +{tok['valence']}'>{w_esc}</span>")
-                    elif tok["is_negative"]:
-                        highlighted_html.append(f"<span style='background:rgba(239,68,68,0.3); border-bottom:2px solid #EF4444; padding:1px 4px; border-radius:3px; color:#FFFFFF;' title='Negative Valence: {tok['valence']}'>{w_esc}</span>")
-                    else:
-                        highlighted_html.append(f"<span style='color:#CBD5E1;'>{w_esc}</span>")
-
-                st.markdown(f"""
-                <div style="background: rgba(13, 10, 36, 0.7); border: 1px solid rgba(155, 92, 255, 0.3); border-radius: 8px; padding: 1rem; line-height: 1.8; font-size: 0.95rem; margin-top: 0.5rem;">
-                    {' '.join(highlighted_html)}
-                </div>
-                """, unsafe_allow_html=True)
-
-                # Export Annotated CSV
-                csv_buffer = annotated_df.to_csv(index=False).encode("utf-8")
-                st.download_button(
-                    label="📥 Download Enriched & Annotated CSV",
-                    data=csv_buffer,
-                    file_name="reviewlens_annotated_reviews.csv",
-                    mime="text/csv",
-                    use_container_width=True
-                )
-            except Exception as e:
-                st.error(f"Analysis Error: {e}")
-
-    st.markdown("<br>", unsafe_allow_html=True)
-
-    # Department Quick-Access Row
-    st.markdown("### 🏷️ **Shop by Department**")
-    cat_cols = st.columns(4)
-    departments = [
-        ("📱 Smartphones", "Smartphones", "Flagships & Mid-range phones"),
-        ("💻 Laptops", "Laptops", "Ultrabooks & High-performance laptops"),
-        ("🎧 Headphones", "Headphones", "Noise-cancelling & Audiophile headphones"),
-        ("📷 Cameras", "Cameras", "Mirrorless & Professional cameras")
-    ]
-    for idx, (nav_title, dept_id, cat_sub) in enumerate(departments):
-        with cat_cols[idx]:
-            render_html_block(f"""
-            <div style="background: rgba(22, 17, 46, 0.78); border: 1px solid rgba(155, 92, 255, 0.25); border-radius: 12px; padding: 1.1rem; text-align: center; box-shadow: 0 8px 24px rgba(0,0,0,0.35); margin-bottom: 0.5rem; transition: all 0.25s ease;">
-                <div style="font-weight: 700; font-size: 1.05rem; color: #FFFFFF; margin-bottom: 0.2rem;">{nav_title}</div>
-                <div style="font-size: 0.8rem; color: #B9B3D0;">{cat_sub}</div>
+    if not st.session_state.get("home_compare_banner_dismissed", False):
+        b_col_text, b_col_try, b_col_close = st.columns([5.5, 1.3, 0.7])
+        with b_col_text:
+            render_html_block("""
+            <div class="rl-home-banner">
+                <div class="rl-home-banner-title">New: compare up to 3 products side by side</div>
+                <div class="rl-home-banner-sub">Add items from any product card to unlock aspect-by-aspect deltas and evidence-backed verdicts.</div>
             </div>
             """)
-            if st.button(f"Browse {dept_id} →", key=f"home_browse_{dept_id}", use_container_width=True):
-                navigate_to(nav_title)
+        with b_col_try:
+            if st.button("Try it", key="home_btn_try_compare", type="primary", use_container_width=True):
+                navigate_to("⚔️ Product Comparison")
+        with b_col_close:
+            if st.button("✕", key="home_btn_dismiss_banner", help="Dismiss banner", use_container_width=True):
+                st.session_state["home_compare_banner_dismissed"] = True
+                st.rerun()
 
-    st.markdown("<br>", unsafe_allow_html=True)
+    # Curated Flat Product Grid
+    home_cat_filter = st.radio(
+        "Category",
+        ["All", "Smartphones", "Laptops", "Headphones", "Cameras"],
+        horizontal=True,
+        key="home_grid_cat_filter",
+        label_visibility="collapsed",
+    )
+    home_df = df_products if home_cat_filter == "All" else df_products[df_products["category"] == home_cat_filter]
 
-    # Featured Products Section
-    st.markdown("### ⭐ **Featured Highlights & Review Intelligence**")
-    featured_ids = ["samsung-galaxy-s24-fe", "apple-iphone-15-pro-max", "sony-wh1000xm5", "apple-macbook-air-m3"]
-    feat_cols = st.columns(4)
-
-    for idx, pid in enumerate(featured_ids):
-        p = get_product_by_id(pid)
-        if p:
-            with feat_cols[idx]:
-                render_product_card(
-                    p,
-                    is_in_compare=(pid in st.session_state["compare_tray"]),
-                    on_inspect=inspect_product_action,
-                    on_toggle_compare=toggle_compare_item
-                )
-
-    st.markdown("<br>", unsafe_allow_html=True)
-
-    # Value Proposition Callouts
-    st.markdown("### 💡 **How ReviewLens Empowers Your Buying Decisions**")
-    vp1, vp2, vp3 = st.columns(3)
-    with vp1:
-        render_html_block("""
-        <div style="background: rgba(22, 17, 46, 0.78); border: 1px solid rgba(155, 92, 255, 0.25); border-radius: 12px; padding: 1.2rem; box-shadow: 0 8px 24px rgba(0,0,0,0.35);">
-            <div style="font-size: 1.5rem; margin-bottom: 0.4rem;">🎯</div>
-            <div style="font-weight: 700; color: #FFFFFF; margin-bottom: 0.4rem;">Category-Specific ABSA</div>
-            <div style="font-size: 0.85rem; color: #B9B3D0; line-height: 1.5;">
-                Phones evaluate Camera, Battery & Display; Laptops evaluate Processor, RAM & Cooling; Headphones evaluate Sound Quality & Comfort.
-            </div>
-        </div>
-        """)
-    with vp2:
-        render_html_block("""
-        <div style="background: rgba(22, 17, 46, 0.78); border: 1px solid rgba(155, 92, 255, 0.25); border-radius: 12px; padding: 1.2rem; box-shadow: 0 8px 24px rgba(0,0,0,0.35);">
-            <div style="font-size: 1.5rem; margin-bottom: 0.4rem;">⚔️</div>
-            <div style="font-weight: 700; color: #FFFFFF; margin-bottom: 0.4rem;">Fair Multi-Product Comparison</div>
-            <div style="font-size: 0.85rem; color: #B9B3D0; line-height: 1.5;">
-                Compare headphones against headphones (Sony vs Bose) or phones against phones with shared specs, dual radar charts, and honest tie verdicts.
-            </div>
-        </div>
-        """)
-    with vp3:
-        render_html_block("""
-        <div style="background: rgba(22, 17, 46, 0.78); border: 1px solid rgba(155, 92, 255, 0.25); border-radius: 12px; padding: 1.2rem; box-shadow: 0 8px 24px rgba(0,0,0,0.35);">
-            <div style="font-size: 1.5rem; margin-bottom: 0.4rem;">📊</div>
-            <div style="font-weight: 700; color: #FFFFFF; margin-bottom: 0.4rem;">Rigorous NLP Benchmarks</div>
-            <div style="font-size: 0.85rem; color: #B9B3D0; line-height: 1.5;">
-                We report measured accuracy, precision, recall, and a 3x3 confusion matrix evaluated against 50 manually labelled ground-truth reviews.
-            </div>
-        </div>
-        """)
+    cols_per_row = 3
+    home_rows = [home_df.iloc[i:i + cols_per_row] for i in range(0, len(home_df), cols_per_row)]
+    for row_df in home_rows:
+        grid_cols = st.columns(cols_per_row)
+        for idx, (_, prod_row) in enumerate(row_df.iterrows()):
+            prod_dict = get_product_by_id(prod_row["product_id"])
+            if prod_dict:
+                with grid_cols[idx]:
+                    render_product_card(
+                        prod_dict,
+                        is_in_compare=(prod_row["product_id"] in st.session_state["compare_tray"]),
+                        on_inspect=inspect_product_action,
+                        on_toggle_compare=toggle_compare_item,
+                    )
 
 
 # ==========================================
@@ -721,18 +519,19 @@ elif st.session_state["nav_view"] in ["📱 Smartphones", "💻 Laptops", "🎧 
     }
     dept_cat = category_map[view_name]
 
-    st.markdown(f"## {view_name}")
-    st.caption("Browse curated electronics, compare specifications, and uncover prepared demo review sentiment.")
-
     # Department-filtered DataFrame
     dept_df = df_products if dept_cat is None else df_products[df_products["category"] == dept_cat]
 
-    # Search bar & Filters
+    # Search bar & Filters (honors top-bar product search redirect)
+    pending_top_search = st.session_state.pop("catalogue_search_query", "")
+    if pending_top_search:
+        st.session_state["dept_search_input"] = pending_top_search
     search_col1, search_col2 = st.columns([3, 1])
     with search_col1:
         search_query = st.text_input(
             "Search Products",
             placeholder=f"Search {dept_cat or 'all products'} by name, brand, processor, display, or specs...",
+            key="dept_search_input",
             label_visibility="collapsed"
         )
     with search_col2:
@@ -753,7 +552,7 @@ elif st.session_state["nav_view"] in ["📱 Smartphones", "💻 Laptops", "🎧 
     chip_text.append(f'Price: ₹{filters["price_min"]:,} - ₹{filters["price_max"]:,}')
     chip_text.append(f'Rating: {filters["min_rating"]:.1f}+ ★')
 
-    render_html_block(f"<div style='font-size: 0.85rem; color: #64748B; margin-bottom: 1rem;'><b>Active Filters:</b> {' • '.join(chip_text)} (Found {len(filtered_df)} matches)</div>")
+    render_html_block(f"<div style='font-size: 0.85rem; color: var(--faint); margin-bottom: 1rem;'><b>Active Filters:</b> {' • '.join(chip_text)} (Found {len(filtered_df)} matches)</div>")
 
     if filtered_df.empty:
         st.warning("No products matched your search and filter criteria. Try adjusting your filters.")
@@ -1412,13 +1211,10 @@ elif st.session_state["nav_view"] == "🔍 Review Intelligence":
 elif st.session_state["nav_view"] == "🧪 Live Review Analyzer":
     nav_b_col1, nav_b_col2 = st.columns([1.2, 3.8])
     with nav_b_col1:
-        if st.button("← Back to Discovery", key="btn_live_back_home", type="secondary", use_container_width=True):
+        if st.button("← Back to Home", key="btn_live_back_home", type="secondary", use_container_width=True):
             navigate_to("🏠 Home / Discovery")
     with nav_b_col2:
-        st.markdown("<div style='font-size: 0.85rem; color: #64748B; padding-top: 0.4rem;'>🧭 View: <b>Review Diagnostic Lab</b> | Switch views using this button or the sidebar radio</div>", unsafe_allow_html=True)
-
-    st.markdown("## 🧪 **Live Review Diagnostic Lab & Anomaly Detector**")
-    st.caption("Paste any raw customer review or synthetic comment to evaluate real-time ABSA clauses, VADER valence, spam bot probability, and star-rating contradictions.")
+        st.markdown("<div style='font-size: 0.85rem; color: var(--faint); padding-top: 0.4rem;'>Test any review with real-time ABSA clauses, VADER valence, and anomaly checks.</div>", unsafe_allow_html=True)
 
     if "live_sample_text" not in st.session_state:
         st.session_state["live_sample_text"] = "The battery life and OLED screen are astonishingly good, but the camera autofocus is utterly disappointing in low light and customer support was completely unhelpful."
@@ -1756,9 +1552,6 @@ elif st.session_state["nav_view"] == "⚔️ Product Comparison":
 # VIEW 10: SMART RECOMMENDATIONS
 # ==========================================
 elif st.session_state["nav_view"] == "🎯 Smart Recommendations":
-    st.markdown("## 🎯 **ReviewLens Algorithmic Recommendations**")
-    st.caption("Defensible product recommendations backed by mathematical composite formulas and prepared demo review sentiment.")
-
     dept_opts = ["All Departments"] + sorted([c for c in df_products["category"].dropna().unique()])
     chosen_dept = st.selectbox("Filter Recommendations by Category:", dept_opts, index=0)
     category_filter = None if chosen_dept == "All Departments" else chosen_dept
@@ -1937,8 +1730,7 @@ elif st.session_state["nav_view"] == "📊 Original Analytics Dashboard":
 # VIEW 12: MODEL EVALUATION & BENCHMARKS
 # ==========================================
 elif st.session_state["nav_view"] == "📈 Model Evaluation & Benchmarks":
-    st.markdown("## 📈 **Model Evaluation & Ground-Truth Benchmarks**")
-    st.caption(f"Empirical performance evaluation of VADER Sentiment Classification and Spam Detection against a manually labelled test set ({len(BENCHMARK_DATASET)} ground-truth samples). Serves as a sanity validation suite rather than an empirical proof of generalization on unseen production distribution.")
+    st.caption(f"Ground-truth evaluation corpus: {len(BENCHMARK_DATASET)} manually labelled benchmark reviews.")
 
     # EMPIRICAL MODEL COMPARISON ON REAL AMAZON DATA
     model_comp_path = PROJECT_ROOT / "results" / "model_comparison.json"
@@ -2435,9 +2227,6 @@ elif st.session_state["nav_view"] == "📈 Model Evaluation & Benchmarks":
 # VIEW 13: DATA INGESTION & VALIDATOR
 # ==========================================
 elif st.session_state["nav_view"] == "📂 Data Ingestion & Validator":
-    st.markdown("## 📂 **Dataset Ingestion & Schema Validator**")
-    st.caption("Upload custom electronics products and reviews CSVs to validate schema integrity and run ReviewLens intelligence.")
-
     up_col1, up_col2 = st.columns(2)
     with up_col1:
         st.markdown("#### 1. Upload Products CSV")
@@ -2486,8 +2275,6 @@ elif st.session_state["nav_view"] == "📂 Data Ingestion & Validator":
 # VIEW 14: METHODOLOGY & TRANSPARENCY
 # ==========================================
 elif st.session_state["nav_view"] == "📖 Methodology & Transparency":
-    st.markdown("## 📖 **Methodology, Caveats & Technical Transparency**")
-
     st.markdown("""
     ### 1. NLP Pipeline & Sentiment Scoring
     ReviewLens uses **VADER (Valence Aware Dictionary and sEntiment Reasoner)** augmented with custom e-commerce product domain modifiers:

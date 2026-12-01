@@ -1,27 +1,25 @@
 """
 ReviewLens Navigation Configuration and Taxonomies.
 Defines grouped navigation hierarchies:
-  - ANALYZE: Core review intelligence, live diagnostic lab, and benchmarks.
+  - WORKSPACE: Home discovery, review intelligence, and live diagnostic lab.
   - COMPARE: Side-by-side product comparisons and preference matchmaker.
-  - SHOP (demo): Curated e-commerce catalogue and product detail views.
-  - MORE: Data ingestion audit and methodology transparency.
+  - SHOP: Curated electronics categories, all products, and product details.
+  - RESEARCH: Model evaluation, methodology, data ingestion, and original dashboard.
 """
 
 from typing import Dict, List
 
 NAV_GROUPS: Dict[str, List[str]] = {
-    "ANALYZE": [
+    "WORKSPACE": [
+        "🏠 Product Explorer & Storefront",
         "🔍 Review Intelligence",
         "🧪 Live Review Analyzer",
-        "📊 Original Analytics Dashboard",
-        "📈 Model Evaluation & Benchmarks",
     ],
     "COMPARE": [
         "⚔️ Product Comparison",
         "🎯 Smart Recommendations",
     ],
-    "SHOP (demo)": [
-        "🏠 Product Explorer & Storefront",
+    "SHOP": [
         "📱 Smartphones",
         "💻 Laptops",
         "🎧 Headphones",
@@ -29,22 +27,27 @@ NAV_GROUPS: Dict[str, List[str]] = {
         "🛍️ All Products",
         "📦 Product Details",
     ],
-    "MORE": [
-        "📂 Data Ingestion & Validator",
+    "RESEARCH": [
+        "📈 Model Evaluation & Benchmarks",
         "📖 Methodology & Transparency",
-        "📲 Install App",
+        "📂 Data Ingestion & Validator",
+        "📊 Original Analytics Dashboard",
     ],
 }
 
+# Dedicated utility views accessible via top bar / bottom sidebar card
+UTILITY_NAV_VIEWS: List[str] = [
+    "📲 Install App",
+]
+
 # Flattened list of all valid navigation views
-ALL_NAV_VIEWS: List[str] = [view for group_views in NAV_GROUPS.values() for view in group_views]
+ALL_NAV_VIEWS: List[str] = [view for group_views in NAV_GROUPS.values() for view in group_views] + UTILITY_NAV_VIEWS
 
 
 def get_group_for_view(view_name: str) -> str:
     """Return the name of the navigation group for a given view."""
-    # Resolve aliases
     normalized = "🏠 Product Explorer & Storefront" if view_name == "🏠 Home / Discovery" else view_name
     for group_name, views in NAV_GROUPS.items():
         if normalized in views:
             return group_name
-    return "ANALYZE"
+    return "WORKSPACE"

@@ -133,7 +133,7 @@ class TestThemeDesignSystem(unittest.TestCase):
         self.assertEqual(violations, [], f"Found forbidden hardcoded black in UI files: {violations}")
 
     def test_top_bar_download_app_presence(self):
-        """Verifies the top bar HTML contains 'Download app' on both login and signed-in screens."""
+        """Verifies the login top bar has 'Download app' and signed-in top bar has breadcrumb, search, tray, Install app, avatar."""
         login_top_bar_html = get_top_bar_html(is_authenticated=False)
         self.assertIn("Download app", login_top_bar_html)
         self.assertIn("Review", login_top_bar_html)
@@ -142,11 +142,16 @@ class TestThemeDesignSystem(unittest.TestCase):
         auth_top_bar_html = get_top_bar_html(
             is_authenticated=True,
             user={"authenticated": True, "display_name": "Alice"},
-            compare_count=2
+            compare_count=2,
+            active_nav="🔍 Review Intelligence",
         )
-        self.assertIn("Download app", auth_top_bar_html)
+        self.assertIn("Install app", auth_top_bar_html)
         self.assertIn("Review", auth_top_bar_html)
         self.assertIn("Lens", auth_top_bar_html)
+        self.assertIn("Review Intelligence", auth_top_bar_html)
+        self.assertIn("2/3", auth_top_bar_html)
+        self.assertIn("Search products", auth_top_bar_html)
+        self.assertIn(">A<", auth_top_bar_html)
 
     def test_top_bar_has_exactly_one_accent_button(self):
         """Verifies top bar HTML contains exactly one accent button on both login and signed-in views."""
@@ -198,15 +203,21 @@ class TestThemeDesignSystem(unittest.TestCase):
     def test_no_element_uses_hardcoded_hex_outside_theme_py(self):
         """
         Verifies no HTML element style attribute uses a hardcoded hex color outside theme.py.
-        Ensures components/top_bar.py and modules/auth.py landing/auth markup adhere to CSS variables.
+        Ensures components/top_bar.py, components/product_card.py, and modules/auth.py adhere to CSS variables,
+        and app.py defines no <style> blocks directly.
         """
         import inspect
         import modules.auth as auth_mod
 
-        top_bar_path = Path(__file__).resolve().parent.parent / "components" / "top_bar.py"
-        tb_content = top_bar_path.read_text(encoding="utf-8")
-        tb_matches = re.findall(r'style="[^"]*#[0-9a-fA-F]{3,8}', tb_content)
-        self.assertEqual(tb_matches, [], f"Found hardcoded hex in top_bar.py inline style: {tb_matches}")
+        root = Path(__file__).resolve().parent.parent
+        for comp_name in ("top_bar.py", "product_card.py"):
+            comp_path = root / "components" / comp_name
+            content = comp_path.read_text(encoding="utf-8")
+            matches = re.findall(r'style="[^"]*#[0-9a-fA-F]{3,8}', content)
+            self.assertEqual(matches, [], f"Found hardcoded hex in {comp_name} inline style: {matches}")
+
+        app_src = (root / "app.py").read_text(encoding="utf-8")
+        self.assertNotIn("<style>", app_src, "app.py must not define <style> tags; all styles live in theme.py")
 
         auth_src = inspect.getsource(auth_mod.render_auth_interface)
         auth_style_matches = re.findall(r'style="[^"]*#[0-9a-fA-F]{3,8}', auth_src)
@@ -217,14 +228,27 @@ class TestThemeDesignSystem(unittest.TestCase):
         )
 
     def test_sidebar_and_container_theme_rules(self):
-        """Verifies sidebar left-alignment, 40px height, active 2px accent border, and transparent containers."""
+        """Verifies flat 260px sidebar, 36px left-aligned items, active 2px accent bar, opacity collapse, and SaaS dashboard rules."""
         css = get_theme_css(reduce_effects=False)
 
         # Sidebar styling rules
         self.assertIn("section[data-testid=\"stSidebar\"]", css)
-        self.assertIn("min-height: 40px !important", css)
+        self.assertIn("width: 260px !important", css)
+        self.assertIn("min-height: 36px !important", css)
         self.assertIn("border-left: 2px solid var(--accent) !important", css)
+        self.assertIn("var(--bg-2)", css)
         self.assertIn("var(--panel-2)", css)
+        self.assertIn("transform: none !important", css)
+        self.assertIn("opacity 0.2s ease", css)
+
+        # Signed-in dashboard flat SaaS shell & responsive 390px rules
+        self.assertIn(".rl-saas-shell-marker", css)
+        self.assertIn(".rl-saas-topbar-marker", css)
+        self.assertIn(".rl-page-header", css)
+        self.assertIn(".rl-home-banner", css)
+        self.assertIn("rgba(155, 92, 255, 0.10)", css)
+        self.assertIn('data-testid="column"', css)
+        self.assertIn('data-testid="stColumn"', css)
 
         # Streamlit container rules
         self.assertIn("div[data-testid=\"stAppViewContainer\"]", css)
@@ -235,6 +259,65 @@ class TestThemeDesignSystem(unittest.TestCase):
         self.assertIn("div[data-testid=\"stAlert\"]", css)
         self.assertIn("div[data-testid=\"stDataFrame\"]", css)
         self.assertIn(".js-plotly-plot", css)
+
+    def test_sidebar_navigation_highlighting_and_banner_dismissal(self):
+        """Verifies every nav item navigates, active item gets primary highlight, expanders reflect active section, and Home banner dismisses."""
+        import os
+        from streamlit.testing.v1 import AppTest
+        from modules.navigation import NAV_GROUPS, ALL_NAV_VIEWS
+
+        os.environ["TESTING"] = "1"
+        os.environ["REVIEWLENS_DEMO_MODE"] = "0"
+        app_path = str(Path(__file__).resolve().parent.parent / "app.py")
+
+        at = AppTest.from_file(app_path, default_timeout=60)
+        at.session_state["user_profile"] = {
+            "authenticated": True,
+            "is_guest": True,
+            "auth_method": "guest",
+            "display_name": "Guest Explorer",
+            "avatar_letter": "G",
+            "saved_comparisons": [],
+            "custom_presets": {},
+        }
+        at.session_state["intro_done"] = True
+        at.session_state["nav_view"] = "🏠 Product Explorer & Storefront"
+        at.session_state["sidebar_nav_radio"] = "🏠 Product Explorer & Storefront"
+        at.run()
+
+        self.assertFalse(at.exception)
+        # Home page has dismissible banner initially visible + active button primary highlight
+        self.assertTrue(any(b.key == "home_btn_dismiss_banner" for b in at.button))
+        self.assertTrue(any(b.key == "home_btn_try_compare" for b in at.button))
+        active_home_btn = next(b for b in at.sidebar.button if b.key == "nav_btn_🏠 Product Explorer & Storefront")
+        self.assertEqual(active_home_btn.proto.type, "primary")
+
+        # Click dismiss banner -> stays dismissed on rerun
+        at.button(key="home_btn_dismiss_banner").click().run()
+        self.assertFalse(at.exception)
+        self.assertTrue(at.session_state["home_compare_banner_dismissed"])
+        self.assertFalse(any(b.key == "home_btn_dismiss_banner" for b in at.button))
+
+        # Every nav item in ALL_NAV_VIEWS navigates cleanly and marks only that button active ('primary')
+        for view in ALL_NAV_VIEWS:
+            with self.subTest(nav_item=view):
+                nav_btn = next((b for b in at.sidebar.button if b.key == f"nav_btn_{view}"), None)
+                self.assertIsNotNone(nav_btn, f"Missing sidebar nav button for '{view}'")
+                nav_btn.click().run()
+                self.assertFalse(at.exception, f"Clicking nav item '{view}' raised exception: {at.exception}")
+                self.assertEqual(at.session_state["nav_view"], view)
+                for b in at.sidebar.button:
+                    if str(b.key or "").startswith("nav_btn_"):
+                        expected_type = "primary" if b.key == f"nav_btn_{view}" else "secondary"
+                        self.assertEqual(b.proto.type, expected_type, f"Button {b.key} highlight mismatch on '{view}'")
+
+                # Verify SHOP and RESEARCH expanders stay collapsed unless active view belongs to them
+                shop_exp = next((e for e in at.sidebar.expander if e.label == "SHOP"), None)
+                res_exp = next((e for e in at.sidebar.expander if e.label == "RESEARCH"), None)
+                self.assertIsNotNone(shop_exp)
+                self.assertIsNotNone(res_exp)
+                self.assertEqual(shop_exp.proto.expanded, view in NAV_GROUPS["SHOP"])
+                self.assertEqual(res_exp.proto.expanded, view in NAV_GROUPS["RESEARCH"])
 
     def test_smoke_imports_and_pyflakes_f821(self):
         """Smoke test that parses all project python files and validates zero undefined names (F821)."""

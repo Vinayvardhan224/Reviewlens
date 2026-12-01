@@ -11,7 +11,7 @@ import unittest
 from unittest.mock import MagicMock, patch
 import streamlit as st
 
-from modules.navigation import ALL_NAV_VIEWS, NAV_GROUPS, get_group_for_view
+from modules.navigation import ALL_NAV_VIEWS, NAV_GROUPS, UTILITY_NAV_VIEWS, get_group_for_view
 from components.install_page import render_install_page, get_pwa_shell_url
 from modules.app_config import DEFAULT_APK_URL, get_apk_url
 
@@ -22,10 +22,10 @@ class TestInstallPage(unittest.TestCase):
         st.session_state.clear()
 
     def test_navigation_contains_install_view(self):
-        """Verifies that '📲 Install App' is defined in NAV_GROUPS['MORE'] and ALL_NAV_VIEWS."""
+        """Verifies that '📲 Install App' is in ALL_NAV_VIEWS and UTILITY_NAV_VIEWS for bottom sidebar linking."""
         self.assertIn("📲 Install App", ALL_NAV_VIEWS)
-        self.assertIn("📲 Install App", NAV_GROUPS["MORE"])
-        self.assertEqual(get_group_for_view("📲 Install App"), "MORE")
+        self.assertIn("📲 Install App", UTILITY_NAV_VIEWS)
+        self.assertNotIn("📲 Install App", NAV_GROUPS.get("RESEARCH", []))
 
     def test_render_install_page_escapes_url(self):
         """Verifies that render_install_page strictly escapes URLs to prevent XSS/injection."""
