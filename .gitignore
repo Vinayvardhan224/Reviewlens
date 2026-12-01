@@ -23,3 +23,11 @@ data/auth_lockouts.json
 htmlcov/
 dist/
 build/
+*.tmp
+*.keystore
+*.jks
+android/app/build/
+android/build/
+android/.gradle/
+android/node_modules/
+android/app/release/

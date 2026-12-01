@@ -2514,6 +2514,12 @@ elif st.session_state["nav_view"] == "📖 Methodology & Transparency":
     - **Sarcasm Detection**: Sarcastic remarks with literal positive words may be classified as positive unless flagged by star-rating anomaly checks.
     - **Sample Size Warning**: Products with fewer than 10 reviews carry lower statistical power. We advise users to weigh sample counts when interpreting NSS.
     - **Data Provenance**: Reviews and specifications in this prototype are curated demonstrations (`data_type='prepared_demo'`) designed for clean evaluation. Live outbound links connect directly to Amazon India.
+
+    ### 5. About & Privacy Disclosure
+    - **What Is Stored**: Account registration stores only display name, normalized email address, salted PBKDF2-HMAC-SHA256 password hash (600,000 iterations), and session preferences in `data/users.json` (git-ignored).
+    - **Zero Plaintext Passwords**: Passwords are never saved, logged, or kept in plain text anywhere on disk or in logs (`logs/auth_events.jsonl` stores SHA-256 hashed identifiers only).
+    - **Prepared Demo Data**: Storefront product specifications and baseline reviews are prepared sample demonstrations (`data_type='prepared_demo'`).
+    - **Local-First NLP Execution**: All sentiment analysis, aspect extraction, spam detection, TF-IDF retrieval, and LDA topic modeling execute locally in Python—no customer review text is sent to any external third-party AI API.
     """)
 
     with st.expander("🩺 **System Status & Health Check (/healthz)**", expanded=False):
