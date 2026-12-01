@@ -299,6 +299,22 @@ def check_no_forbidden_legacy_url() -> bool:
     return True
 
 
+def _count_tests_via_ast(tests_dir: Path) -> int:
+    """Count test_* methods inside classes via AST when external runtime deps are absent (e.g., GitHub Pages CI)."""
+    total = 0
+    for test_file in sorted(tests_dir.glob("test_*.py")):
+        tree = ast.parse(test_file.read_text(encoding="utf-8"))
+        for node in ast.walk(tree):
+            if isinstance(node, ast.ClassDef):
+                total += sum(
+                    1
+                    for item in node.body
+                    if isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef))
+                    and item.name.startswith("test_")
+                )
+    return total
+
+
 def check_readme_test_count() -> bool:
     """Verifies that README.md's reported unit test count equals the real unittest discovery count."""
     readme_path = PROJECT_ROOT / "README.md"
@@ -315,10 +331,15 @@ def check_readme_test_count() -> bool:
     reported_count = int(match.group(1))
     if str(PROJECT_ROOT) not in sys.path:
         sys.path.insert(0, str(PROJECT_ROOT))
-    real_count = unittest.TestLoader().discover(
+    loader = unittest.TestLoader()
+    suite = loader.discover(
         str(PROJECT_ROOT / "tests"),
         top_level_dir=str(PROJECT_ROOT),
-    ).countTestCases()
+    )
+    if loader.errors and all("No module named" in err for err in loader.errors):
+        real_count = _count_tests_via_ast(PROJECT_ROOT / "tests")
+    else:
+        real_count = suite.countTestCases()
     if reported_count != real_count:
         print(
             f"❌ FAIL: README.md test count ({reported_count}) does not match real unittest count ({real_count}). "

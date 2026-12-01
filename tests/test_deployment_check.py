@@ -3,6 +3,7 @@ Unit tests for ReviewLens Deployment Verification Script (scripts/check_deployme
 """
 
 import unittest
+from unittest.mock import patch, MagicMock
 import sys
 from pathlib import Path
 
@@ -41,6 +42,15 @@ class TestDeploymentCheck(unittest.TestCase):
 
     def test_readme_test_count_passes(self):
         self.assertTrue(check_readme_test_count())
+
+    def test_readme_test_count_falls_back_to_ast_without_runtime_deps(self):
+        fake_loader = MagicMock()
+        fake_loader.errors = ["ModuleNotFoundError: No module named 'streamlit'"]
+        fake_suite = MagicMock()
+        fake_suite.countTestCases.return_value = 57
+        fake_loader.discover.return_value = fake_suite
+        with patch("check_deployment.unittest.TestLoader", return_value=fake_loader):
+            self.assertTrue(check_readme_test_count())
 
     def test_no_placeholder_user_strings_passes(self):
         self.assertTrue(check_no_placeholder_user_strings())
