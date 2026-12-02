@@ -3,8 +3,12 @@
 const APP_URL = "https://reviewlens-9k8vcvrrt97d99gtjoddvq.streamlit.app";
 const APP_PARAMS = "embed=true&app=1";
 function buildAppUrl(baseUrl) {
-  const base = (baseUrl || APP_URL).trim();
-  const sep = base.includes("?") ? "&" : "?";
-  if (base.includes("app=1")) return base;
-  return `${base}${sep}${APP_PARAMS}`;
+  let out = (baseUrl || APP_URL).trim();
+  if (!out.includes("embed=true")) {
+    out += (out.includes("?") ? "&" : "?") + "embed=true";
+  }
+  if (!out.includes("app=1")) {
+    out += (out.includes("?") ? "&" : "?") + "app=1";
+  }
+  return out;
 }

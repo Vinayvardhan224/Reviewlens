@@ -6,6 +6,7 @@ from the same category with plain-language sentiment, honest verdicts, and objec
 
 from typing import Dict, Any, List, Optional
 import html
+import re
 from pathlib import Path
 import streamlit as st
 import pandas as pd
@@ -21,6 +22,12 @@ from modules.aspect_analysis import analyze_reviews_aspects
 from modules.comparison import compare_products
 from components.charts import create_multi_product_radar_chart
 from components.theme import apply_glass_layout
+
+
+def _render_html(html_str: str) -> None:
+    """Strips line indentation so HTML blocks never render as Markdown code blocks."""
+    clean = "\n".join(line.strip() for line in html_str.splitlines() if line.strip())
+    st.markdown(clean, unsafe_allow_html=True)
 
 
 def render_comparison_view(
@@ -199,7 +206,8 @@ def render_comparison_view(
     conf_label = html.escape(str(verdict.get("confidence_label", "")))
     verdict_title = html.escape(str(verdict.get("title", "")))
     verdict_reason = html.escape(str(verdict.get("reason", "")))
-    the_catch = html.escape(str(verdict.get("the_catch", "")))
+    raw_catch = re.sub(r"^\s*the\s+catch\s*:\s*", "", str(verdict.get("the_catch", "")), flags=re.IGNORECASE)
+    the_catch = html.escape(raw_catch)
 
     if is_too_close:
         border_color = "rgba(251, 191, 36, 0.45)"
@@ -369,7 +377,7 @@ def render_comparison_view(
                     """)
 
             joined_bars = "".join(bars_html)
-            st.markdown(f"""
+            _render_html(f"""
             <div class="rl-glass" style="padding: 0.9rem 1.1rem; border-radius: 10px; margin-bottom: 0.8rem;">
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.6rem; flex-wrap: wrap; gap: 0.4rem;">
                     <div style="font-weight: 700; font-size: 0.95rem; color: var(--text);">
@@ -380,7 +388,7 @@ def render_comparison_view(
                 </div>
                 {joined_bars}
             </div>
-            """, unsafe_allow_html=True)
+            """)
 
     # ---------------------------------------------------------
     # 7. "WHAT REVIEWERS SAY" (DE-DUPLICATED POSITIVE & NEGATIVE QUOTES)
@@ -507,7 +515,7 @@ def render_comparison_view(
             </table>
         </div>
         """
-        st.markdown(table_html, unsafe_allow_html=True)
+        _render_html(table_html)
 
     # ---------------------------------------------------------
     # 9. TECHNICAL EXPANDER (NSS, CSAT, COMPOSITE, RADAR CHART)

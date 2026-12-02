@@ -3,6 +3,10 @@ ReviewLens Application Configuration.
 Canonical source of truth for the deployment target URL.
 """
 
+from pathlib import Path
+from typing import Optional
+import urllib.request
+
 from modules.secrets_util import get_secret
 
 DEFAULT_APP_URL = "https://reviewlens-9k8vcvrrt97d99gtjoddvq.streamlit.app"
@@ -80,4 +84,50 @@ def is_running_as_app() -> bool:
         return qp_val
     except Exception:
         return False
+
+
+def _probe_apk_url(url: str) -> bool:
+    """Checks via short HTTP HEAD request whether an APK asset URL is actually reachable (non-404)."""
+    if not url or not url.startswith("https://"):
+        return False
+    try:
+        req = urllib.request.Request(
+            url,
+            method="HEAD",
+            headers={"User-Agent": "ReviewLens/1.0"},
+        )
+        with urllib.request.urlopen(req, timeout=2.0) as resp:
+            return int(getattr(resp, "status", 200)) < 400
+    except Exception:
+        return False
+
+
+try:
+    import streamlit as _st_cfg
+    _probe_apk_cached = _st_cfg.cache_data(ttl=300, show_spinner=False)(_probe_apk_url)
+except Exception:
+    _probe_apk_cached = _probe_apk_url
+
+
+def is_apk_release_available(apk_url: Optional[str] = None) -> bool:
+    """
+    Returns True if a local APK file exists, a custom APK_URL secret is configured,
+    or the default GitHub Release APK URL responds with HTTP < 400.
+    Prevents directing users to a broken 404 GitHub Releases page.
+    """
+    for candidate in (
+        Path("android/app/build/outputs/apk/release/app-release.apk"),
+        Path("android/ReviewLens.apk"),
+        Path("ReviewLens.apk"),
+        Path("share_assets/ReviewLens.apk"),
+    ):
+        if candidate.exists():
+            return True
+
+    target = (apk_url or get_apk_url() or "").strip()
+    if not target:
+        return False
+    if target != DEFAULT_APK_URL:
+        return target.startswith("https://")
+    return bool(_probe_apk_cached(target))
 

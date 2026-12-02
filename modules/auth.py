@@ -46,7 +46,7 @@ from modules.otp_email import (
 )
 from components.top_bar import render_top_bar, get_top_bar_html
 from components.install_page import show_install_dialog
-from modules.app_config import is_running_as_app, get_apk_url, get_app_url, get_pwa_url
+from modules.app_config import is_running_as_app, get_apk_url, get_app_url, get_pwa_url, is_apk_release_available
 
 USER_DB_PATH = Path(__file__).resolve().parent.parent / "data" / "users.json"
 LAPTOP_IMG_PATH = Path(__file__).resolve().parent.parent / "static" / "images" / "auth_laptop_illustration.png"
@@ -56,6 +56,7 @@ PBKDF2_ITERATIONS = int(get_secret("PBKDF2_ITERATIONS", "600000"))
 SESSION_TIMEOUT_SECONDS = 1800.0  # 30 minutes
 
 
+@st.cache_data(show_spinner=False)
 def _get_laptop_illustration_b64() -> str:
     """Returns base64 data URI string of the 3D ReviewLens laptop hero illustration."""
     if LAPTOP_IMG_PATH.exists():
@@ -946,6 +947,7 @@ def logout_user() -> None:
     st.session_state.pop("pending_2fa", None)
     st.session_state["auth_mode"] = "login"
 
+@st.cache_data(ttl=60, show_spinner=False)
 def get_landing_metrics() -> Dict[str, str]:
     """Reads dynamic metrics from results/*.json without hardcoded values."""
     metrics = {
@@ -1026,6 +1028,12 @@ def render_auth_interface(on_navigate_home=None) -> None:
                     logout_user()
                     st.session_state["auth_mode"] = "signup"
                     st.rerun()
+            if st.button("← Close profile", key="btn_guest_close_profile", use_container_width=True):
+                prev_v = st.session_state.get("pre_profile_nav_view", "🏠 Product Explorer & Storefront")
+                target_v = "🏠 Product Explorer & Storefront" if prev_v == "🔐 Sign In / Profile" else prev_v
+                st.session_state["nav_view"] = target_v
+                st.session_state["pending_nav"] = target_v
+                st.rerun()
             return
 
         # VERIFIED MEMBER PROFILE DASHBOARD
@@ -1081,12 +1089,14 @@ def render_auth_interface(on_navigate_home=None) -> None:
                 st.rerun()
         if not is_running_as_app():
             st.markdown("<div style='height: 0.5rem;'></div>", unsafe_allow_html=True)
-            app_act1, app_act2 = st.columns(2)
-            with app_act1:
+            has_apk = is_apk_release_available()
+            app_cols = st.columns(2) if has_apk else [st.container()]
+            with app_cols[0]:
                 if st.button("📲 Install app", key="profile_btn_install_app", use_container_width=True):
                     show_install_dialog(get_app_url(), pwa_shell_url=get_pwa_url())
-            with app_act2:
-                st.link_button("🤖 Download APK", get_apk_url(), use_container_width=True)
+            if has_apk:
+                with app_cols[1]:
+                    st.link_button("🤖 Download APK", get_apk_url(), use_container_width=True)
         return
 
     # ----------------------------------------------------

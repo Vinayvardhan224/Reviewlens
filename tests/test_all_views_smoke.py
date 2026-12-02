@@ -204,6 +204,26 @@ class TestAllViewsSmoke(unittest.TestCase):
                     self.assertEqual(len(at_zero.exception), 0)
                     self.assertEqual(len(at_zero.error), 0)
 
+    def test_no_duplicate_headings_and_app_mode_smoke(self):
+        """Comparison renders 'Product Comparison' header once (no body duplicate) and app=1 hides install controls."""
+        for label, profile in [("guest", GUEST_PROFILE), ("signed_in", SIGNED_IN_PROFILE)]:
+            with self.subTest(session=label):
+                at_cmp = self._run_view("⚔️ Product Comparison", profile)
+                self.assertEqual(len(at_cmp.exception), 0)
+                md_text = "\n".join(str(m.value) for m in at_cmp.markdown)
+                self.assertEqual(md_text.count("Product Comparison"), 2)  # once in topbar crumb, once in page header
+                self.assertNotIn("## ⚔️ **Product Comparison**", md_text)
+
+                at_app = AppTest.from_file(APP_PATH, default_timeout=25)
+                at_app.session_state["user_profile"] = dict(profile)
+                at_app.session_state["intro_done"] = True
+                at_app.session_state["running_as_app"] = True
+                at_app.session_state["nav_view"] = "🏠 Product Explorer & Storefront"
+                at_app.run()
+                self.assertEqual(len(at_app.exception), 0)
+                self.assertFalse(any(b.key == "tb_btn_dl_auth" for b in at_app.button))
+                self.assertFalse(any(b.key == "nav_btn_📲 Install App" for b in at_app.sidebar.button))
+
 
 if __name__ == "__main__":
     unittest.main()

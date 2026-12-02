@@ -6,10 +6,17 @@ Net Sentiment Score (NSS) calculation, confidence thresholds, and rating anomaly
 
 from typing import Dict, Any, List, Optional
 import pandas as pd
-from reviewlens.sentiment.vader_analyzer import SentimentAnalyzer
 
-# Unified core sentiment engine instance shared across ReviewLens
-_core_analyzer = SentimentAnalyzer()
+_core_analyzer = None
+
+
+def _get_core_analyzer():
+    """Lazily initializes the shared SentimentAnalyzer to keep app startup fast."""
+    global _core_analyzer
+    if _core_analyzer is None:
+        from reviewlens.sentiment.vader_analyzer import SentimentAnalyzer
+        _core_analyzer = SentimentAnalyzer()
+    return _core_analyzer
 
 
 def analyze_text_sentiment(text: str) -> Dict[str, Any]:
@@ -25,7 +32,7 @@ def analyze_text_sentiment(text: str) -> Dict[str, Any]:
     if not text or not isinstance(text, str):
         return {"compound": 0.0, "pos": 0.0, "neu": 1.0, "neg": 0.0, "label": "NEUTRAL"}
 
-    res = _core_analyzer.analyze(text)
+    res = _get_core_analyzer().analyze(text)
     return {
         "compound": res.compound,
         "pos": res.pos,
@@ -202,5 +209,5 @@ def compute_review_timeline_metrics(df: pd.DataFrame) -> List[Dict[str, Any]]:
 
 def get_lexicon() -> Dict[str, float]:
     """Retrieve the core VADER lexicon dictionary mapping words to valence scores."""
-    return _core_analyzer.sia.lexicon
+    return _get_core_analyzer().sia.lexicon
 

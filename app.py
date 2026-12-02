@@ -13,117 +13,22 @@ import re
 from pathlib import Path
 import json
 import html
+import logging
+import textwrap
 import streamlit as st
-import pandas as pd
-import numpy as np
 
 # Set project root on sys.path
 PROJECT_ROOT = Path(__file__).resolve().parent
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from modules.data_loader import (
-    get_all_products,
-    get_all_reviews,
-    get_product_by_id,
-    get_reviews_for_product,
-    format_currency_inr,
-    get_provenance_badge,
-    get_product_image_src,
-    PROVENANCE_DISCLOSURE
-)
-from modules.validation import validate_products_df, validate_reviews_df
-from modules.sentiment import analyze_reviews_sentiment, compute_nss, compute_review_timeline_metrics, get_lexicon
-from modules.aspect_analysis import analyze_reviews_aspects, ASPECT_CAVEAT_DISCLOSURE, CATEGORY_TAXONOMY, CATEGORY_ASPECTS
-from modules.keyword_extraction import extract_keywords_by_sentiment
-from modules.review_summary import generate_executive_summary, generate_markdown_dossier
-from modules.comparison import compare_two_products, compare_products
-from components.comparison_view import render_comparison_view
-from modules.recommendation import generate_category_recommendations, rank_products_by_preferences, RECOMMENDATION_METHODOLOGY_DISCLOSURE
-from modules.topic_modeling import extract_topic_clusters, extract_topic_clusters_result
-from modules.action_brief import (
-    evaluate_review_actionability,
-    synthesize_engineering_action_brief,
-    export_brief_to_jira_markdown,
-    ACTIONABILITY_LAYERS
-)
-
-try:
-    from modules.evaluation import (
-        evaluate_sentiment_model,
-        evaluate_spam_model,
-        evaluate_baseline_comparison,
-        evaluate_curated_reviews_corpus,
-        evaluate_sst2_public_benchmark,
-        evaluate_semeval_aspect_benchmark,
-        evaluate_ml_spam_classifier,
-        evaluate_real_amazon_reviews,
-        evaluate_error_analysis,
-        BENCHMARK_DATASET,
-        EVALUATION_METHODOLOGY_DISCLOSURE,
-        SYSTEM_LIMITATIONS
-    )
-except ImportError:
-    import importlib
-    import modules.evaluation
-    importlib.reload(modules.evaluation)
-    from modules.evaluation import (
-        evaluate_sentiment_model,
-        evaluate_spam_model,
-        evaluate_baseline_comparison,
-        evaluate_curated_reviews_corpus,
-        evaluate_sst2_public_benchmark,
-        evaluate_semeval_aspect_benchmark,
-        evaluate_ml_spam_classifier,
-        evaluate_real_amazon_reviews,
-        evaluate_error_analysis,
-        BENCHMARK_DATASET,
-        EVALUATION_METHODOLOGY_DISCLOSURE,
-        SYSTEM_LIMITATIONS
-    )
-from modules.live_analyzer import analyze_custom_review
-from modules.review_qa import answer_product_review_question
-from modules.pdf_report import generate_product_pdf_report
-from modules.csv_analyzer import analyze_custom_reviews_csv, decompose_review_words
 from modules.navigation import NAV_GROUPS, ALL_NAV_VIEWS, get_group_for_view
-from modules.secrets_util import get_secret
-from modules.app_config import get_app_url, get_apk_url, is_running_as_app
+from modules.secrets_util import get_secret, is_demo_mode_enabled
+from modules.app_config import get_app_url, get_apk_url, is_running_as_app, is_apk_release_available
 from modules.auth import get_current_user, render_auth_interface, logout_user, check_session_timeout
-from components.header import render_header
-from components.product_card import render_product_card
-from components.filters import render_sidebar_filters, apply_filters
-from components.landing import render_landing
-try:
-    from components.highlight import highlight_review_html, top_drivers
-    HAS_HIGHLIGHT = True
-except ImportError:
-    highlight_review_html = None
-    top_drivers = None
-    HAS_HIGHLIGHT = False
-from components.charts import (
-    create_sentiment_donut_chart,
-    create_aspect_breakdown_bar_chart,
-    create_aspect_radar_chart,
-    create_multi_product_radar_chart,
-    create_keyword_driver_chart,
-    create_rating_scatter_chart,
-    create_confusion_matrix_heatmap,
-    create_temporal_sentiment_chart,
-    create_live_sentiment_gauge
-)
-from reviewlens.dashboard import render_original_dashboard
 from components.theme import inject_theme, get_theme_css, glass_card, kpi_tile, apply_glass_layout, render_page_header, get_sidebar_logo_svg
-from components.install_page import render_install_page
 from components.intro import render_intro
-from components.saved_analyses_view import render_saved_analyses_view, render_save_product_intelligence, render_save_live_diagnostic, render_try_sample_review_button
-from components.batch_upload_view import render_batch_upload_analyzer
 from components.error_boundary import safe_render
-from components.aspect_evidence import render_aspect_evidence_expanders
-from components.evaluation_evidence import render_unified_evaluation_section
-from modules.language_check import looks_non_english
-from modules.secrets_util import is_demo_mode_enabled
-import logging
-import textwrap
 
 def check_public_host_demo_warning() -> None:
     """Logs a security warning if demo mode is enabled on a public or cloud host."""
@@ -168,16 +73,13 @@ if is_demo_mode_enabled():
 
 @st.cache_resource
 def ensure_nlp_resources() -> bool:
-    """Pre-loads and caches NLP corpora once across all sessions."""
+    """Pre-loads and caches NLP corpora once across all authenticated sessions."""
     try:
         from setup_nltk import main as setup_nltk_main
         setup_nltk_main()
     except Exception:
         pass
     return True
-
-
-ensure_nlp_resources()
 
 
 def render_html_block(html_content: str) -> None:
@@ -269,6 +171,103 @@ if not current_user.get("authenticated"):
 # ========================================================
 # 2. CACHED CATALOGUE & REVIEW LOADERS (AUTHENTICATED ONLY)
 # ========================================================
+import pandas as pd
+import numpy as np
+from modules.data_loader import (
+    get_all_products,
+    get_all_reviews,
+    get_product_by_id,
+    get_reviews_for_product,
+    format_currency_inr,
+    get_provenance_badge,
+    get_product_image_src,
+    PROVENANCE_DISCLOSURE,
+)
+from modules.validation import validate_products_df, validate_reviews_df
+from modules.sentiment import analyze_reviews_sentiment, compute_nss, compute_review_timeline_metrics, get_lexicon
+from modules.aspect_analysis import analyze_reviews_aspects, ASPECT_CAVEAT_DISCLOSURE, CATEGORY_TAXONOMY, CATEGORY_ASPECTS
+from modules.keyword_extraction import extract_keywords_by_sentiment
+from modules.review_summary import generate_executive_summary, generate_markdown_dossier
+from modules.comparison import compare_two_products, compare_products
+from components.comparison_view import render_comparison_view
+from modules.recommendation import generate_category_recommendations, rank_products_by_preferences, RECOMMENDATION_METHODOLOGY_DISCLOSURE
+from modules.topic_modeling import extract_topic_clusters, extract_topic_clusters_result
+from modules.action_brief import (
+    evaluate_review_actionability,
+    synthesize_engineering_action_brief,
+    export_brief_to_jira_markdown,
+    ACTIONABILITY_LAYERS,
+)
+from modules.live_analyzer import analyze_custom_review
+from modules.review_qa import answer_product_review_question
+from modules.pdf_report import generate_product_pdf_report
+from modules.csv_analyzer import analyze_custom_reviews_csv, decompose_review_words
+from components.header import render_header
+from components.product_card import render_product_card
+from components.filters import render_sidebar_filters, apply_filters
+from components.landing import render_landing
+try:
+    from components.highlight import highlight_review_html, top_drivers
+    HAS_HIGHLIGHT = True
+except ImportError:
+    highlight_review_html = None
+    top_drivers = None
+    HAS_HIGHLIGHT = False
+from components.charts import (
+    create_sentiment_donut_chart,
+    create_aspect_breakdown_bar_chart,
+    create_aspect_radar_chart,
+    create_multi_product_radar_chart,
+    create_keyword_driver_chart,
+    create_rating_scatter_chart,
+    create_confusion_matrix_heatmap,
+    create_temporal_sentiment_chart,
+    create_live_sentiment_gauge,
+)
+from reviewlens.dashboard import render_original_dashboard
+from components.install_page import render_install_page
+from components.saved_analyses_view import render_saved_analyses_view, render_save_product_intelligence, render_save_live_diagnostic, render_try_sample_review_button
+from components.batch_upload_view import render_batch_upload_analyzer
+from components.aspect_evidence import render_aspect_evidence_expanders
+from components.evaluation_evidence import render_unified_evaluation_section
+from modules.language_check import looks_non_english
+
+try:
+    from modules.evaluation import (
+        evaluate_sentiment_model,
+        evaluate_spam_model,
+        evaluate_baseline_comparison,
+        evaluate_curated_reviews_corpus,
+        evaluate_sst2_public_benchmark,
+        evaluate_semeval_aspect_benchmark,
+        evaluate_ml_spam_classifier,
+        evaluate_real_amazon_reviews,
+        evaluate_error_analysis,
+        BENCHMARK_DATASET,
+        EVALUATION_METHODOLOGY_DISCLOSURE,
+        SYSTEM_LIMITATIONS,
+    )
+except ImportError:
+    import importlib
+    import modules.evaluation
+    importlib.reload(modules.evaluation)
+    from modules.evaluation import (
+        evaluate_sentiment_model,
+        evaluate_spam_model,
+        evaluate_baseline_comparison,
+        evaluate_curated_reviews_corpus,
+        evaluate_sst2_public_benchmark,
+        evaluate_semeval_aspect_benchmark,
+        evaluate_ml_spam_classifier,
+        evaluate_real_amazon_reviews,
+        evaluate_error_analysis,
+        BENCHMARK_DATASET,
+        EVALUATION_METHODOLOGY_DISCLOSURE,
+        SYSTEM_LIMITATIONS,
+    )
+
+ensure_nlp_resources()
+
 DATA_DIR = PROJECT_ROOT / "data"
 
 @st.cache_data
@@ -410,13 +409,17 @@ with st.sidebar.expander("PREFERENCES", expanded=False):
 
 # Bottom: Compact Install App card + Compact User Card with small text Sign out
 if not running_as_app:
-    _apk_dl_url = html.escape(get_apk_url(), quote=True)
+    _apk_dl_link = (
+        f'<a href="{html.escape(get_apk_url(), quote=True)}" target="_blank" class="rl-sb-apk-link" style="display: inline-block; margin-top: 0.35rem; font-size: 12px; font-weight: 600; color: var(--accent); text-decoration: none;">🤖 Download APK ↗</a>'
+        if is_apk_release_available()
+        else ""
+    )
     with st.sidebar.container():
         st.markdown(f"""
         <div class="rl-sb-install-card">
             <div class="rl-sb-install-title">Get ReviewLens App</div>
-            <div class="rl-sb-install-sub">Install PWA or Android APK</div>
-            <a href="{_apk_dl_url}" target="_blank" class="rl-sb-apk-link" style="display: inline-block; margin-top: 0.35rem; font-size: 12px; font-weight: 600; color: var(--accent); text-decoration: none;">🤖 Download APK ↗</a>
+            <div class="rl-sb-install-sub">Install PWA or web shortcut</div>
+            {_apk_dl_link}
         </div>
         """, unsafe_allow_html=True)
         install_active = (current_view == "📲 Install App")
@@ -1577,26 +1580,31 @@ def _render_active_view() -> None:
     # VIEW 10: SMART RECOMMENDATIONS
     # ==========================================
     elif st.session_state["nav_view"] == "🎯 Smart Recommendations":
+        @st.cache_data(show_spinner=False)
+        def _build_recommendation_items(_prod_mtime: float, _rev_mtime: float, _products_df: pd.DataFrame):
+            items = []
+            for _, prow in _products_df.iterrows():
+                pid = prow["product_id"]
+                p_dict = get_product_by_id(pid)
+                revs = get_reviews_for_product(pid)
+                s_res = analyze_reviews_sentiment(revs)
+                a_res = analyze_reviews_aspects(revs, category=p_dict.get("category"))
+                items.append({
+                    "product": p_dict,
+                    "summary": {
+                        "nss": s_res["nss"],
+                        "csat_estimate": s_res["csat_estimate"],
+                        "aspects": a_res["aspects"],
+                        "total_reviews": s_res["total_reviews"],
+                    },
+                })
+            return items
+
         dept_opts = ["All Departments"] + sorted([c for c in df_products["category"].dropna().unique()])
         chosen_dept = st.selectbox("Filter Recommendations by Category:", dept_opts, index=0)
         category_filter = None if chosen_dept == "All Departments" else chosen_dept
 
-        prod_items = []
-        for _, prow in df_products.iterrows():
-            pid = prow["product_id"]
-            p_dict = get_product_by_id(pid)
-            revs = get_reviews_for_product(pid)
-            s_res = analyze_reviews_sentiment(revs)
-            a_res = analyze_reviews_aspects(revs, category=p_dict.get("category"))
-            prod_items.append({
-                "product": p_dict,
-                "summary": {
-                    "nss": s_res["nss"],
-                    "csat_estimate": s_res["csat_estimate"],
-                    "aspects": a_res["aspects"],
-                    "total_reviews": s_res["total_reviews"]
-                }
-            })
+        prod_items = _build_recommendation_items(prod_mtime, rev_mtime, df_products)
 
         tab_awards, tab_matchmaker = st.tabs(["🏆 Category Awards", "🎛️ Custom Buyer Matchmaker"])
 
@@ -1755,6 +1763,21 @@ def _render_active_view() -> None:
     # VIEW 12: MODEL EVALUATION & BENCHMARKS
     # ==========================================
     elif st.session_state["nav_view"] == "📈 Model Evaluation & Benchmarks":
+        @st.cache_data(show_spinner=False)
+        def _cached_eval_bundle():
+            return {
+                "sentiment": evaluate_sentiment_model(),
+                "spam": evaluate_spam_model(),
+                "baseline": evaluate_baseline_comparison(),
+                "curated": evaluate_curated_reviews_corpus(),
+                "sst2": evaluate_sst2_public_benchmark(),
+                "semeval": evaluate_semeval_aspect_benchmark(sample_limit=100),
+                "ml_spam": evaluate_ml_spam_classifier(),
+                "amazon": evaluate_real_amazon_reviews(),
+                "error_cases": evaluate_error_analysis(),
+            }
+
+        _ev = _cached_eval_bundle()
         st.caption(f"Ground-truth evaluation corpus: {len(BENCHMARK_DATASET)} manually labelled benchmark reviews.")
         render_unified_evaluation_section(SYSTEM_LIMITATIONS)
 
@@ -1841,8 +1864,8 @@ def _render_active_view() -> None:
             except Exception as e:
                 st.warning(f"Could not load empirical model comparison: {e}")
 
-        sentiment_metrics = evaluate_sentiment_model()
-        spam_metrics = evaluate_spam_model()
+        sentiment_metrics = _ev["sentiment"]
+        spam_metrics = _ev["spam"]
 
         st.markdown("### 1. VADER Sentiment Classification Performance")
         m1, m2, m3, m4, m5 = st.columns(5)
@@ -1960,8 +1983,8 @@ def _render_active_view() -> None:
         st.markdown("---")
         st.markdown("### 3. Supervised Baseline Comparison & Dataset Alignment")
 
-        baseline_metrics = evaluate_baseline_comparison()
-        curated_alignment = evaluate_curated_reviews_corpus()
+        baseline_metrics = _ev["baseline"]
+        curated_alignment = _ev["curated"]
 
         b_col1, b_col2, b_col3, b_col4 = st.columns(4)
         with b_col1:
@@ -2007,7 +2030,7 @@ def _render_active_view() -> None:
         st.markdown("### 4. Official Public Benchmark: Stanford Sentiment Treebank (SST-2 / GLUE)")
         st.caption("Empirical three-way evaluation on 872 independent test sentences (444 positive, 428 negative) from academic NLP literature.")
 
-        sst2_res = evaluate_sst2_public_benchmark()
+        sst2_res = _ev["sst2"]
         if sst2_res.get("status") == "ok":
             # Three-Way Model Comparison Table
             model_comp_data = [
@@ -2087,7 +2110,7 @@ def _render_active_view() -> None:
         st.markdown("### 5. Aspect-Based Sentiment Analysis Benchmark: SemEval-2014 Task 4 (Laptops)")
         st.caption("Empirical evaluation of spaCy Dependency Parsing and Noun Chunk ABSA against the official SemEval-2014 Task 4 Gold Standard test set.")
 
-        semeval_res = evaluate_semeval_aspect_benchmark(sample_limit=100)
+        semeval_res = _ev["semeval"]
         if semeval_res.get("status") == "ok":
             sem_col1, sem_col2, sem_col3, sem_col4 = st.columns(4)
             with sem_col1:
@@ -2136,7 +2159,7 @@ def _render_active_view() -> None:
         st.markdown("### 6. Supervised ML Fake-Review & Spam Classifier Performance")
         st.caption("Empirical evaluation of statistical Random Forest classifier trained on 9 behavioral feature vectors combined with TF-IDF unigram & bigram representations.")
 
-        ml_spam_res = evaluate_ml_spam_classifier()
+        ml_spam_res = _ev["ml_spam"]
         if ml_spam_res.get("status") == "ok":
             sp_col1, sp_col2, sp_col3, sp_col4 = st.columns(4)
             with sp_col1:
@@ -2183,7 +2206,7 @@ def _render_active_view() -> None:
         st.markdown("### 7. Real-World E-Commerce Corpus: UCSD Amazon Electronics (n=997)")
         st.caption("Empirical sentiment-to-star rating agreement evaluated on 997 genuine customer reviews across 40 consumer electronics products from Julian McAuley's UCSD benchmark.")
 
-        real_amz_res = evaluate_real_amazon_reviews()
+        real_amz_res = _ev["amazon"]
         if real_amz_res.get("status") == "ok":
             az_col1, az_col2, az_col3, az_col4 = st.columns(4)
             with az_col1:
@@ -2226,7 +2249,7 @@ def _render_active_view() -> None:
         st.markdown("### 8. Qualitative Error Analysis & Model Failure Modes")
         st.caption("Structured catalog of linguistic edge cases and failure modes in lexicon-based and linear NLP architectures.")
 
-        error_cases = evaluate_error_analysis()
+        error_cases = _ev["error_cases"]
         err_df = pd.DataFrame(error_cases)
         st.dataframe(err_df, use_container_width=True, hide_index=True)
 

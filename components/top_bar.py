@@ -146,10 +146,10 @@ def render_top_bar(
                 st.rerun()
 
         if running_app:
-            col_crumb, col_search_desk, col_search_mob, col_tray, col_avatar = st.columns([2.2, 2.1, 0.5, 0.85, 0.5])
+            col_crumb, col_search_desk, col_search_mob, col_tray, col_avatar = st.columns([2.4, 2.0, 0.5, 0.7, 0.45])
             col_dl = None
         else:
-            col_crumb, col_search_desk, col_search_mob, col_tray, col_dl, col_avatar = st.columns([2.2, 2.1, 0.5, 0.85, 1.05, 0.5])
+            col_crumb, col_search_desk, col_search_mob, col_tray, col_dl, col_avatar = st.columns([2.2, 2.0, 0.5, 0.7, 0.95, 0.45])
         with col_crumb:
             st.markdown(
                 '<div class="rl-saas-topbar-marker" style="display:none;"></div>'
@@ -160,7 +160,7 @@ def render_top_bar(
                 unsafe_allow_html=True,
             )
         with col_search_desk:
-            st.markdown('<div class="rl-tb-search-desktop">', unsafe_allow_html=True)
+            st.markdown('<div class="rl-tb-search-desktop" style="display:none;"></div>', unsafe_allow_html=True)
             st.text_input(
                 "Search products",
                 placeholder="🔍 Search products...",
@@ -168,12 +168,10 @@ def render_top_bar(
                 label_visibility="collapsed",
                 on_change=_on_topbar_product_search,
             )
-            st.markdown('</div>', unsafe_allow_html=True)
         with col_search_mob:
-            st.markdown('<div class="rl-tb-search-mobile rl-tb-search-icon-btn">', unsafe_allow_html=True)
+            st.markdown('<div class="rl-tb-search-mobile rl-tb-search-icon-btn" style="display:none;"></div>', unsafe_allow_html=True)
             if st.button("🔍", key="tb_btn_search_mobile", help="Search products"):
                 _go("🛍️ All Products")
-            st.markdown('</div>', unsafe_allow_html=True)
         with col_tray:
             st.markdown(
                 f'<div class="rl-tb-tray-pill" title="Products in comparison tray">'
@@ -183,12 +181,20 @@ def render_top_bar(
             )
         if col_dl is not None:
             with col_dl:
-                st.markdown('<div class="rl-tb-dl-auth">', unsafe_allow_html=True)
+                st.markdown('<div class="rl-tb-dl-auth" style="display:none;"></div>', unsafe_allow_html=True)
                 if st.button("Install app", key="tb_btn_dl_auth", type="primary"):
-                    show_install_dialog(app_url, pwa_shell_url=pwa_url)
-                st.markdown('</div>', unsafe_allow_html=True)
+                    if active_nav == "📲 Install App":
+                        prev_v = st.session_state.get("pre_install_nav_view", "🏠 Product Explorer & Storefront")
+                        _go("🏠 Product Explorer & Storefront" if prev_v == "📲 Install App" else prev_v)
+                    else:
+                        st.session_state["pre_install_nav_view"] = active_nav
+                        _go("📲 Install App")
         with col_avatar:
-            st.markdown('<div class="rl-tb-avatar-btn">', unsafe_allow_html=True)
+            st.markdown('<div class="rl-tb-avatar-btn" style="display:none;"></div>', unsafe_allow_html=True)
             if st.button(avatar_letter, key="tb_btn_avatar", help=f"{u_name} — Profile"):
-                _go("🔐 Sign In / Profile")
-            st.markdown('</div>', unsafe_allow_html=True)
+                if active_nav == "🔐 Sign In / Profile":
+                    prev_v = st.session_state.get("pre_profile_nav_view", "🏠 Product Explorer & Storefront")
+                    _go("🏠 Product Explorer & Storefront" if prev_v == "🔐 Sign In / Profile" else prev_v)
+                else:
+                    st.session_state["pre_profile_nav_view"] = active_nav
+                    _go("🔐 Sign In / Profile")

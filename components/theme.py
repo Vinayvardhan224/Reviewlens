@@ -824,6 +824,11 @@ def get_theme_css(reduce_effects: bool = False) -> str:
             border-color: var(--border-hover) !important;
             color: #FFFFFF !important;
         }}
+        div[data-testid="stCode"] pre,
+        div[data-testid="stCode"] pre code {{
+            white-space: pre-wrap !important;
+            word-break: break-all !important;
+        }}
 
         /* Outlined Accent Button (e.g. Download App) */
         .btn-outlined-accent,
@@ -1602,9 +1607,10 @@ def get_theme_css(reduce_effects: bool = False) -> str:
             flex-direction: row !important;
             align-items: center !important;
             justify-content: space-between !important;
-            gap: 0.75rem !important;
-            padding: 0 0.25rem !important;
+            gap: 10px !important;
+            padding: 0 !important;
             margin-bottom: 1.25rem !important;
+            width: 100% !important;
         }}
         div[data-testid="stHorizontalBlock"]:has(.rl-saas-topbar-marker) div[data-testid="column"],
         div[data-testid="stHorizontalBlock"]:has(.rl-saas-topbar-marker) div[data-testid="stColumn"] {{
@@ -1612,6 +1618,52 @@ def get_theme_css(reduce_effects: bool = False) -> str:
             align-items: center !important;
             min-width: 0 !important;
             margin-bottom: 0 !important;
+        }}
+        @media (min-width: 769px) {{
+            div[data-testid="stHorizontalBlock"]:has(.rl-saas-topbar-marker) :is(div[data-testid="column"],div[data-testid="stColumn"]):has(.rl-tb-crumb) {{
+                flex: 1 1 auto !important;
+                width: auto !important;
+                max-width: none !important;
+                justify-content: flex-start !important;
+            }}
+            div[data-testid="stHorizontalBlock"]:has(.rl-saas-topbar-marker) :is(div[data-testid="column"],div[data-testid="stColumn"]):has(.rl-tb-search-desktop) {{
+                flex: 0 1 260px !important;
+                width: 260px !important;
+                max-width: 260px !important;
+                min-width: 160px !important;
+                margin-left: auto !important;
+            }}
+            div[data-testid="stHorizontalBlock"]:has(.rl-saas-topbar-marker) :is(div[data-testid="column"],div[data-testid="stColumn"]):has(.rl-tb-search-desktop) div[data-testid="stTextInput"] {{
+                width: 100% !important;
+            }}
+            div[data-testid="stHorizontalBlock"]:has(.rl-saas-topbar-marker) :is(div[data-testid="column"],div[data-testid="stColumn"]):has(.rl-tb-tray-pill),
+            div[data-testid="stHorizontalBlock"]:has(.rl-saas-topbar-marker) :is(div[data-testid="column"],div[data-testid="stColumn"]):has(.rl-tb-dl-auth) {{
+                flex: 0 0 auto !important;
+                width: auto !important;
+                max-width: none !important;
+            }}
+            div[data-testid="stHorizontalBlock"]:has(.rl-saas-topbar-marker) :is(div[data-testid="column"],div[data-testid="stColumn"]):has(.rl-tb-avatar-btn) {{
+                flex: 0 0 36px !important;
+                width: 36px !important;
+                min-width: 36px !important;
+                max-width: 36px !important;
+                justify-content: flex-end !important;
+                margin-left: 0 !important;
+            }}
+            div[data-testid="stHorizontalBlock"]:has(.rl-saas-topbar-marker) :is(div[data-testid="column"],div[data-testid="stColumn"]):has(.rl-tb-avatar-btn) div[data-testid="stButton"] button {{
+                width: 36px !important;
+                min-width: 36px !important;
+                max-width: 36px !important;
+                height: 36px !important;
+                min-height: 36px !important;
+                padding: 0 !important;
+                border-radius: 9999px !important;
+            }}
+        }}
+        div[data-testid="stDialog"] [role="dialog"] {{
+            background: var(--panel) !important;
+            border: 1px solid var(--border-strong) !important;
+            color: var(--text) !important;
         }}
         div[data-testid="stHorizontalBlock"]:has(.rl-saas-topbar-marker) div[data-testid="stTextInput"] {{
             margin: 0 !important;
@@ -1625,14 +1677,32 @@ def get_theme_css(reduce_effects: bool = False) -> str:
             border: 1px solid var(--border) !important;
             border-radius: 8px !important;
         }}
+        div[data-testid="stHorizontalBlock"]:has(.rl-saas-topbar-marker) div[data-testid="column"]:has(.rl-tb-crumb),
+        div[data-testid="stHorizontalBlock"]:has(.rl-saas-topbar-marker) div[data-testid="stColumn"]:has(.rl-tb-crumb) {{
+            min-height: 28px !important;
+            height: auto !important;
+            overflow: visible !important;
+        }}
+        div[data-testid="stHorizontalBlock"]:has(.rl-saas-topbar-marker) div[data-testid="stColumn"]:has(.rl-tb-crumb) :is([data-testid="stMarkdown"],[data-testid="stMarkdown"] > div,[data-testid="stMarkdownContainer"]) {{
+            margin-bottom: 0 !important;
+            min-height: 24px !important;
+            height: auto !important;
+            overflow: visible !important;
+            display: flex !important;
+            align-items: center !important;
+            width: 100% !important;
+        }}
         .rl-tb-crumb {{
             display: flex;
             align-items: center;
             gap: 0.35rem;
             font-size: 13px;
+            line-height: 1.35;
+            min-height: 22px;
             white-space: nowrap;
             overflow: hidden;
             text-overflow: ellipsis;
+            width: 100%;
         }}
         .rl-tb-crumb-prefix {{
             color: var(--faint);
@@ -1659,8 +1729,8 @@ def get_theme_css(reduce_effects: bool = False) -> str:
             gap: 0.3rem;
             white-space: nowrap;
         }}
-        .rl-tb-avatar-btn button,
-        .rl-tb-search-icon-btn button {{
+        div[data-testid="stHorizontalBlock"]:has(.rl-saas-topbar-marker) :is(div[data-testid="column"],div[data-testid="stColumn"]):has(.rl-tb-avatar-btn) div[data-testid="stButton"] button,
+        div[data-testid="stHorizontalBlock"]:has(.rl-saas-topbar-marker) :is(div[data-testid="column"],div[data-testid="stColumn"]):has(.rl-tb-search-icon-btn) div[data-testid="stButton"] button {{
             height: 32px !important;
             min-height: 32px !important;
             padding: 0 0.55rem !important;
@@ -2014,13 +2084,16 @@ def get_theme_css(reduce_effects: bool = False) -> str:
             div[data-testid="stHorizontalBlock"]:has(.rl-saas-topbar-marker) :is(div[data-testid="column"],div[data-testid="stColumn"]):has(.rl-tb-crumb) {{
                 flex: 1 1 0% !important;
                 min-width: 0 !important;
+                min-height: 28px !important;
+                height: auto !important;
                 width: auto !important;
                 max-width: none !important;
-                overflow: hidden !important;
+                overflow: visible !important;
             }}
             .rl-tb-crumb {{
                 flex: 1 1 auto !important;
                 min-width: 0 !important;
+                min-height: 22px !important;
                 max-width: none !important;
                 width: 100% !important;
                 display: flex !important;
@@ -2033,6 +2106,7 @@ def get_theme_css(reduce_effects: bool = False) -> str:
                 display: block !important;
                 width: 100% !important;
                 min-width: 0 !important;
+                line-height: 1.35 !important;
                 white-space: nowrap !important;
                 overflow: hidden !important;
                 text-overflow: ellipsis !important;
@@ -2044,7 +2118,7 @@ def get_theme_css(reduce_effects: bool = False) -> str:
                 min-width: 0 !important;
                 max-width: none !important;
             }}
-            div[data-testid="stHorizontalBlock"]:has(.rl-saas-topbar-marker) .rl-tb-avatar-btn button {{
+            div[data-testid="stHorizontalBlock"]:has(.rl-saas-topbar-marker) :is(div[data-testid="column"],div[data-testid="stColumn"]):has(.rl-tb-avatar-btn) div[data-testid="stButton"] button {{
                 width: 40px !important;
                 min-width: 40px !important;
                 max-width: 40px !important;
@@ -2057,9 +2131,10 @@ def get_theme_css(reduce_effects: bool = False) -> str:
                 justify-content: center !important;
                 flex-shrink: 0 !important;
             }}
-            div[data-testid="stHorizontalBlock"]:has(.rl-saas-topbar-marker) .rl-tb-search-icon-btn button {{
+            div[data-testid="stHorizontalBlock"]:has(.rl-saas-topbar-marker) :is(div[data-testid="column"],div[data-testid="stColumn"]):has(.rl-tb-search-icon-btn) div[data-testid="stButton"] button {{
                 width: 40px !important;
                 min-width: 40px !important;
+                max-width: 40px !important;
                 height: 40px !important;
                 min-height: 40px !important;
                 padding: 0 !important;
@@ -2072,34 +2147,39 @@ def get_theme_css(reduce_effects: bool = False) -> str:
                 flex-shrink: 0 !important;
             }}
             /* Welcome banner: Try it + Dismiss X in ONE row on mobile */
-            div[data-testid="stMain"] div[data-testid="stHorizontalBlock"]:has(.rl-home-banner) {{
+            [data-testid="stMain"] div[data-testid="stHorizontalBlock"]:has(.rl-home-banner) {{
                 display: flex !important;
                 flex-direction: row !important;
                 flex-wrap: wrap !important;
                 align-items: center !important;
                 gap: 8px !important;
             }}
-            div[data-testid="stMain"] div[data-testid="stHorizontalBlock"]:has(.rl-home-banner) > :is(div[data-testid="column"],div[data-testid="stColumn"]):first-child {{
+            [data-testid="stMain"] div[data-testid="stHorizontalBlock"]:has(.rl-home-banner) > :is(div[data-testid="column"],div[data-testid="stColumn"]):first-child {{
                 flex: 1 1 100% !important;
                 width: 100% !important;
                 max-width: 100% !important;
                 margin-bottom: 0 !important;
             }}
-            div[data-testid="stMain"] div[data-testid="stHorizontalBlock"]:has(.rl-home-banner) > :is(div[data-testid="column"],div[data-testid="stColumn"]):nth-child(2) {{
+            [data-testid="stMain"] div[data-testid="stHorizontalBlock"]:has(.rl-home-banner) > :is(div[data-testid="column"],div[data-testid="stColumn"]):nth-child(2) {{
                 flex: 1 1 0% !important;
                 min-width: 0 !important;
                 width: auto !important;
                 max-width: none !important;
                 margin-bottom: 0 !important;
             }}
-            div[data-testid="stMain"] div[data-testid="stHorizontalBlock"]:has(.rl-home-banner) > :is(div[data-testid="column"],div[data-testid="stColumn"]):nth-child(3) {{
+            [data-testid="stMain"] div[data-testid="stHorizontalBlock"]:has(.rl-home-banner) > :is(div[data-testid="column"],div[data-testid="stColumn"]):nth-child(2) div[data-testid="stButton"] button {{
+                width: 100% !important;
+                height: 44px !important;
+                min-height: 44px !important;
+            }}
+            [data-testid="stMain"] div[data-testid="stHorizontalBlock"]:has(.rl-home-banner) > :is(div[data-testid="column"],div[data-testid="stColumn"]):nth-child(3) {{
                 flex: 0 0 44px !important;
                 width: 44px !important;
                 min-width: 44px !important;
                 max-width: 44px !important;
                 margin-bottom: 0 !important;
             }}
-            div[data-testid="stMain"] div[data-testid="stHorizontalBlock"]:has(.rl-home-banner) > :is(div[data-testid="column"],div[data-testid="stColumn"]):nth-child(3) button {{
+            [data-testid="stMain"] div[data-testid="stHorizontalBlock"]:has(.rl-home-banner) > :is(div[data-testid="column"],div[data-testid="stColumn"]):nth-child(3) div[data-testid="stButton"] button {{
                 width: 44px !important;
                 min-width: 44px !important;
                 max-width: 44px !important;
@@ -2108,7 +2188,7 @@ def get_theme_css(reduce_effects: bool = False) -> str:
                 padding: 0 !important;
             }}
             /* Category filter: horizontally scrollable single chip row on mobile */
-            div[data-testid="stMain"] div[data-testid="stRadio"] div[role="radiogroup"] {{
+            [data-testid="stMain"] div[data-testid="stRadio"] div[role="radiogroup"] {{
                 display: flex !important;
                 flex-direction: row !important;
                 flex-wrap: nowrap !important;
@@ -2120,13 +2200,18 @@ def get_theme_css(reduce_effects: bool = False) -> str:
                 scrollbar-width: none !important;
                 -ms-overflow-style: none !important;
                 padding-bottom: 2px !important;
+                width: 100% !important;
             }}
-            div[data-testid="stMain"] div[data-testid="stRadio"] div[role="radiogroup"]::-webkit-scrollbar {{
+            [data-testid="stMain"] div[data-testid="stRadio"] div[role="radiogroup"]::-webkit-scrollbar {{
                 display: none !important;
                 width: 0 !important;
                 height: 0 !important;
             }}
-            div[data-testid="stMain"] div[data-testid="stRadio"] div[role="radiogroup"] > label {{
+            [data-testid="stMain"] div[data-testid="stRadio"] div[role="radiogroup"] > div {{
+                flex: 0 0 auto !important;
+                width: auto !important;
+            }}
+            [data-testid="stMain"] div[data-testid="stRadio"] div[role="radiogroup"] label {{
                 flex: 0 0 auto !important;
                 width: auto !important;
                 white-space: nowrap !important;
@@ -2138,7 +2223,11 @@ def get_theme_css(reduce_effects: bool = False) -> str:
                 color: var(--muted) !important;
                 margin: 0 !important;
             }}
-            div[data-testid="stMain"] div[data-testid="stRadio"] div[role="radiogroup"] > label:is([data-checked="true"],:has(input:checked)) {{
+            [data-testid="stMain"] div[data-testid="stRadio"] div[role="radiogroup"] label > div:first-child > div:first-child:not([data-testid="stMarkdownContainer"]) {{
+                display: none !important;
+            }}
+            [data-testid="stMain"] div[data-testid="stRadio"] div[role="radiogroup"] > div[data-selected="true"] label,
+            [data-testid="stMain"] div[data-testid="stRadio"] div[role="radiogroup"] label:is([data-checked="true"],:has(input:checked)) {{
                 background: var(--panel-2) !important;
                 border-color: var(--accent) !important;
                 color: var(--text) !important;

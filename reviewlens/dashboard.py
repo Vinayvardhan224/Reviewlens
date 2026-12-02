@@ -43,7 +43,7 @@ def render_original_dashboard():
         <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1rem;">
             <div>
                 <div style="font-size: 1.5rem; font-weight: 800; color: #FFFFFF;">
-                    Review<span style="color: #FF9900;">Lens</span> Original Analytics Dashboard
+                    Review<span style="color: #FF9900;">Lens</span> Batch NLP Workbench
                 </div>
                 <div style="font-size: 0.85rem; color: #94A3B8; margin-top: 0.2rem;">
                     Full-pipeline batch text ingestion, VADER compound scoring, ABSA, LDA topics, and SWOT engine

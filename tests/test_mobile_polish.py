@@ -12,11 +12,11 @@ import pandas as pd
 import streamlit as st
 from streamlit.testing.v1 import AppTest
 
-from components.comparison_view import render_comparison_view
+from components.comparison_view import render_comparison_view, _render_html as cmp_render_html
 from components.install_page import render_install_content
 from components.theme import get_theme_css
 from components.top_bar import get_top_bar_html
-from modules.app_config import is_running_as_app
+from modules.app_config import is_running_as_app, is_apk_release_available, DEFAULT_APK_URL
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 
@@ -45,6 +45,8 @@ class TestMobilePolish(unittest.TestCase):
         # Top bar: page name flex:1 min-width:0, 40px circle avatar, Install app hidden on <=480px, gap 8px
         self.assertIn(".rl-tb-dl-auth", block)
         self.assertIn(".rl-tb-crumb", block)
+        self.assertIn("min-height: 28px !important", block)
+        self.assertIn(":has(.rl-tb-avatar-btn) div[data-testid=\"stButton\"] button", block)
         self.assertIn("flex: 1 1 auto !important", block)
         self.assertIn("min-width: 0 !important", block)
         self.assertIn("width: 40px !important", block)
@@ -57,6 +59,8 @@ class TestMobilePolish(unittest.TestCase):
         self.assertIn("gap: 12px !important", block)
 
         # Welcome banner one-row action buttons
+        self.assertIn('[data-testid="stMain"] div[data-testid="stHorizontalBlock"]:has(.rl-home-banner)', block)
+        self.assertNotIn('div[data-testid="stMain"] div[data-testid="stHorizontalBlock"]:has(.rl-home-banner)', block)
         self.assertIn(":has(.rl-home-banner)", block)
         self.assertIn(":nth-child(2)", block)
         self.assertIn(":nth-child(3)", block)
@@ -64,6 +68,7 @@ class TestMobilePolish(unittest.TestCase):
 
         # Horizontal scrollable category chips
         self.assertIn('div[role="radiogroup"]', block)
+        self.assertIn('div[role="radiogroup"] > div', block)
         self.assertIn("overflow-x: auto !important", block)
         self.assertIn("flex-wrap: nowrap !important", block)
         self.assertIn("scrollbar-width: none !important", block)
@@ -191,6 +196,96 @@ class TestMobilePolish(unittest.TestCase):
         self.assertIn("?embed=true&app=1", deploy_md)
         self.assertIn("Built with Streamlit", pwa_readme)
         self.assertIn("?embed=true&app=1", pwa_readme)
+
+    def test_apk_release_availability_and_pwa_404_guard(self):
+        """Missing GitHub release disables broken APK link; custom URL enables it."""
+        mock_tab = MagicMock()
+        mock_tab.__enter__ = MagicMock(return_value=mock_tab)
+        mock_tab.__exit__ = MagicMock(return_value=None)
+        mock_col = MagicMock()
+        mock_col.__enter__ = MagicMock(return_value=mock_col)
+        mock_col.__exit__ = MagicMock(return_value=None)
+
+        with patch("modules.app_config._probe_apk_cached", return_value=False), \
+             patch("modules.app_config.get_secret", return_value=""):
+            self.assertFalse(is_apk_release_available(DEFAULT_APK_URL))
+
+        with patch("modules.app_config.get_secret", return_value=""), \
+             patch("components.install_page.get_secret", return_value=""), \
+             patch("components.install_page.is_apk_release_available", return_value=False), \
+             patch("streamlit.markdown"), \
+             patch("streamlit.caption") as mock_cap, \
+             patch("streamlit.code"), \
+             patch("streamlit.tabs", return_value=[mock_tab, mock_tab, mock_tab]), \
+             patch("streamlit.columns", side_effect=lambda s, *a, **kw: [mock_col] * (s if isinstance(s, int) else len(s))), \
+             patch("streamlit.link_button") as mock_links:
+            render_install_content("https://example.streamlit.app")
+            apk_call = next(c for c in mock_links.call_args_list if c.args[0] == "Download Android APK")
+            self.assertTrue(apk_call.kwargs.get("disabled"))
+            self.assertTrue(any("not published on GitHub Releases yet" in str(c) for c in mock_cap.call_args_list))
+
+        pwa_html = (PROJECT_ROOT / "pwa" / "index.html").read_text(encoding="utf-8")
+        self.assertIn("api.github.com/repos/Vinayvardhan224/Reviewlens/releases/latest", pwa_html)
+
+    def test_comparison_html_block_strips_indents_and_catch_prefix(self):
+        """Comparison view HTML helper avoids Markdown code blocks and duplicate 'The catch:' prefix."""
+        captured = []
+        with patch("streamlit.markdown", side_effect=lambda t, *a, **kw: captured.append(str(t))):
+            cmp_render_html("""
+                <div>
+                    <table>
+                        <tbody><tr><td>Spec</td></tr></tbody>
+                    </table>
+                </div>
+            """)
+        self.assertTrue(captured)
+        for line in captured[0].splitlines():
+            self.assertFalse(line.startswith("    "), f"Indented HTML line triggers Markdown code block: {line!r}")
+
+        comp_src = (PROJECT_ROOT / "components" / "comparison_view.py").read_text(encoding="utf-8")
+        self.assertIn("r\"^\\s*the\\s+catch\\s*:\\s*\"", comp_src)
+
+    def test_desktop_topbar_right_alignment_profile_and_install_toggle(self):
+        """Desktop top bar aligns controls right, avatar toggles Profile open/closed, and Install app navigates cleanly."""
+        css = get_theme_css(reduce_effects=False)
+        self.assertIn("flex: 0 1 260px !important", css)
+        self.assertIn("flex: 0 0 36px !important", css)
+        self.assertIn('div[data-testid="stDialog"] [role="dialog"]', css)
+
+        at = AppTest.from_file(str(PROJECT_ROOT / "app.py"), default_timeout=25)
+        at.session_state["intro_done"] = True
+        at.session_state["user_profile"] = {
+            "authenticated": True,
+            "is_guest": True,
+            "auth_method": "guest",
+            "display_name": "Guest Explorer",
+            "avatar_letter": "G",
+        }
+        at.session_state["nav_view"] = "🏠 Product Explorer & Storefront"
+        at.session_state["sidebar_nav_radio"] = "🏠 Product Explorer & Storefront"
+        at.run()
+        self.assertFalse(at.exception)
+
+        # Click top-right Install app -> opens Install App page
+        at.button(key="tb_btn_dl_auth").click().run()
+        self.assertFalse(at.exception)
+        self.assertEqual(at.session_state["nav_view"], "📲 Install App")
+
+        # Click Install app again -> toggles back to Home
+        at.button(key="tb_btn_dl_auth").click().run()
+        self.assertFalse(at.exception)
+        self.assertEqual(at.session_state["nav_view"], "🏠 Product Explorer & Storefront")
+
+        # Click top-right Profile avatar -> opens Sign In / Profile
+        at.button(key="tb_btn_avatar").click().run()
+        self.assertFalse(at.exception)
+        self.assertEqual(at.session_state["nav_view"], "🔐 Sign In / Profile")
+        self.assertTrue(any(b.key == "btn_guest_close_profile" for b in at.button))
+
+        # Click top-right Profile avatar a second time -> closes Profile back to Home
+        at.button(key="tb_btn_avatar").click().run()
+        self.assertFalse(at.exception)
+        self.assertEqual(at.session_state["nav_view"], "🏠 Product Explorer & Storefront")
 
 
 if __name__ == "__main__":

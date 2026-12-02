@@ -54,8 +54,11 @@ def set_app_url(url: str) -> list[str]:
     Returns the list of modified file paths.
     """
     valid_url = validate_and_format_url(url)
-    app_sep = "&" if "?" in valid_url else "?"
-    embedded_app_url = valid_url if "app=1" in valid_url else f"{valid_url}{app_sep}embed=true&app=1"
+    embedded_app_url = valid_url
+    if "embed=true" not in embedded_app_url:
+        embedded_app_url += ("&" if "?" in embedded_app_url else "?") + "embed=true"
+    if "app=1" not in embedded_app_url:
+        embedded_app_url += ("&" if "?" in embedded_app_url else "?") + "app=1"
     modified_files = []
 
     # 1. Update pwa/config.js
@@ -66,10 +69,14 @@ def set_app_url(url: str) -> list[str]:
         f'const APP_URL = "{valid_url}";\n'
         'const APP_PARAMS = "embed=true&app=1";\n'
         "function buildAppUrl(baseUrl) {\n"
-        "  const base = (baseUrl || APP_URL).trim();\n"
-        '  const sep = base.includes("?") ? "&" : "?";\n'
-        '  if (base.includes("app=1")) return base;\n'
-        "  return `${base}${sep}${APP_PARAMS}`;\n"
+        "  let out = (baseUrl || APP_URL).trim();\n"
+        '  if (!out.includes("embed=true")) {\n'
+        '    out += (out.includes("?") ? "&" : "?") + "embed=true";\n'
+        "  }\n"
+        '  if (!out.includes("app=1")) {\n'
+        '    out += (out.includes("?") ? "&" : "?") + "app=1";\n'
+        "  }\n"
+        "  return out;\n"
         "}\n"
     )
     with open(CONFIG_PATH, "w", encoding="utf-8") as f:

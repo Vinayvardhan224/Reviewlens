@@ -408,9 +408,30 @@
       const defaultApkUrl = "https://github.com/Vinayvardhan224/Reviewlens/releases/latest/download/ReviewLens.apk";
       let resolvedApkUrl = (typeof APK_URL !== "undefined" && APK_URL) ? APK_URL.trim() : defaultApkUrl;
       const downloadApkBtn = document.getElementById("download-apk-btn");
-      if (downloadApkBtn) downloadApkBtn.href = resolvedApkUrl;
       const timeoutApkBtn = document.getElementById("timeout-apk-btn");
+      if (downloadApkBtn) downloadApkBtn.href = resolvedApkUrl;
       if (timeoutApkBtn) timeoutApkBtn.href = resolvedApkUrl;
+      if (resolvedApkUrl === defaultApkUrl && typeof fetch === "function") {
+        fetch("https://api.github.com/repos/Vinayvardhan224/Reviewlens/releases/latest")
+          .then(function(resp) {
+            if (!resp.ok) throw new Error("no release");
+            return resp.json();
+          })
+          .then(function(rel) {
+            const apkAsset = (rel.assets || []).find(function(a) { return /\.apk$/i.test(a.name || ""); });
+            if (!apkAsset || !apkAsset.browser_download_url) {
+              if (downloadApkBtn) downloadApkBtn.style.display = "none";
+              if (timeoutApkBtn) timeoutApkBtn.style.display = "none";
+            } else {
+              if (downloadApkBtn) downloadApkBtn.href = apkAsset.browser_download_url;
+              if (timeoutApkBtn) timeoutApkBtn.href = apkAsset.browser_download_url;
+            }
+          })
+          .catch(function() {
+            if (downloadApkBtn) downloadApkBtn.style.display = "none";
+            if (timeoutApkBtn) timeoutApkBtn.style.display = "none";
+          });
+      }
 
       // Load the Streamlit app in iframe
       frame.src = embedUrl;

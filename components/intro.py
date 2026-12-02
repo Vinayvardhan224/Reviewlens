@@ -142,6 +142,13 @@ def render_intro() -> None:
         st.session_state["intro_started_at"] = started_at
 
     if (now - float(started_at)) < INTRO_DURATION_SECONDS:
-        st.markdown(get_intro_html(), unsafe_allow_html=True)
+        intro_markup = get_intro_html()
+        # Inject stylesheet via st.html when available so Streamlit Markdown sanitization never strips <style>
+        if hasattr(st, "html"):
+            try:
+                st.html(_INTRO_CSS)
+            except Exception:
+                pass
+        st.markdown(intro_markup, unsafe_allow_html=True)
     else:
         st.session_state["intro_done"] = True

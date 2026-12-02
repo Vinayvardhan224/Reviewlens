@@ -12,7 +12,7 @@ import streamlit as st
 
 from components.theme import glass_card, kpi_tile
 from modules.secrets_util import get_secret, is_demo_mode_enabled
-from modules.app_config import get_app_url, get_pwa_url, get_apk_url, DEFAULT_APK_URL, is_running_as_app
+from modules.app_config import get_app_url, get_pwa_url, get_apk_url, DEFAULT_APK_URL, is_running_as_app, is_apk_release_available
 
 
 def get_pwa_shell_url(default_pwa_url: str = "") -> str:
@@ -82,31 +82,39 @@ def render_install_content(
         </div>
         """
         st.markdown(glass_card(apk_card_html), unsafe_allow_html=True)
+        apk_ready = bool(apk_size_info or is_apk_release_available(apk_url))
         st.link_button(
             "Download Android APK",
             apk_url,
             type="primary",
             use_container_width=True,
+            disabled=not apk_ready,
         )
-
-        # QR Code for APK link (skip silently if qrcode is not installed)
-        try:
-            import qrcode
-            import io
-
-            qr_apk = qrcode.QRCode(
-                version=1,
-                box_size=3 if in_dialog else 4,
-                border=2,
+        if not apk_ready:
+            st.caption(
+                "ℹ️ Standalone APK release is not published on GitHub Releases yet — "
+                "use **Open installable version** below to install directly from Chrome/Safari without an APK."
             )
-            qr_apk.add_data(apk_url)
-            qr_apk.make(fit=True)
-            img_apk = qr_apk.make_image(fill_color="#FFFFFF", back_color="#0E0B1F")
-            buf_apk = io.BytesIO()
-            img_apk.save(buf_apk, format="PNG")
-            st.image(buf_apk.getvalue(), caption="Scan to download APK", width=120 if in_dialog else 150)
-        except Exception:
-            pass
+
+        # QR Code for APK link (only when release is live & qrcode installed)
+        if apk_ready:
+            try:
+                import qrcode
+                import io
+
+                qr_apk = qrcode.QRCode(
+                    version=1,
+                    box_size=3 if in_dialog else 4,
+                    border=2,
+                )
+                qr_apk.add_data(apk_url)
+                qr_apk.make(fit=True)
+                img_apk = qr_apk.make_image(fill_color="#FFFFFF", back_color="#0E0B1F")
+                buf_apk = io.BytesIO()
+                img_apk.save(buf_apk, format="PNG")
+                st.image(buf_apk.getvalue(), caption="Scan to download APK", width=120 if in_dialog else 150)
+            except Exception:
+                pass
 
         st.markdown("<div style='height: 0.75rem;'></div>", unsafe_allow_html=True)
 
@@ -225,17 +233,18 @@ def render_install_content(
     except Exception:
         pass
 
-    # 4. Good to know note
-    note_html = """
-    <div style="font-size: 0.84rem; color: var(--muted); margin-top: 0.75rem; line-height: 1.6; background: rgba(155, 92, 255, 0.08); padding: 0.65rem 0.85rem; border-radius: 8px; border: 1px solid rgba(155, 92, 255, 0.2);">
-        💡 <strong>Already viewing in your browser?</strong> You do not need to download a file. To install on your home screen or desktop:
-        <br>• <strong>Android</strong>: Tap Chrome menu (<strong>⋮</strong>) ➔ <strong>"Install app"</strong>.
-        <br>• <strong>iPhone</strong>: In Safari, tap Share (<strong>⎋</strong>) ➔ <strong>"Add to Home Screen"</strong>.
-        <br>• <strong>Laptop/Desktop</strong>: Click the <strong>Install</strong> icon in Chrome/Edge URL bar.
-        <br>• <strong>To start right away</strong>: Close this dialog and tap <strong>⚡ Enter Instant Demo Mode</strong> on the login card!
-    </div>
-    """
-    st.markdown(note_html, unsafe_allow_html=True)
+    # 4. Good to know note (hidden inside installed app shell)
+    if not running_app:
+        note_html = """
+        <div style="font-size: 0.84rem; color: var(--muted); margin-top: 0.75rem; line-height: 1.6; background: rgba(155, 92, 255, 0.08); padding: 0.65rem 0.85rem; border-radius: 8px; border: 1px solid rgba(155, 92, 255, 0.2);">
+            💡 <strong>Already viewing in your browser?</strong> You do not need to download a file. To install on your home screen or desktop:
+            <br>• <strong>Android</strong>: Tap Chrome menu (<strong>⋮</strong>) ➔ <strong>"Install app"</strong>.
+            <br>• <strong>iPhone</strong>: In Safari, tap Share (<strong>⎋</strong>) ➔ <strong>"Add to Home Screen"</strong>.
+            <br>• <strong>Laptop/Desktop</strong>: Click the <strong>Install</strong> icon in Chrome/Edge URL bar.
+            <br>• <strong>To start right away</strong>: Close this dialog and tap <strong>Continue as Guest</strong> (or <strong>Try as guest →</strong>) on the login card!
+        </div>
+        """
+        st.markdown(note_html, unsafe_allow_html=True)
 
 
 if hasattr(st, "dialog"):
