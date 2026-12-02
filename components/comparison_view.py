@@ -220,8 +220,9 @@ def render_comparison_view(
         badge_icon = "🏆"
         conf_chip_cls = "rl-chip-pos" if conf_tier == "High" else "rl-chip-neutral"
 
+    beam_cls = "" if is_too_close else " rl-beam"
     st.markdown(f"""
-    <div class="rl-glass" style="border: 1px solid {border_color}; {glow} padding: 1.4rem; border-radius: 14px; margin-bottom: 1.5rem;">
+    <div class="rl-glass{beam_cls}" style="border: 1px solid {border_color}; {glow} padding: 1.4rem; border-radius: 14px; margin-bottom: 1.5rem;">
         <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.6rem; margin-bottom: 0.6rem;">
             <div style="font-size: 1.35rem; font-weight: 800; color: {title_color}; display: flex; align-items: center; gap: 0.5rem;">
                 <span>{badge_icon}</span>

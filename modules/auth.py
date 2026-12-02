@@ -1143,7 +1143,7 @@ def render_auth_interface(on_navigate_home=None) -> None:
         # STICKY LOGIN CARD CONTAINER
         _render_html('<div class="rl-sticky-login-marker" style="display:none;"></div>')
         with st.container(border=True):
-            _render_html('<div class="rl-auth-card-marker" style="display:none;"></div>')
+            _render_html('<div class="rl-auth-card-marker rl-beam" style="display:none;"></div>')
 
             # ------------------------------------------------
             # 1. LOGIN MODE

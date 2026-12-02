@@ -5,6 +5,7 @@ and Plotly chart themes for a cohesive dark purple aesthetic (--bg: #0E0B1F).
 """
 
 import html
+import re
 from typing import Any, Dict, Optional, Union
 import streamlit as st
 
@@ -30,6 +31,12 @@ THEME_TOKENS: Dict[str, str] = {
 }
 
 CHART_COLOURWAY = ["#9B5CFF", "#7138F5", "#22D3EE", "#34D399", "#FBBF24", "#F87171"]
+
+_POLISH_STATIC_CSS = (
+    ':is(.rl-beam:not(.rl-auth-card-marker),[data-testid="stVerticalBlockBorderWrapper"]:has(.rl-beam)){border:1px solid var(--accent)!important;background-image:none!important}'
+    ':is(.rl-beam,[data-testid="stVerticalBlockBorderWrapper"]:has(.rl-beam))::before,.rl-kpi-num::after,[data-testid="stButton"] button[kind="primary"]::after{content:none!important;animation:none!important}'
+    '.rl-kpi-raw{opacity:1!important}'
+)
 
 
 def get_theme_css(reduce_effects: bool = False) -> str:
@@ -58,6 +65,29 @@ def get_theme_css(reduce_effects: bool = False) -> str:
         """
         box_shadow_rule = "box-shadow: 0 8px 24px rgba(11, 10, 26, 0.45) !important;"
         hero_glow = "background-image: radial-gradient(circle at 50% 0%, rgba(155, 92, 255, 0.16) 0%, transparent 70%) !important;"
+
+    if reduce_effects:
+        polish_css = _POLISH_STATIC_CSS
+    else:
+        polish_css = (
+            '@property --rl-beam-a{syntax:"<angle>";initial-value:0deg;inherits:false}'
+            '@property --n{syntax:"<integer>";initial-value:0;inherits:false}'
+            '@keyframes rl-beam{to{--rl-beam-a:360deg}}'
+            '@keyframes rl-kpi-c{to{--n:var(--rl-to)}}'
+            '@keyframes rl-kpi-s{0%,99%{opacity:0}100%{opacity:1}}'
+            '@keyframes rl-kpi-h{0%,99%{opacity:1}100%{opacity:0}}'
+            ':is(.rl-beam:not(.rl-auth-card-marker),[data-testid="stVerticalBlockBorderWrapper"]:has(.rl-beam)){position:relative!important}'
+            ':is(.rl-beam:not(.rl-auth-card-marker),[data-testid="stVerticalBlockBorderWrapper"]:has(.rl-beam))::before{content:"";position:absolute;inset:0;padding:1.5px;border-radius:inherit;background:conic-gradient(from var(--rl-beam-a),transparent 72%,rgba(155,92,255,.55) 86%,rgba(34,211,238,.25) 93%,transparent);-webkit-mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);-webkit-mask-composite:xor;mask-composite:exclude;pointer-events:none;z-index:2;animation:rl-beam 6s linear infinite}'
+            '.rl-kpi-num{display:inline-grid;font-variant-numeric:tabular-nums!important;counter-reset:n var(--n,var(--rl-to));animation:rl-kpi-c .8s ease-out 1 forwards}'
+            '.rl-kpi-num::after{content:counter(n);grid-area:1/1;animation:rl-kpi-h .8s linear 1 forwards}'
+            '.rl-kpi-raw{grid-area:1/1;animation:rl-kpi-s .8s linear 1 forwards}'
+            '[data-testid="stButton"] button[kind="primary"]{position:relative!important;overflow:hidden!important}'
+            '[data-testid="stButton"] button[kind="primary"]::after{content:"";position:absolute;inset:0;transform:translateX(-125%) skewX(-20deg);background:linear-gradient(90deg,transparent,rgba(255,255,255,.22),transparent);pointer-events:none}'
+            '[data-testid="stButton"] button[kind="primary"]:hover::after{transform:translateX(125%) skewX(-20deg);transition:transform .6s ease}'
+            '[data-testid="stSidebar"] [data-testid="stButton"] button[kind="primary"]::after{content:none!important}'
+            '.stApp:has(#rl-intro-overlay:not(:has(#rl-intro-skip-toggle:checked))) :is(.rl-beam::before,[data-testid="stVerticalBlockBorderWrapper"]:has(.rl-beam)::before,.rl-kpi-num,.rl-kpi-num::after,.rl-kpi-raw){animation-delay:2.9s!important}'
+            '@media (max-width:768px){:is(.rl-beam,[data-testid="stVerticalBlockBorderWrapper"]:has(.rl-beam))::before{content:none!important;animation:none!important}}'
+        )
 
     return f"""
     <style>
@@ -1967,6 +1997,7 @@ def get_theme_css(reduce_effects: bool = False) -> str:
             }}
         }}
 
+{polish_css}
         /* Accessibility: Prefers Reduced Motion */
         @media (prefers-reduced-motion: reduce) {{
             *, *::before, *::after {{
@@ -1981,6 +2012,7 @@ def get_theme_css(reduce_effects: bool = False) -> str:
                 transform: none !important;
                 opacity: 1 !important;
             }}
+            {_POLISH_STATIC_CSS}
         }}
     </style>
     """
@@ -2068,6 +2100,16 @@ def kpi_tile(
     """
     esc_label = html.escape(str(label))
     esc_val = html.escape(str(value))
+    raw_val = str(value).strip()
+    num_match = re.fullmatch(r"\d+(?:,\d{3})*", raw_val)
+    if num_match and int(raw_val.replace(",", "")) > 0:
+        target_int = int(raw_val.replace(",", ""))
+        val_html = (
+            f'<div class="rl-kpi-value rl-kpi-num" style="--rl-to: {target_int};">'
+            f'<span class="rl-kpi-raw">{esc_val}</span></div>'
+        )
+    else:
+        val_html = f'<div class="rl-kpi-value">{esc_val}</div>'
 
     tone_clean = str(tone).lower().strip()
     if tone_clean in ("pos", "positive", "good", "pass"):
@@ -2097,7 +2139,7 @@ def kpi_tile(
     <div class="rl-glass rl-kpi">
         <div>
             <div class="rl-kpi-label">{esc_label}</div>
-            <div class="rl-kpi-value">{esc_val}</div>
+            {val_html}
         </div>
         <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin-top: 0.4rem;">
             {sub_html}

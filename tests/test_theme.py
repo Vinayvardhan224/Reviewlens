@@ -91,6 +91,63 @@ class TestThemeDesignSystem(unittest.TestCase):
         tile = kpi_tile(evil_label, "100")
         self.assertNotIn("<script>", tile)
         self.assertIn(html.escape(evil_label), tile)
+        self.assertIn("rl-kpi-num", tile)
+        self.assertIn("--rl-to: 100;", tile)
+        self.assertIn('<span class="rl-kpi-raw">100</span>', tile)
+
+        evil_val = '<img src=x onerror=1>'
+        tile_str = kpi_tile("Note", evil_val)
+        self.assertNotIn("<img", tile_str)
+        self.assertNotIn("rl-kpi-num", tile_str)
+        self.assertIn(html.escape(evil_val), tile_str)
+
+    def test_css_polish_effects_and_constraints(self):
+        """Verifies pure-CSS polish rules, reduced-motion/mobile/intro guards, and beam opt-in scope."""
+        css_full = get_theme_css(reduce_effects=False)
+        css_reduced = get_theme_css(reduce_effects=True)
+
+        # Reduced-motion block & reduce_effects fallback keep static 1px accent border
+        rm_idx = css_full.index("@media (prefers-reduced-motion: reduce)")
+        rm_block = css_full[rm_idx:]
+        self.assertIn("border:1px solid var(--accent)!important", rm_block)
+        self.assertIn(".rl-kpi-num::after", rm_block)
+        self.assertIn("border:1px solid var(--accent)!important", css_reduced)
+        self.assertNotIn("@keyframes rl-beam", css_reduced)
+
+        # Border beam, KPI counter (@property --n, tabular-nums, 0.8s), shine button (0.6s hover only)
+        self.assertIn("@property --n", css_full)
+        self.assertIn("counter(n)", css_full)
+        self.assertIn("tabular-nums", css_full)
+        self.assertIn(".8s", css_full)
+        self.assertIn(":hover::after", css_full)
+        self.assertIn(".6s", css_full)
+        self.assertIn("@media (max-width:768px)", css_full)
+        self.assertIn("#rl-intro-overlay", css_full)
+
+        # Verify total polish CSS block stays under 3 KB (3072 bytes)
+        polish_start = css_full.index("@property --rl-beam-a")
+        polish_len = len(css_full[polish_start:rm_idx].encode("utf-8"))
+        self.assertLess(polish_len, 3072, f"Polish CSS exceeded 3 KB budget: {polish_len} bytes")
+
+        # Verify .rl-beam is applied ONLY to login card and Best pick verdict card
+        project_root = Path(__file__).resolve().parent.parent
+        allowed = {
+            project_root / "components" / "theme.py",
+            project_root / "modules" / "auth.py",
+            project_root / "components" / "comparison_view.py",
+        }
+        beam_files = []
+        for py_file in project_root.rglob("*.py"):
+            if any(p in py_file.parts for p in (".git", ".venv", "tests", "__pycache__", "scratch")):
+                continue
+            if "rl-beam" in py_file.read_text(encoding="utf-8", errors="ignore"):
+                beam_files.append(py_file)
+        self.assertEqual(set(beam_files), allowed, f"Unexpected .rl-beam usages: {beam_files}")
+
+        comp_src = (project_root / "components" / "comparison_view.py").read_text(encoding="utf-8")
+        self.assertIn('beam_cls = "" if is_too_close else " rl-beam"', comp_src)
+        auth_src = (project_root / "modules" / "auth.py").read_text(encoding="utf-8")
+        self.assertIn("rl-auth-card-marker rl-beam", auth_src)
 
     def test_apply_glass_layout_plotly(self):
         """Verifies Plotly figures receive transparent background and dark purple colorway."""
