@@ -17,6 +17,7 @@ from reviewlens.sentiment.vader_analyzer import SentimentAnalyzer
 from reviewlens.spam_detector.detector import SpamDetector, detect_near_duplicates, detect_review_bursts
 from modules.aspect_analysis import analyze_reviews_aspects
 from modules.sentiment import compute_nss
+from modules.language_check import looks_non_english
 
 _shared_sia = SentimentAnalyzer()
 _shared_spam = SpamDetector()
@@ -46,7 +47,8 @@ def decompose_review_words(text: str) -> List[Dict[str, Any]]:
 def analyze_custom_reviews_csv(
     df: pd.DataFrame,
     category: str = "Electronics",
-    max_rows: int = 5000
+    max_rows: int = 5000,
+    exclude_non_english: bool = False,
 ) -> Dict[str, Any]:
     """
     Run full batch analysis and word-level explainability on a user-uploaded reviews DataFrame.
@@ -63,9 +65,9 @@ def analyze_custom_reviews_csv(
     if df is None or df.empty:
         raise ValueError("Uploaded CSV is empty or could not be parsed.")
 
-    # 1. Enforce row cap
+    # 1. Enforce row cap & sequential index
     is_capped = len(df) > max_rows
-    working_df = df.iloc[:max_rows].copy()
+    working_df = df.iloc[:max_rows].reset_index(drop=True).copy()
 
     # 2. Normalize text column
     text_col = None
@@ -112,6 +114,7 @@ def analyze_custom_reviews_csv(
 
     pos_drivers = Counter()
     neg_drivers = Counter()
+    non_en_flags = [looks_non_english(t) for t in working_df["clean_text"]]
 
     for idx, row in working_df.iterrows():
         t = row["clean_text"]
@@ -128,34 +131,34 @@ def analyze_custom_reviews_csv(
         spam_scores.append(sp_res.spam_score)
         reasons_list.append("; ".join(sp_res.reasons) if sp_res.reasons else "Clean")
 
-        # Word-level explainability counter
-        words = re.findall(r"\b[a-zA-Z]{3,}\b", t.lower())
-        for w in words:
-            valence = _shared_sia.sia.lexicon.get(w, 0.0)
-            if valence >= 1.0:
-                pos_drivers[w] += 1
-            elif valence <= -1.0:
-                neg_drivers[w] += 1
+        # Word-level explainability counter (excluded rows skipped when filtering non-English)
+        if not (exclude_non_english and non_en_flags[idx]):
+            for w in re.findall(r"\b[a-zA-Z]{3,}\b", t.lower()):
+                valence = _shared_sia.sia.lexicon.get(w, 0.0)
+                if valence >= 1.0:
+                    pos_drivers[w] += 1
+                elif valence <= -1.0:
+                    neg_drivers[w] += 1
 
-    working_df["predicted_sentiment"] = sentiments
-    working_df["sentiment_compound"] = compounds
-    working_df["is_spam"] = is_spam_list
-    working_df["spam_score"] = spam_scores
-    working_df["audit_flags"] = reasons_list
+    working_df["predicted_sentiment"], working_df["sentiment_compound"] = sentiments, compounds
+    working_df["is_spam"], working_df["spam_score"], working_df["audit_flags"] = is_spam_list, spam_scores, reasons_list
+    working_df["is_non_english"] = non_en_flags
+    non_en_count = sum(1 for flag in non_en_flags if flag)
 
-    # 6. Compute KPIs
-    total = len(working_df)
-    pos_c = sum(1 for s in sentiments if s == "POSITIVE")
-    neg_c = sum(1 for s in sentiments if s == "NEGATIVE")
-    neu_c = sum(1 for s in sentiments if s == "NEUTRAL")
+    # 6. Compute KPIs (excluding flagged non-English rows when exclude_non_english=True)
+    headline_mask = (~working_df["is_non_english"]) if exclude_non_english else pd.Series([True] * len(working_df))
+    headline_df = working_df.loc[headline_mask]
+    h_sents = headline_df["predicted_sentiment"].tolist()
+    total = len(headline_df)
+    pos_c, neg_c, neu_c = sum(s == "POSITIVE" for s in h_sents), sum(s == "NEGATIVE" for s in h_sents), sum(s == "NEUTRAL" for s in h_sents)
     nss = compute_nss(pos_c, neg_c, total)
-    spam_c = sum(1 for sp in is_spam_list if sp)
+    spam_c = int(headline_df["is_spam"].sum()) if total else 0
     spam_rate = round((spam_c / max(1, total)) * 100, 1)
-
-    mean_rating = round(float(ratings.mean()), 2) if ratings is not None and not ratings.isna().all() else None
+    h_ratings = ratings.loc[headline_mask] if ratings is not None else None
+    mean_rating = round(float(h_ratings.mean()), 2) if h_ratings is not None and not h_ratings.isna().all() else None
 
     # 7. Aspect Analysis
-    aspect_df = working_df.rename(columns={text_col: "review_text"})
+    aspect_df = headline_df.rename(columns={text_col: "review_text"})
     aspect_res = analyze_reviews_aspects(aspect_df, category=category)
 
     # 8. Spam Bursts and Duplicates
@@ -173,8 +176,10 @@ def analyze_custom_reviews_csv(
 
     return {
         "status": "ok",
-        "total_rows": total,
+        "total_rows": len(working_df),
         "is_capped": is_capped,
+        "non_english_count": non_en_count,
+        "non_english_excluded": bool(exclude_non_english and non_en_count > 0),
         "kpis": {
             "total_reviews": total,
             "positive_count": pos_c,
