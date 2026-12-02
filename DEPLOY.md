@@ -47,6 +47,10 @@ This document describes how to deploy ReviewLens across supported hosting target
 > **Ephemeral Filesystem on Free Streamlit Community Cloud**:
 > Files written to disk on Streamlit Community Cloud (such as `data/users.json` and `data/otp_rate_limits.json`) reside on an ephemeral container filesystem and reset whenever the container sleeps or reboots. This is completely standard and safe for demonstrations and academic presentations. For persistent production accounts across deployments, connect ReviewLens to an external cloud database (e.g., Supabase PostgreSQL, Firebase, or MongoDB Atlas).
 
+> [!NOTE]
+> **Health Probe & Scheduled Keep-Warm (Unofficial Workaround)**:
+> ReviewLens includes `scripts/health_check.py` (retries `APP_URL` for up to 90 s with backoff) and `.github/workflows/keep_warm.yml` (runs every 6 hours and via manual `workflow_dispatch`). This is an **unofficial workaround** to reduce cold-start wake times; free Streamlit Community Cloud hosting can still put the container to sleep after inactivity or platform restarts. Run `python scripts/health_check.py` right before any live demo.
+
 > [!IMPORTANT]
 > **Mobile SMS OTP (Twilio) Caveats**:
 > SMS verification is completely optional. A Twilio trial account can only dispatch SMS to verified personal phone numbers. Furthermore, commercial SMS delivery to Indian phone numbers (`+91`) requires mandatory TRAI DLT registration and pre-approved sender headers. For frictionless evaluation, use Email OTP (Gmail SMTP) or Demo Sandbox mode (`REVIEWLENS_DEMO_MODE=1`).

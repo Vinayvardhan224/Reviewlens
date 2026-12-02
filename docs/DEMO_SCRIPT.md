@@ -4,14 +4,14 @@ Designed for project defense, viva panels, and live jury walkthroughs. Every ste
 
 ---
 
-## Pre-Demo Checklist (15 Minutes Before Presenting)
+## Pre-demo checklist
 
-- [ ] **Wake the live Streamlit Cloud app** (`https://reviewlens-9k8vcvrrt97d99gtjoddvq.streamlit.app`) at least 3 minutes prior so cold container boot (~20–30 s) finishes before evaluators watch.
-- [ ] **Open a clean Incognito browser window** with the app URL loaded (so `intro_done` plays cleanly for first-time viewers).
-- [ ] **Local backup terminal ready**: Keep `streamlit run app.py` running or ready locally on `http://localhost:8501` in case venue Wi-Fi drops.
-- [ ] **Laptop battery >= 80%** (or plugged in) and hot-spot / mobile data tethered on standby.
-- [ ] **Installed app on phone**: Verify the ReviewLens PWA / Android APK (`ReviewLens.apk`) is pre-installed and opens cleanly.
-- [ ] **Backup screenshots & screen recording**: Keep `share_assets/` PNGs and your pre-recorded walkthrough video open in a media folder.
+- [ ] **Run the health check**: Execute `python scripts/health_check.py` (retries up to 90 s to wake the live cloud app and prints `OK` with response latency).
+- [ ] **Open in incognito**: Launch `https://reviewlens-9k8vcvrrt97d99gtjoddvq.streamlit.app` in an Incognito browser window so `intro_done` plays cleanly for first-time viewers.
+- [ ] **Log in as Guest**: Click **Continue as Guest** on the single-render auth gate to verify immediate workspace entry without credential prompts.
+- [ ] **Open Live Analyzer**: Navigate to **🧪 Live Review Analyzer**, click **✨ Try a sample** (or paste a mixed review), and confirm aspect clauses and highlights render immediately.
+- [ ] **Check the installed app**: Open the pre-installed PWA (`https://vinayvardhan224.github.io/Reviewlens/`) or Android APK (`ReviewLens.apk`) on your phone to confirm mobile responsiveness and offline shell availability.
+- [ ] **Local backup & screenshots ready**: Keep `streamlit run app.py` ready on `http://localhost:8501` and `share_assets/` open in a media folder if venue Wi-Fi drops.
 
 ---
 

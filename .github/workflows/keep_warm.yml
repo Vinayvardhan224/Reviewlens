@@ -1,0 +1,25 @@
+name: Keep ReviewLens App Warm
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 */6 * * *"
+
+jobs:
+  health-probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install requests
+        run: python -m pip install --no-cache-dir requests
+
+      - name: Run ReviewLens Health Check (90s wake retry)
+        run: python scripts/health_check.py
