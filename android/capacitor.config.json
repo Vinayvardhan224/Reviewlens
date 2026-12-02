@@ -5,7 +5,7 @@
   "bundledWebRuntime": false,
   "backgroundColor": "#0E0B1F",
   "server": {
-    "url": "https://reviewlens-9k8vcvrrt97d99gtjoddvq.streamlit.app",
+    "url": "https://reviewlens-9k8vcvrrt97d99gtjoddvq.streamlit.app?embed=true&app=1",
     "cleartext": false
   },
   "android": {

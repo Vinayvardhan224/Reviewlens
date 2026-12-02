@@ -51,3 +51,33 @@ def get_apk_url() -> str:
         return configured
     return DEFAULT_APK_URL
 
+
+def is_running_as_app() -> bool:
+    """
+    Returns True when loaded from the installed PWA or Android wrapper (?app=1).
+    Persists running_as_app in st.session_state so the flag survives reruns.
+    """
+    try:
+        import streamlit as st
+
+        qp_val = False
+        qp = getattr(st, "query_params", None)
+        if qp is not None:
+            raw = qp.get("app")
+            if isinstance(raw, (list, tuple)):
+                raw = raw[0] if raw else None
+            if raw is not None and str(raw).strip().lower() in ("1", "true", "yes"):
+                qp_val = True
+
+        ss = getattr(st, "session_state", None)
+        if ss is not None:
+            if qp_val:
+                ss["running_as_app"] = True
+                return True
+            if "running_as_app" in ss:
+                return bool(ss["running_as_app"])
+            ss["running_as_app"] = False
+        return qp_val
+    except Exception:
+        return False
+

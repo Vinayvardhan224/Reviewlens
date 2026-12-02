@@ -46,6 +46,7 @@ from modules.otp_email import (
 )
 from components.top_bar import render_top_bar, get_top_bar_html
 from components.install_page import show_install_dialog
+from modules.app_config import is_running_as_app, get_apk_url, get_app_url, get_pwa_url
 
 USER_DB_PATH = Path(__file__).resolve().parent.parent / "data" / "users.json"
 LAPTOP_IMG_PATH = Path(__file__).resolve().parent.parent / "static" / "images" / "auth_laptop_illustration.png"
@@ -1078,6 +1079,14 @@ def render_auth_interface(on_navigate_home=None) -> None:
                 logout_user()
                 st.toast("Signed out successfully.", icon="ℹ️")
                 st.rerun()
+        if not is_running_as_app():
+            st.markdown("<div style='height: 0.5rem;'></div>", unsafe_allow_html=True)
+            app_act1, app_act2 = st.columns(2)
+            with app_act1:
+                if st.button("📲 Install app", key="profile_btn_install_app", use_container_width=True):
+                    show_install_dialog(get_app_url(), pwa_shell_url=get_pwa_url())
+            with app_act2:
+                st.link_button("🤖 Download APK", get_apk_url(), use_container_width=True)
         return
 
     # ----------------------------------------------------
@@ -1864,6 +1873,11 @@ def render_auth_interface(on_navigate_home=None) -> None:
     # ----------------------------------------------------
     # FOOTER
     # ----------------------------------------------------
+    install_footer_html = (
+        ""
+        if is_running_as_app()
+        else '<span style="color: var(--accent); font-size: 0.86rem; font-weight: 600;">Install App 📲</span>'
+    )
     _render_html(f"""
     <div class="rl-reveal" style="margin-top: 3.5rem; padding: 1.5rem 0; border-top: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
         <div>
@@ -1874,9 +1888,7 @@ def render_auth_interface(on_navigate_home=None) -> None:
             <a href="https://github.com/Vinayvardhan224/Reviewlens" target="_blank" style="color: var(--muted); text-decoration: none; font-size: 0.86rem; transition: color 0.15s ease;">
                 GitHub Repository ↗
             </a>
-            <span style="color: var(--accent); font-size: 0.86rem; font-weight: 600;">
-                Install App 📲
-            </span>
+            {install_footer_html}
         </div>
     </div>
     """)

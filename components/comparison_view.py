@@ -35,12 +35,6 @@ def render_comparison_view(
     if compare_tray is None:
         compare_tray = []
 
-    st.markdown("## ⚔️ **Product Comparison**")
-    st.caption(
-        "Shopper-friendly, evidence-based head-to-head evaluation across 2 or 3 products "
-        "in the same category. Designed for shoppers who want clear verdicts and verified evidence."
-    )
-
     # ---------------------------------------------------------
     # 1. CATEGORY SELECTION & SAME-CATEGORY ENFORCEMENT
     # ---------------------------------------------------------

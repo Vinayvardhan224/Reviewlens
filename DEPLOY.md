@@ -156,6 +156,10 @@ To expose a direct **"Download APK"** button on the Install App page and the Dow
 3. When `APK_URL` is set, ReviewLens displays a prominent **"Download APK"** button and sideload instructions. If unset, the button is safely hidden.
 
 > [!NOTE]
+> **Streamlit "Built with Streamlit" Bar & App Mode (`?embed=true&app=1`)**:
+> The default **"Built with Streamlit"** footer/bar only appears when the app is opened directly in a normal browser tab. Both the installed PWA (`pwa/index.html` / `pwa/config.js`) and Android wrapper (`android/capacitor.config.json` / `android/www/index.html`) load the Streamlit app with `?embed=true&app=1`, which hides Streamlit's embed bar and hides browser-only **Install app** / **Download APK** / **Open installable version** controls inside the app.
+
+> [!NOTE]
 > **Android Installation (Sideloading)**:
 > Open the downloaded APK on your phone and enable *"Install from unknown sources"* (or *"Allow from this source"*).
 > **iPhone Users**: Apple iOS does not support sideloaded APK files; iPhone and iPad users should use Safari's **"Add to Home Screen"** to install the Progressive Web App.

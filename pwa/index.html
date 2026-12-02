@@ -386,9 +386,12 @@
       }
 
       // Format URL for clean full-screen embedding in Streamlit
-      let embedUrl = resolvedAppUrl;
+      let embedUrl = (typeof buildAppUrl === "function") ? buildAppUrl(resolvedAppUrl) : resolvedAppUrl;
       if (!embedUrl.includes("embed=true")) {
         embedUrl += (embedUrl.includes("?") ? "&" : "?") + "embed=true";
+      }
+      if (!embedUrl.includes("app=1")) {
+        embedUrl += (embedUrl.includes("?") ? "&" : "?") + "app=1";
       }
 
       const frame = document.getElementById("app-frame");

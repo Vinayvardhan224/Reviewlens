@@ -87,7 +87,7 @@ from modules.pdf_report import generate_product_pdf_report
 from modules.csv_analyzer import analyze_custom_reviews_csv, decompose_review_words
 from modules.navigation import NAV_GROUPS, ALL_NAV_VIEWS, get_group_for_view
 from modules.secrets_util import get_secret
-from modules.app_config import get_app_url
+from modules.app_config import get_app_url, get_apk_url, is_running_as_app
 from modules.auth import get_current_user, render_auth_interface, logout_user, check_session_timeout
 from components.header import render_header
 from components.product_card import render_product_card
@@ -151,6 +151,7 @@ except Exception:
 
 # Inject Glassmorphism Design System Theme
 inject_theme()
+running_as_app = is_running_as_app()
 
 # Render DEMO MODE banner if active
 if is_demo_mode_enabled():
@@ -408,16 +409,19 @@ with st.sidebar.expander("PREFERENCES", expanded=False):
         st.rerun()
 
 # Bottom: Compact Install App card + Compact User Card with small text Sign out
-with st.sidebar.container():
-    st.markdown("""
-    <div class="rl-sb-install-card">
-        <div class="rl-sb-install-title">Get ReviewLens App</div>
-        <div class="rl-sb-install-sub">Install PWA or Android APK</div>
-    </div>
-    """, unsafe_allow_html=True)
-    install_active = (current_view == "📲 Install App")
-    if st.button("📲 Install app", key="nav_btn_📲 Install App", type="primary" if install_active else "secondary", use_container_width=True):
-        navigate_to("📲 Install App")
+if not running_as_app:
+    _apk_dl_url = html.escape(get_apk_url(), quote=True)
+    with st.sidebar.container():
+        st.markdown(f"""
+        <div class="rl-sb-install-card">
+            <div class="rl-sb-install-title">Get ReviewLens App</div>
+            <div class="rl-sb-install-sub">Install PWA or Android APK</div>
+            <a href="{_apk_dl_url}" target="_blank" class="rl-sb-apk-link" style="display: inline-block; margin-top: 0.35rem; font-size: 12px; font-weight: 600; color: var(--accent); text-decoration: none;">🤖 Download APK ↗</a>
+        </div>
+        """, unsafe_allow_html=True)
+        install_active = (current_view == "📲 Install App")
+        if st.button("📲 Install app", key="nav_btn_📲 Install App", type="primary" if install_active else "secondary", use_container_width=True):
+            navigate_to("📲 Install App")
 
 st.sidebar.markdown(f"""
 <div class="rl-sb-user-card">

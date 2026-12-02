@@ -9,7 +9,7 @@ from typing import Optional, Dict, Any, Callable
 import streamlit as st
 
 from components.install_page import show_install_dialog
-from modules.app_config import get_app_url, get_pwa_url
+from modules.app_config import get_app_url, get_pwa_url, is_running_as_app
 
 
 def _format_breadcrumb_page(active_nav: str) -> str:
@@ -45,10 +45,16 @@ def get_top_bar_html(
     compare tray pill, 'Install app', and user avatar.
     """
     pwa_url = get_pwa_url()
+    running_app = is_running_as_app()
     if is_authenticated and user and user.get("authenticated"):
         u_name = html.escape(str(user.get("display_name", "Shopper")))
         avatar_letter = html.escape(str(user.get("avatar_letter", (u_name[:1] or "U"))).upper())
         page_label = html.escape(_format_breadcrumb_page(active_nav))
+        install_btn_html = (
+            ""
+            if running_app
+            else f'<a href="{pwa_url}" target="_blank" class="rl-tb-btn-accent rl-tb-dl-auth" style="background: var(--accent); color: var(--text); border: none; border-radius: 8px; height: 32px; padding: 0 0.85rem; font-size: 13px; font-weight: 600; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center;">Install app</a>'
+        )
         return (
             f'<div class="rl-top-bar rl-saas-topbar">'
             f'<div class="rl-tb-crumb" aria-label="Breadcrumb">'
@@ -62,17 +68,22 @@ def get_top_bar_html(
             f'</div>'
             f'<div class="rl-top-bar-actions" style="display: flex; align-items: center; gap: 0.55rem; flex-wrap: nowrap;">'
             f'<div class="rl-tb-tray-pill"><span>⚔️ {compare_count}/3</span></div>'
-            f'<a href="{pwa_url}" target="_blank" class="rl-tb-btn-accent" style="background: var(--accent); color: var(--text); border: none; border-radius: 8px; height: 32px; padding: 0 0.85rem; font-size: 13px; font-weight: 600; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center;">Install app</a>'
+            f'{install_btn_html}'
             f'<span class="rl-sb-avatar" title="{u_name}" aria-label="{u_name}">{avatar_letter}</span>'
             f'</div>'
             f'</div>'
         )
     else:
+        dl_login_html = (
+            ""
+            if running_app
+            else f'<a href="{pwa_url}" target="_blank" class="rl-tb-btn-accent" style="background: var(--accent); color: var(--text); border: none; border-radius: 9999px; height: 36px; padding: 0 1rem; font-size: 13.5px; font-weight: 600; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center;">📥 Download app</a>'
+        )
         actions_html = (
             f'<div class="rl-top-bar-actions" style="display: flex; align-items: center; gap: 0.85rem; flex-wrap: wrap;">'
             f'<a href="#login" class="rl-tb-link" style="font-size: 14px; color: var(--muted); text-decoration: none; font-weight: 500;">Log in</a>'
             f'<a href="#signup" class="rl-tb-link rl-tb-signup" style="font-size: 14px; color: var(--muted); text-decoration: none; font-weight: 500;">Create account</a>'
-            f'<a href="{pwa_url}" target="_blank" class="rl-tb-btn-accent" style="background: var(--accent); color: var(--text); border: none; border-radius: 9999px; height: 36px; padding: 0 1rem; font-size: 13.5px; font-weight: 600; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center;">📥 Download app</a>'
+            f'{dl_login_html}'
             f'</div>'
         )
 
@@ -104,6 +115,7 @@ def render_top_bar(
     if not app_url:
         app_url = get_app_url()
     pwa_url = get_pwa_url()
+    running_app = is_running_as_app()
     if not is_authenticated:
         col_brand, col_dl = st.columns([1.4, 1.2])
         with col_brand:
@@ -115,10 +127,11 @@ def render_top_bar(
             )
             st.markdown(brand_html, unsafe_allow_html=True)
         with col_dl:
-            st.markdown('<div class="rl-tb-dl-wrap" style="display: flex; justify-content: flex-end; align-items: center;">', unsafe_allow_html=True)
-            if st.button("📥 Download app", key="tb_btn_dl_login", type="primary", use_container_width=True):
-                show_install_dialog(app_url, pwa_shell_url=pwa_url)
-            st.markdown('</div>', unsafe_allow_html=True)
+            if not running_app:
+                st.markdown('<div class="rl-tb-dl-wrap" style="display: flex; justify-content: flex-end; align-items: center;">', unsafe_allow_html=True)
+                if st.button("📥 Download app", key="tb_btn_dl_login", type="primary", use_container_width=True):
+                    show_install_dialog(app_url, pwa_shell_url=pwa_url)
+                st.markdown('</div>', unsafe_allow_html=True)
     else:
         u_name = html.escape(str(user.get("display_name", "Shopper"))) if user else "Shopper"
         avatar_letter = html.escape(str(user.get("avatar_letter", (u_name[:1] or "U")))).upper() if user else "U"
@@ -132,7 +145,11 @@ def render_top_bar(
                 st.session_state["pending_nav"] = target
                 st.rerun()
 
-        col_crumb, col_search_desk, col_search_mob, col_tray, col_dl, col_avatar = st.columns([2.2, 2.1, 0.5, 0.85, 1.05, 0.5])
+        if running_app:
+            col_crumb, col_search_desk, col_search_mob, col_tray, col_avatar = st.columns([2.2, 2.1, 0.5, 0.85, 0.5])
+            col_dl = None
+        else:
+            col_crumb, col_search_desk, col_search_mob, col_tray, col_dl, col_avatar = st.columns([2.2, 2.1, 0.5, 0.85, 1.05, 0.5])
         with col_crumb:
             st.markdown(
                 '<div class="rl-saas-topbar-marker" style="display:none;"></div>'
@@ -164,9 +181,12 @@ def render_top_bar(
                 f'</div>',
                 unsafe_allow_html=True,
             )
-        with col_dl:
-            if st.button("Install app", key="tb_btn_dl_auth", type="primary"):
-                show_install_dialog(app_url, pwa_shell_url=pwa_url)
+        if col_dl is not None:
+            with col_dl:
+                st.markdown('<div class="rl-tb-dl-auth">', unsafe_allow_html=True)
+                if st.button("Install app", key="tb_btn_dl_auth", type="primary"):
+                    show_install_dialog(app_url, pwa_shell_url=pwa_url)
+                st.markdown('</div>', unsafe_allow_html=True)
         with col_avatar:
             st.markdown('<div class="rl-tb-avatar-btn">', unsafe_allow_html=True)
             if st.button(avatar_letter, key="tb_btn_avatar", help=f"{u_name} — Profile"):
