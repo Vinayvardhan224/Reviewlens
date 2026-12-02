@@ -32,9 +32,10 @@ THEME_TOKENS: Dict[str, str] = {
 
 CHART_COLOURWAY = ["#9B5CFF", "#7138F5", "#22D3EE", "#34D399", "#FBBF24", "#F87171"]
 
+_BEAM_SEL = ':is(.rl-beam:not(.rl-auth-card-marker),[data-testid="stVerticalBlockBorderWrapper"]:has(.rl-beam),[data-testid="stVerticalBlock"]:has(>.stElementContainer .rl-beam))'
 _POLISH_STATIC_CSS = (
-    ':is(.rl-beam:not(.rl-auth-card-marker),[data-testid="stVerticalBlockBorderWrapper"]:has(.rl-beam)){border:1px solid var(--accent)!important;background-image:none!important}'
-    ':is(.rl-beam,[data-testid="stVerticalBlockBorderWrapper"]:has(.rl-beam))::before,.rl-kpi-num::after,[data-testid="stButton"] button[kind="primary"]::after{content:none!important;animation:none!important}'
+    f':root{{--rl-bc:none}}{_BEAM_SEL}{{border:1px solid var(--accent)!important;background-image:none!important}}'
+    '.rl-kpi-num::after,[data-testid="stButton"] button[kind="primary"]::after{content:none!important;animation:none!important}'
     '.rl-kpi-raw{opacity:1!important}'
 )
 
@@ -76,17 +77,17 @@ def get_theme_css(reduce_effects: bool = False) -> str:
             '@keyframes rl-kpi-c{to{--n:var(--rl-to)}}'
             '@keyframes rl-kpi-s{0%,99%{opacity:0}100%{opacity:1}}'
             '@keyframes rl-kpi-h{0%,99%{opacity:1}100%{opacity:0}}'
-            ':is(.rl-beam:not(.rl-auth-card-marker),[data-testid="stVerticalBlockBorderWrapper"]:has(.rl-beam)){position:relative!important}'
-            ':is(.rl-beam:not(.rl-auth-card-marker),[data-testid="stVerticalBlockBorderWrapper"]:has(.rl-beam))::before{content:"";position:absolute;inset:0;padding:1.5px;border-radius:inherit;background:conic-gradient(from var(--rl-beam-a),transparent 72%,rgba(155,92,255,.55) 86%,rgba(34,211,238,.25) 93%,transparent);-webkit-mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);-webkit-mask-composite:xor;mask-composite:exclude;pointer-events:none;z-index:2;animation:rl-beam 6s linear infinite}'
-            '.rl-kpi-num{display:inline-grid;font-variant-numeric:tabular-nums!important;counter-reset:n var(--n,var(--rl-to));animation:rl-kpi-c .8s ease-out 1 forwards}'
-            '.rl-kpi-num::after{content:counter(n);grid-area:1/1;animation:rl-kpi-h .8s linear 1 forwards}'
-            '.rl-kpi-raw{grid-area:1/1;animation:rl-kpi-s .8s linear 1 forwards}'
+            f'{_BEAM_SEL}{{position:relative!important}}'
+            f'{_BEAM_SEL}::before{{content:var(--rl-bc,"");position:absolute;inset:0;padding:1.5px;border-radius:inherit;background:conic-gradient(from var(--rl-beam-a),transparent 72%,rgba(155,92,255,.55) 86%,rgba(34,211,238,.25) 93%,transparent);-webkit-mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);-webkit-mask-composite:xor;mask-composite:exclude;pointer-events:none;z-index:2;animation:rl-beam 6s linear infinite var(--rl-id,0s)}}'
+            '.rl-kpi-num{display:inline-grid;font-variant-numeric:tabular-nums!important;counter-reset:n var(--n,var(--rl-to));animation:rl-kpi-c .8s ease-out var(--rl-id,0s) 1 forwards}'
+            '.rl-kpi-num::after{content:counter(n);grid-area:1/1;animation:rl-kpi-h .8s linear var(--rl-id,0s) 1 forwards}'
+            '.rl-kpi-raw{grid-area:1/1;animation:rl-kpi-s .8s linear var(--rl-id,0s) 1 forwards}'
             '[data-testid="stButton"] button[kind="primary"]{position:relative!important;overflow:hidden!important}'
             '[data-testid="stButton"] button[kind="primary"]::after{content:"";position:absolute;inset:0;transform:translateX(-125%) skewX(-20deg);background:linear-gradient(90deg,transparent,rgba(255,255,255,.22),transparent);pointer-events:none}'
             '[data-testid="stButton"] button[kind="primary"]:hover::after{transform:translateX(125%) skewX(-20deg);transition:transform .6s ease}'
             '[data-testid="stSidebar"] [data-testid="stButton"] button[kind="primary"]::after{content:none!important}'
-            '.stApp:has(#rl-intro-overlay:not(:has(#rl-intro-skip-toggle:checked))) :is(.rl-beam::before,[data-testid="stVerticalBlockBorderWrapper"]:has(.rl-beam)::before,.rl-kpi-num,.rl-kpi-num::after,.rl-kpi-raw){animation-delay:2.9s!important}'
-            '@media (max-width:768px){:is(.rl-beam,[data-testid="stVerticalBlockBorderWrapper"]:has(.rl-beam))::before{content:none!important;animation:none!important}}'
+            '.stApp:has(#rl-intro-overlay:not(:has(#rl-intro-skip-toggle:checked))){--rl-id:2.9s}'
+            '@media (max-width:768px){:root{--rl-bc:none}}'
         )
 
     return f"""
