@@ -78,7 +78,7 @@ elif st.session_state["nav_view"] == "Smartphones":
 
         self.assertEqual(
             NAV_GROUPS["WORKSPACE"],
-            ["🏠 Product Explorer & Storefront", "🔍 Review Intelligence", "🧪 Live Review Analyzer"],
+            ["🏠 Product Explorer & Storefront", "🔍 Review Intelligence", "🧪 Live Review Analyzer", "💾 Saved Analyses"],
         )
         self.assertEqual(
             NAV_GROUPS["COMPARE"],

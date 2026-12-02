@@ -582,7 +582,7 @@ SYSTEM_LIMITATIONS: List[Dict[str, str]] = [
     },
     {
         "title": "English Language Only",
-        "description": "Lexicons and dependency parsing models operate strictly on English syntax; multilingual reviews require prior machine translation."
+        "description": "Lexicons and dependency parsing models operate strictly on English syntax; non-English reviews are flagged with a warning and excluded from batch metrics by default unless 'Include them anyway' is ticked."
     },
     {
         "title": "SST-2 Movie Domain Shift",

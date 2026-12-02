@@ -41,7 +41,7 @@ _SPANISH_WORDS = frozenset({
     "muy", "bueno", "buena", "buenos", "malo", "mala", "excelente", "horrible",
     "pesimo", "pésimo", "batería", "bateria", "cámara", "camara", "pantalla",
     "precio", "calidad", "producto", "gracias", "sí", "que", "qué", "como",
-    "cómo", "todo", "nada", "algo", "mucho", "poco", "más", "mejor", "peor",
+    "cómo", "todos", "todas", "nada", "algo", "mucho", "poco", "más", "mejor", "peor",
     "también", "tambien", "cuando", "donde", "tiene", "tengo", "funciona",
     "compre", "compré", "dura", "lento", "rapido", "rápido", "caro", "barato",
     "recomiendo", "vale", "pena", "mal", "bien",

@@ -29,13 +29,14 @@
 
 ## 🌟 Implemented Features
 
-- **Review Intelligence & Catalogue Explorer**: Grouped sidebar navigation (`ANALYZE`, `COMPARE`, `SHOP (demo)`, `MORE`), keyword search, brand/price/rating filters, curated 12-product catalogue with INR formatting, and Amazon India outbound links.
-- **Live Review Analyzer & Diagnostic Lab**: Real-time VADER polarity + custom e-commerce domain modifiers, word-level highlight explainability (`components/highlight.py`), Plutchik-style emotion distribution, rating-sentiment mismatch flagging, managerial response drafts, SWOT synthesis, and Vector-inspired 6-layer Engineering Action Briefs with Gherkin BDD export.
+- **Review Intelligence & Catalogue Explorer**: Grouped sidebar navigation (`WORKSPACE`, `COMPARE`, `SHOP`, `RESEARCH`), keyword search, brand/price/rating filters, curated 12-product catalogue with INR formatting, and Amazon India outbound links.
+- **Live Review Analyzer & Diagnostic Lab**: Real-time VADER polarity + custom e-commerce domain modifiers, word-level highlight explainability (`components/highlight.py`), Plutchik-style emotion distribution, rating-sentiment mismatch flagging, `"Try a sample"` quick review cycling (`Sample data`), non-English detection warning, managerial response drafts, SWOT synthesis, and Vector-inspired 6-layer Engineering Action Briefs with Gherkin BDD export.
 - **Category-Specific ABSA & Quote Grounding**: Separate taxonomies for *Smartphones*, *Laptops*, *Headphones*, and *Cameras*, clause-level contrastive splitting (`but`, `however`, `although`), unique quote attribution (no quote duplicated across aspects), and `None` / `"Insufficient review data"` reporting when mentions are absent.
 - **Evidence-Gated Product Comparison**: Supports 2 or 3 products strictly within the same category (mixed categories refused), enforces `>= 3` mentions per aspect for wins, reports `"Too close to call"` for small (`< 10` reviews), imbalanced, or near-equal samples, compares differing specifications objectively, and visualizes aspect polygons on radar charts.
 - **Algorithmic Recommendations**: Weighted composite ranking ($\text{Rating} \times 0.30 + \text{NSS}_{\text{norm}} \times 0.45 + \text{CSAT} \times 0.25$) selecting *Best Overall*, *Best Budget*, and aspect winners (`>= 3` mentions required).
 - **Topic Modeling & Extractive Review Q&A**: Unsupervised sklearn LDA topic clustering (`k = 2..6`) and TF-IDF cosine-similarity extractive Q&A with citation badges (zero external LLM calls).
-- **Custom CSV Batch Analyzer & PDF Dossier**: Up to 5,000-row CSV upload, temporal burst detection, near-duplicate review flagging, word driver charts, and downloadable ReportLab PDF dossiers.
+- **Custom CSV & Excel Batch Analyzer + PDF Dossier**: Up to 5,000-row `.csv`, `.xlsx`, and `.xls` upload (with multi-sheet picker, `"What we found"` load summary, `"Use sample file"` / `"Download sample file"` buttons for `data/sample_reviews.xlsx`), non-English flagging & default batch exclusion (`Include them anyway` toggle), temporal burst detection, near-duplicate review flagging, word driver charts, and downloadable ReportLab PDF dossiers.
+- **Saved Analyses Workspace**: Per-user analysis snapshots (`data/saved_analyses.json`, git-ignored, atomic lock writes, 50-item cap) accessible under `💾 Saved Analyses` to reopen, search, rename, delete (with confirmation), export PDF, and compare two saved runs side by side.
 - **FastAPI Microservice & CLI**: REST API (`api.py`) with Swagger UI at `/docs`, sliding-window IP rate limiter (60 req/min), optional API-key auth (`X-API-Key` / Bearer), 15 MB payload cap, CSV upload validation, plus CLI tool (`cli.py`).
 - **Hardened Authentication & Intro**: Single-render auth gate before data loading, salted PBKDF2-HMAC-SHA256 (600k iterations), email OTP hashing/cooldown/attempt limits, lockout after 5 failures, Guest access, Demo Mode isolation (`DEMO_ACCOUNTS` + signups only), and a < 6 KB pure-CSS opening intro overlay respecting `prefers-reduced-motion`.
 
@@ -126,7 +127,7 @@ All tables below are generated automatically from `results/*.json` and benchmark
 
 ## 🧪 Automated Test Suite
 
-<!-- TEST_COUNT_START -->**228 automated unit tests** across **36 test modules**<!-- TEST_COUNT_END --> covering data validation, all 18 Streamlit views across guest & signed-in roles (`AppTest`), auth flows, OTP limits, intro overlay, NLP regressions, ABSA, comparison rules, API endpoints, PDF export, and deployment checks.
+<!-- TEST_COUNT_START -->**243 automated unit tests** across **39 test modules**<!-- TEST_COUNT_END --> covering data validation, all 18 Streamlit views across guest & signed-in roles (`AppTest`), auth flows, OTP limits, intro overlay, NLP regressions, ABSA, comparison rules, API endpoints, PDF export, and deployment checks.
 
 ```bash
 python -m unittest discover tests
@@ -185,13 +186,13 @@ Entrypoint: `streamlit_app.py` (delegates cleanly to `app.py`). Configure SMTP /
 ## ⚠️ Known Limitations
 
 1. **Small Prepared Demo Storefront**: Default storefront contains 12 products and 101 reviews; products with `< 3` aspect mentions or `< 10` reviews automatically restrict comparison wins and lower confidence tiers.
-2. **English-Only Optimization**: VADER rules, negation windows, and category taxonomies expect English text (non-English or code-mixed text is not supported).
+2. **English-Only Optimization**: VADER rules, negation windows, and category taxonomies expect English text; `modules/language_check.py` warns on likely non-English reviews in Live Analyzer and excludes flagged non-English rows from batch headline metrics by default unless `"Include them anyway"` is checked.
 3. **SST-2 Domain Mismatch**: Stanford SST-2 evaluates short movie-review snippets rather than multi-aspect consumer electronics reviews.
 4. **DistilBERT Published Reference**: DistilBERT (`91.3%` accuracy on SST-2) is cited as a published HuggingFace/GLUE reference value rather than run locally inside lightweight free-tier containers.
 5. **Weak Neutral Class on VADER**: VADER relies on explicit sentiment lexicons (`[-0.05, +0.05]` deadband), resulting in `0.0000` neutral F1 on the 150-review Amazon electronics held-out split (`results/model_comparison.json`).
 6. **Moderate Syntactic Aspect Precision**: SemEval-2014 Task 4 Laptop evaluation achieves `84.1%` recall but `54.5%` precision because noun-chunk dependency parsing captures general nouns alongside concrete product features.
 7. **Fake-Review Domain Shift**: The ExtraTrees spam classifier (`90.42%` test accuracy on Ott et al.) was trained on Chicago hotel reviews, so electronics spam relies additionally on heuristic checks.
-8. **Ephemeral Accounts on Streamlit Cloud**: Newly registered accounts in `data/users.json` do not persist across container sleeps or reboots on Streamlit Community Cloud's ephemeral filesystem.
+8. **Ephemeral Accounts & Saved Items on Streamlit Cloud**: Newly registered accounts (`data/users.json`) do not persist across container restarts on Streamlit Community Cloud's ephemeral filesystem. On the free hosting, saved items may be reset when the app restarts.
 9. **APK Requires Internet**: The Android APK is a Capacitor web wrapper pointing to the live Streamlit Cloud app and requires active internet connectivity.
 10. **Google Sign-In Restriction in APK**: Google OAuth blocks embedded Android WebViews (`disallowed_useragent`); use Email/Password, Email OTP, or Guest login inside the APK, or use the PWA/browser for Google Sign-In.
 

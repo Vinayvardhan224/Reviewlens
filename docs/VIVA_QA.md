@@ -145,3 +145,9 @@ Every answer below matches the actual implemented codebase, datasets, and observ
 
 40. **If you had 3 more months, what would you improve first?**  
     (1) Replace JSON storage with PostgreSQL/Supabase on a persistent VPS, (2) unify `modules/` and `reviewlens/` into a single shared NLP layer, (3) fine-tune a small multilingual model supporting Indian code-mixed reviews (e.g. Hinglish), and (4) train a dedicated e-commerce spam dataset to remove the hotel-domain shift.
+
+41. **Why does Saved Analyses store only compact summaries and up to 3 quotes per side instead of full uploaded CSV/Excel dumps?**  
+    Saving only metadata (`id`, `title`, timestamp, source), aggregate counts, NSS, the aspect table, and at most 3 short positive/negative evidence quotes caps disk usage cleanly for a 50-item-per-user JSON store (`data/saved_analyses.json`), avoids persisting third-party raw customer text unnecessarily, and keeps load/compare/PDF generation near-instantaneous.
+
+42. **What happens when non-English reviews are entered or uploaded?**  
+    `modules/language_check.py` checks Unicode script ratios (Devanagari, Arabic, CJK, etc.) and English vs Romanised Hindi/Spanish stop-word ratios using standard-library Python only. Live Analyzer displays a reliability warning (`"This looks non-English..."`), while batch CSV/Excel uploads report how many rows were flagged and exclude them from headline KPIs and aspect metrics by default unless the user ticks `"Include them anyway"`.

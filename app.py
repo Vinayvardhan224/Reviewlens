@@ -115,6 +115,9 @@ from reviewlens.dashboard import render_original_dashboard
 from components.theme import inject_theme, get_theme_css, glass_card, kpi_tile, apply_glass_layout, render_page_header, get_sidebar_logo_svg
 from components.install_page import render_install_page
 from components.intro import render_intro
+from components.saved_analyses_view import render_saved_analyses_view, render_save_product_intelligence, render_save_live_diagnostic, render_try_sample_review_button
+from components.batch_upload_view import render_batch_upload_analyzer
+from modules.language_check import looks_non_english
 from modules.secrets_util import is_demo_mode_enabled
 import logging
 
@@ -328,6 +331,7 @@ _SB_SHORT_LABELS = {
     "🏠 Product Explorer & Storefront": "🏠 Home",
     "🔍 Review Intelligence": "🔍 Review Intelligence",
     "🧪 Live Review Analyzer": "🧪 Live Review Analyzer",
+    "💾 Saved Analyses": "💾 Saved Analyses",
     "⚔️ Product Comparison": "⚔️ Product Comparison",
     "🎯 Smart Recommendations": "🎯 Smart Recommendations",
     "📱 Smartphones": "📱 Smartphones",
@@ -436,6 +440,7 @@ _VIEW_HEADERS = {
     "🏠 Home / Discovery": ("WORKSPACE", "Home", "Explore curated electronics, review trust signals, and start side-by-side comparisons."),
     "🔍 Review Intelligence": ("WORKSPACE", "Review Intelligence", "Deep-dive aspect sentiment, fake-review detection, and LDA topic modeling."),
     "🧪 Live Review Analyzer": ("WORKSPACE", "Live Review Analyzer", "Evaluate raw customer review text in real time for aspect clauses and spam anomalies."),
+    "💾 Saved Analyses": ("WORKSPACE", "Saved Analyses", "Reopen, rename, compare, or export saved sentiment and aspect analysis snapshots."),
     "⚔️ Product Comparison": ("COMPARE", "Product Comparison", "Compare 2 or 3 same-category products side by side with aspect deltas and transparent verdicts."),
     "🎯 Smart Recommendations": ("COMPARE", "Smart Recommendations", "Algorithmic category rankings and preference matching backed by verified review sentiment."),
     "📱 Smartphones": ("SHOP", "Smartphones", "Browse smartphones, filter by hardware specs, and inspect review sentiment."),
@@ -1204,6 +1209,8 @@ elif st.session_state["nav_view"] == "🔍 Review Intelligence":
                 mime="text/csv"
             )
 
+    render_save_product_intelligence(current_user, prod, sentiment_res, aspect_list, on_navigate=navigate_to)
+
 
 # ==========================================
 # VIEW: LIVE REVIEW ANALYZER & DIAGNOSTIC LAB
@@ -1224,6 +1231,7 @@ elif st.session_state["nav_view"] == "🧪 Live Review Analyzer":
         st.session_state["live_sample_category"] = "Smartphones"
 
     st.markdown("##### ⚡ Quick Presets (Click to Test)")
+    render_try_sample_review_button()
     p_col1, p_col2, p_col3, p_col4 = st.columns(4)
     with p_col1:
         if st.button("📱 Mixed Smartphone", use_container_width=True):
@@ -1287,6 +1295,8 @@ elif st.session_state["nav_view"] == "🧪 Live Review Analyzer":
         run_nlp = st.button("🔬 Run Diagnostic", type="primary", use_container_width=True)
 
     if input_text.strip():
+        if looks_non_english(input_text):
+            st.warning("This looks non-English. Sentiment and aspect results are less reliable because the models are built for English.")
         diag_res = analyze_custom_review(input_text, rating=input_rating, category=input_cat, model_type=model_choice)
 
         if diag_res.get("status") == "ok":
@@ -1527,6 +1537,7 @@ elif st.session_state["nav_view"] == "🧪 Live Review Analyzer":
                 key="btn_download_live_brief",
                 use_container_width=True
             )
+            render_save_live_diagnostic(current_user, input_text, input_cat, diag_res, on_navigate=navigate_to)
 
     st.markdown("<br>", unsafe_allow_html=True)
     b_row1, b_row2, b_row3 = st.columns(3)
@@ -2227,6 +2238,8 @@ elif st.session_state["nav_view"] == "📈 Model Evaluation & Benchmarks":
 # VIEW 13: DATA INGESTION & VALIDATOR
 # ==========================================
 elif st.session_state["nav_view"] == "📂 Data Ingestion & Validator":
+    render_batch_upload_analyzer(user=current_user, on_navigate=navigate_to)
+    st.markdown("---")
     up_col1, up_col2 = st.columns(2)
     with up_col1:
         st.markdown("#### 1. Upload Products CSV")
@@ -2340,6 +2353,10 @@ elif st.session_state["nav_view"] == "📖 Methodology & Transparency":
         3. **iPhone / iPad (Safari)**: Tap the Share button (⎋) > **Add to Home Screen** > **Add**.
         4. **Offline Capability**: The PWA service worker caches app icons and displays a dedicated offline warning if internet connection is lost.
         """)
+
+
+elif st.session_state["nav_view"] == "💾 Saved Analyses":
+    render_saved_analyses_view(current_user, on_navigate=navigate_to)
 
 
 # ==========================================

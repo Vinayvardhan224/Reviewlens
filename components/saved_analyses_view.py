@@ -12,12 +12,111 @@ import streamlit as st
 
 from modules.saved_analyses import (
     is_user_allowed_to_save,
+    build_saved_payload,
     save_analysis,
     list_analyses,
     rename_analysis,
     delete_analysis,
     generate_saved_analysis_pdf,
 )
+
+_LIVE_SAMPLE_REVIEWS = [
+    (
+        "Battery life easily lasts all day and the 120Hz OLED display is crisp, "
+        "but the camera autofocus is sluggish and grainy in low light.",
+        3.5,
+        "Smartphones",
+    ),
+    (
+        "Soundstage and active noise cancellation are genuinely impressive on flights, "
+        "though the clamping force causes ear fatigue after an hour.",
+        3.5,
+        "Headphones",
+    ),
+    (
+        "Processor speed and matte display are awesome for coding with no lag, "
+        "but the cooling fans get loud under load and battery drains quickly.",
+        3.5,
+        "Laptops",
+    ),
+]
+
+
+def render_try_sample_review_button() -> None:
+    """Render 'Try a sample' button (Sample data) rotating 3 realistic mixed reviews."""
+    c_btn, c_note = st.columns([1.4, 3.6])
+    with c_btn:
+        if st.button("✨ Try a sample", key="btn_live_try_sample", use_container_width=True):
+            idx = int(st.session_state.get("live_sample_cycle_idx", 0)) % len(_LIVE_SAMPLE_REVIEWS)
+            text, rating, cat = _LIVE_SAMPLE_REVIEWS[idx]
+            st.session_state["live_sample_cycle_idx"] = (idx + 1) % len(_LIVE_SAMPLE_REVIEWS)
+            st.session_state["live_sample_text"] = text
+            st.session_state["live_sample_rating"] = rating
+            st.session_state["live_sample_category"] = cat
+            st.rerun()
+    with c_note:
+        st.caption("Sample data: click to rotate through 3 mixed reviews and inspect aspect highlighting immediately.")
+
+
+def render_save_product_intelligence(
+    user: Optional[Dict[str, Any]],
+    prod: Dict[str, Any],
+    sentiment_res: Dict[str, Any],
+    aspect_list: List[Dict[str, Any]],
+    on_navigate: Optional[Callable[[str], None]] = None,
+) -> None:
+    """Build summary payload for a product Review Intelligence view and render save control."""
+    records = sentiment_res.get("records", []) or []
+    pos_q = [r.get("review_text", "") for r in records if r.get("sentiment_label") == "POSITIVE"][:3]
+    neg_q = [r.get("review_text", "") for r in records if r.get("sentiment_label") == "NEGATIVE"][:3]
+    dist = sentiment_res.get("distribution", {})
+    payload = build_saved_payload(
+        title=f"{prod.get('product_name', 'Product')} Review Intelligence",
+        source_type="product",
+        source=str(prod.get("product_name", "Catalogue Product")),
+        counts={
+            "reviews": sentiment_res.get("total_reviews", 0),
+            "positive": dist.get("Positive", 0),
+            "negative": dist.get("Negative", 0),
+            "neutral": dist.get("Neutral", 0),
+        },
+        nss=float(sentiment_res.get("nss", 0.0) or 0.0),
+        aspects=aspect_list,
+        quotes={"positive": pos_q, "negative": neg_q},
+    )
+    render_save_analysis_control(user, payload, key_prefix=f"prod_{prod.get('product_id', 'item')}", on_navigate=on_navigate)
+
+
+def render_save_live_diagnostic(
+    user: Optional[Dict[str, Any]],
+    input_text: str,
+    input_cat: str,
+    diag_res: Dict[str, Any],
+    on_navigate: Optional[Callable[[str], None]] = None,
+) -> None:
+    """Build summary payload for the last analyzed Live Review and render save control."""
+    sent = diag_res.get("sentiment", {})
+    label = str(sent.get("label", "NEUTRAL")).upper()
+    nss = round(float(sent.get("compound", 0.0) or 0.0) * 100.0, 1)
+    quotes = {
+        "positive": [input_text] if label == "POSITIVE" else [],
+        "negative": [input_text] if label == "NEGATIVE" else [],
+    }
+    payload = build_saved_payload(
+        title=f"Live Review ({input_cat})",
+        source_type="live_text",
+        source=f"Live Analyzer ({input_cat})",
+        counts={
+            "reviews": 1,
+            "positive": 1 if label == "POSITIVE" else 0,
+            "negative": 1 if label == "NEGATIVE" else 0,
+            "neutral": 1 if label == "NEUTRAL" else 0,
+        },
+        nss=nss,
+        aspects=diag_res.get("aspects", []),
+        quotes=quotes,
+    )
+    render_save_analysis_control(user, payload, key_prefix="live_diag", on_navigate=on_navigate)
 
 
 def render_save_analysis_control(
@@ -133,7 +232,12 @@ def render_saved_analyses_view(
         pos_q = quotes.get("positive", []) or []
         if pos_q:
             for q in pos_q:
-                st.success(f'"{q}"')
+                st.markdown(
+                    f'<div style="background: rgba(52, 211, 153, 0.08); border-left: 3px solid var(--pos); '
+                    f'padding: 0.5rem 0.75rem; border-radius: 6px; margin-bottom: 0.4rem; font-size: 0.88rem;">'
+                    f'"{html.escape(str(q))}"</div>',
+                    unsafe_allow_html=True,
+                )
         else:
             st.caption("No positive evidence quotes stored.")
     with q_col2:
@@ -141,7 +245,12 @@ def render_saved_analyses_view(
         neg_q = quotes.get("negative", []) or []
         if neg_q:
             for q in neg_q:
-                st.error(f'"{q}"')
+                st.markdown(
+                    f'<div style="background: rgba(248, 113, 113, 0.08); border-left: 3px solid var(--neg); '
+                    f'padding: 0.5rem 0.75rem; border-radius: 6px; margin-bottom: 0.4rem; font-size: 0.88rem;">'
+                    f'"{html.escape(str(q))}"</div>',
+                    unsafe_allow_html=True,
+                )
         else:
             st.caption("No negative evidence quotes stored.")
 
