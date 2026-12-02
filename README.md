@@ -123,11 +123,20 @@ All tables below are generated automatically from `results/*.json` and benchmark
 | spaCy Noun Chunks + Dependency Parsing (en_core_web_sm) | **54.5%** | **84.1%** | **66.1%** |
 <!-- RESULTS_END -->
 
+**Honest Interpretation (One Sentence Per Metric):**
+- **Test Accuracy (`75.33%` VADER / `73.33%` LogReg)**: Measures total exact predictions on the held-out Amazon test split, which is skewed toward the majority positive class (`115/150` reviews).
+- **Macro F1 (`0.4323` VADER / `0.4578` LogReg)**: Weights Negative, Neutral, and Positive classes equally so rare negative and mixed errors are penalized fairly rather than masked by positive majority accuracy.
+- **Macro Precision & Recall (`46.11%` / `45.65%` LogReg; `41.20%` / `45.73%` VADER)**: Shows conservative class separation where class balancing improves minority precision at the cost of neutral ambiguity.
+- **Neutral F1 (`0.0000` VADER / `0.0833` LogReg)**: Reflects that genuine 3-star product reviews combine positive and negative clauses, pushing net valence outside strict neutral boundaries.
+- **Deceptive Spam Metrics (`90.42%` Accuracy, `88.19%` Precision, `93.33%` Recall, `90.69%` F1)**: Measured on balanced hotel reviews (Ott et al. ACL 2011), so cross-domain accuracy on electronics listings is lower due to vocabulary shift.
+- **Aspect Extraction (`54.5%` Precision, `84.1%` Recall, `66.1%` F1)**: High recall captures nearly every hardware attribute on SemEval Laptops while generic product nouns lower precision.
+- **Net Sentiment Score (`NSS`) & `"Not enough reviews"` Gate**: Normalizes positive minus negative share on `[-100, +100]` and blocks comparison wins or high-confidence claims whenever mentions fall below `3`.
+
 ---
 
 ## 🧪 Automated Test Suite
 
-<!-- TEST_COUNT_START -->**250 automated unit tests** across **41 test modules**<!-- TEST_COUNT_END --> covering data validation, all 18 Streamlit views across guest & signed-in roles (`AppTest`), auth flows, OTP limits, intro overlay, NLP regressions, ABSA, comparison rules, API endpoints, PDF export, and deployment checks.
+<!-- TEST_COUNT_START -->**252 automated unit tests** across **42 test modules**<!-- TEST_COUNT_END --> covering data validation, all 18 Streamlit views across guest & signed-in roles (`AppTest`), auth flows, OTP limits, intro overlay, NLP regressions, ABSA, comparison rules, API endpoints, PDF export, and deployment checks.
 
 ```bash
 python -m unittest discover tests

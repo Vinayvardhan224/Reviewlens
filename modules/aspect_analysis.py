@@ -187,7 +187,8 @@ def analyze_reviews_aspects(df_reviews, category: Optional[str] = None) -> Dict[
             "neu_count": 0,
             "neg_count": 0,
             "positive_quotes": [],
-            "negative_quotes": []
+            "negative_quotes": [],
+            "evidence_quotes": [],
         }
         for name in taxonomy.keys()
     }
@@ -195,8 +196,10 @@ def analyze_reviews_aspects(df_reviews, category: Optional[str] = None) -> Dict[
     used_quotes = set()
 
     if df_reviews is not None and len(df_reviews) > 0:
-        for _, row in df_reviews.iterrows():
+        for row_idx, (_, row) in enumerate(df_reviews.iterrows()):
             review_text = str(row.get("review_text", ""))
+            rev_id = str(row.get("review_id") or f"REV-{row_idx + 1}")
+            rev_date = str(row.get("date") or row.get("review_date") or "N/A")
             sentences = split_into_sentences(review_text)
 
             for sent in sentences:
@@ -216,6 +219,13 @@ def analyze_reviews_aspects(df_reviews, category: Optional[str] = None) -> Dict[
                         if asp in aspect_data:
                             data = aspect_data[asp]
                             data["mention_count"] += 1
+                            if len(data["evidence_quotes"]) < 8:
+                                data["evidence_quotes"].append({
+                                    "clause": quote_text,
+                                    "review_id": rev_id,
+                                    "date": rev_date,
+                                    "sentiment": label,
+                                })
 
                             if label == "POSITIVE":
                                 data["pos_count"] += 1
@@ -268,7 +278,8 @@ def analyze_reviews_aspects(df_reviews, category: Optional[str] = None) -> Dict[
             "net_sentiment_score": nss,
             "score_display": score_display,
             "positive_quotes": data["positive_quotes"],
-            "negative_quotes": data["negative_quotes"]
+            "negative_quotes": data["negative_quotes"],
+            "evidence_quotes": data["evidence_quotes"],
         })
 
     return {

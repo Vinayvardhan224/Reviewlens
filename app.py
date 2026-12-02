@@ -118,6 +118,8 @@ from components.intro import render_intro
 from components.saved_analyses_view import render_saved_analyses_view, render_save_product_intelligence, render_save_live_diagnostic, render_try_sample_review_button
 from components.batch_upload_view import render_batch_upload_analyzer
 from components.error_boundary import safe_render
+from components.aspect_evidence import render_aspect_evidence_expanders
+from components.evaluation_evidence import render_unified_evaluation_section
 from modules.language_check import looks_non_english
 from modules.secrets_util import is_demo_mode_enabled
 import logging
@@ -725,6 +727,8 @@ def _render_active_view() -> None:
                 </div>
                 """)
 
+        render_aspect_evidence_expanders(aspect_list, key_prefix="details")
+
         # Pros and Cons Preview
         st.markdown("<br>", unsafe_allow_html=True)
         st.markdown("### ⚖️ **Customer Feedback Strengths & Pain Points**")
@@ -1081,6 +1085,8 @@ def _render_active_view() -> None:
                 else:
                     st.markdown(f"**{a['category']}**: *Insufficient review data (0 mentions)*")
                 st.markdown("<hr style='margin: 0.4rem 0;'>", unsafe_allow_html=True)
+
+            render_aspect_evidence_expanders(aspect_list, key_prefix="intel")
 
         st.markdown("<br>", unsafe_allow_html=True)
 
@@ -1746,6 +1752,7 @@ def _render_active_view() -> None:
     # ==========================================
     elif st.session_state["nav_view"] == "📈 Model Evaluation & Benchmarks":
         st.caption(f"Ground-truth evaluation corpus: {len(BENCHMARK_DATASET)} manually labelled benchmark reviews.")
+        render_unified_evaluation_section(SYSTEM_LIMITATIONS)
 
         # EMPIRICAL MODEL COMPARISON ON REAL AMAZON DATA
         model_comp_path = PROJECT_ROOT / "results" / "model_comparison.json"

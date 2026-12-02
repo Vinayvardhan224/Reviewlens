@@ -151,3 +151,10 @@ Every answer below matches the actual implemented codebase, datasets, and observ
 
 42. **What happens when non-English reviews are entered or uploaded?**  
     `modules/language_check.py` checks Unicode script ratios (Devanagari, Arabic, CJK, etc.) and English vs Romanised Hindi/Spanish stop-word ratios using standard-library Python only. Live Analyzer displays a reliability warning (`"This looks non-English..."`), while batch CSV/Excel uploads report how many rows were flagged and exclude them from headline KPIs and aspect metrics by default unless the user ticks `"Include them anyway"`.
+
+43. **How do you summarize each reported evaluation metric in one honest sentence?**  
+    - **Accuracy**: Total correct labels on the held-out split (`75.33%` VADER / `73.33%` LogReg on UCSD Amazon), inflated slightly by the positive majority class.
+    - **Precision**: Share of predicted positive/negative/spam labels that were genuinely right (`88.19%` spam precision on Ott et al.; `54.5%` aspect precision on SemEval due to generic nouns).
+    - **Recall**: Share of actual true items recovered (`84.1%` aspect recall on SemEval Laptops; `93.33%` spam recall on Ott et al.).
+    - **Macro F1**: Unweighted mean of Negative, Neutral, and Positive F1 (`0.4578` LogReg vs `0.4323` VADER), exposing weak neutral recall (`0.0000` VADER / `0.0833` LogReg) instead of hiding behind majority accuracy.
+    - **Net Sentiment Score (NSS)**: Scaled balance `((pos - neg) / total) * 100` (`-100..+100`) backed by an `"Evidence"` clause drawer showing review IDs/dates and flagging `"Not enough reviews"` when `< 3` mentions exist.
