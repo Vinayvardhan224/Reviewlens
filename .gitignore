@@ -17,6 +17,7 @@ logs/
 data/users.json
 data/otp_rate_limits.json
 data/auth_lockouts.json
+data/saved_analyses.json
 .pytest_cache/
 *.egg-info/
 .coverage

@@ -14,6 +14,7 @@ NAV_GROUPS: Dict[str, List[str]] = {
         "🏠 Product Explorer & Storefront",
         "🔍 Review Intelligence",
         "🧪 Live Review Analyzer",
+        "💾 Saved Analyses",
     ],
     "COMPARE": [
         "⚔️ Product Comparison",
