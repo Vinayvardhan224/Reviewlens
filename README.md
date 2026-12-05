@@ -136,7 +136,7 @@ All tables below are generated automatically from `results/*.json` and benchmark
 
 ## 🧪 Automated Test Suite
 
-<!-- TEST_COUNT_START -->**269 automated unit tests** across **44 test modules**<!-- TEST_COUNT_END --> covering data validation, all 18 Streamlit views across guest & signed-in roles (`AppTest`), auth flows, OTP limits, intro overlay, NLP regressions, ABSA, comparison rules, API endpoints, PDF export, and deployment checks.
+<!-- TEST_COUNT_START -->**273 automated unit tests** across **45 test modules**<!-- TEST_COUNT_END --> covering data validation, all 18 Streamlit views across guest & signed-in roles (`AppTest`), auth flows, OTP limits, intro overlay, NLP regressions, ABSA, comparison rules, API endpoints, PDF export, and deployment checks.
 
 ```bash
 python -m unittest discover tests
@@ -201,7 +201,7 @@ Entrypoint: `streamlit_app.py` (delegates cleanly to `app.py`). Configure SMTP /
 5. **Weak Neutral Class on VADER**: VADER relies on explicit sentiment lexicons (`[-0.05, +0.05]` deadband), resulting in `0.0000` neutral F1 on the 150-review Amazon electronics held-out split (`results/model_comparison.json`).
 6. **Moderate Syntactic Aspect Precision**: SemEval-2014 Task 4 Laptop evaluation achieves `84.1%` recall but `54.5%` precision because noun-chunk dependency parsing captures general nouns alongside concrete product features.
 7. **Fake-Review Domain Shift**: The ExtraTrees spam classifier (`90.42%` test accuracy on Ott et al.) was trained on Chicago hotel reviews, so electronics spam relies additionally on heuristic checks.
-8. **Ephemeral Accounts & Saved Items on Streamlit Cloud**: Newly registered accounts (`data/users.json`) do not persist across container restarts on Streamlit Community Cloud's ephemeral filesystem. On the free hosting, saved items may be reset when the app restarts.
+8. **Temporary Storage Without Supabase**: Accounts (`data/users.json`) and saved analyses (`data/saved_analyses.json`) persist across Streamlit Cloud restarts only when `SUPABASE_URL` and `SUPABASE_SERVICE_KEY` are configured (see [DEPLOY.md](DEPLOY.md)); otherwise free hosting resets container disk files on restart.
 9. **APK Requires Internet**: The Android APK is a Capacitor web wrapper pointing to the live Streamlit Cloud app and requires active internet connectivity.
 10. **Google Sign-In Restriction in APK**: Google OAuth blocks embedded Android WebViews (`disallowed_useragent`); use Email/Password, Email OTP, or Guest login inside the APK, or use the PWA/browser for Google Sign-In.
 

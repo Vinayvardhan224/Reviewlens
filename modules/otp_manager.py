@@ -19,6 +19,7 @@ from pathlib import Path
 import streamlit as st
 from modules.secrets_util import is_demo_mode_enabled
 from modules.audit_logger import log_auth_event
+from modules.storage import JsonUserStore, get_user_store
 
 RATE_LIMITS_FILE = Path(__file__).resolve().parent.parent / "data" / "otp_rate_limits.json"
 AUTH_LOCKOUTS_FILE = Path(__file__).resolve().parent.parent / "data" / "auth_lockouts.json"
@@ -44,24 +45,12 @@ def _get_target_key(target: str) -> str:
 
 def _load_auth_lockouts() -> Dict[str, Dict[str, Any]]:
     """Loads persistent failed password attempts and lockout timestamps from disk."""
-    if not AUTH_LOCKOUTS_FILE.exists():
-        return {}
-    try:
-        with open(AUTH_LOCKOUTS_FILE, "r", encoding="utf-8") as f:
-            data = json.load(f)
-            return data if isinstance(data, dict) else {}
-    except Exception:
-        return {}
+    return JsonUserStore(lockouts_path_getter=lambda: AUTH_LOCKOUTS_FILE)._load_lockouts()
 
 
 def _save_auth_lockouts(data: Dict[str, Dict[str, Any]]) -> None:
     """Saves persistent failed password attempts and lockout timestamps to disk."""
-    try:
-        AUTH_LOCKOUTS_FILE.parent.mkdir(parents=True, exist_ok=True)
-        with open(AUTH_LOCKOUTS_FILE, "w", encoding="utf-8") as f:
-            json.dump(data, f)
-    except Exception:
-        pass
+    JsonUserStore(lockouts_path_getter=lambda: AUTH_LOCKOUTS_FILE)._save_lockouts(data)
 
 
 def get_failed_attempts(identifier: str) -> Tuple[int, float]:
@@ -69,48 +58,34 @@ def get_failed_attempts(identifier: str) -> Tuple[int, float]:
     Retrieves current consecutive failed attempts and locked_until timestamp.
     Returns: (fails_count, locked_until_epoch)
     """
-    key = _get_target_key(identifier)
-    data = _load_auth_lockouts()
-    record = data.get(key, {"fails": 0, "locked_until": 0.0})
+    store = get_user_store(lockouts_path_getter=lambda: AUTH_LOCKOUTS_FILE)
+    fails, locked_until = store.get_lockout(identifier)
     now = time.time()
-    locked_until = record.get("locked_until", 0.0)
-    # If lockout expired, reset
     if locked_until > 0.0 and now > locked_until:
         clear_failed_attempts(identifier)
         return 0, 0.0
-    return record.get("fails", 0), locked_until
+    return fails, locked_until
 
 
 def record_failed_attempt(identifier: str) -> Tuple[int, float]:
     """
-    Records a failed authentication attempt on disk.
+    Records a failed authentication attempt (in Supabase if configured, plus JSON fallback).
     If fails >= 5, triggers a 10-minute persistent lockout.
     Returns: (new_fails_count, locked_until_epoch)
     """
-    key = _get_target_key(identifier)
-    data = _load_auth_lockouts()
-    record = data.get(key, {"fails": 0, "locked_until": 0.0})
+    store = get_user_store(lockouts_path_getter=lambda: AUTH_LOCKOUTS_FILE)
+    prev_fails, locked_until = store.get_lockout(identifier)
     now = time.time()
-
-    fails = record.get("fails", 0) + 1
-    locked_until = record.get("locked_until", 0.0)
+    fails = int(prev_fails) + 1
     if fails >= MAX_FAILED_LOGIN_ATTEMPTS:
         locked_until = now + LOCKOUT_DURATION_SECONDS
-
-    record["fails"] = fails
-    record["locked_until"] = locked_until
-    data[key] = record
-    _save_auth_lockouts(data)
-    return fails, locked_until
+    store.set_lockout(identifier, fails, float(locked_until))
+    return fails, float(locked_until)
 
 
 def clear_failed_attempts(identifier: str) -> None:
     """Clears failed attempts and lockouts upon successful login."""
-    key = _get_target_key(identifier)
-    data = _load_auth_lockouts()
-    if key in data:
-        data.pop(key, None)
-        _save_auth_lockouts(data)
+    get_user_store(lockouts_path_getter=lambda: AUTH_LOCKOUTS_FILE).clear_lockout(identifier)
 
 
 def _load_persistent_limits() -> Dict[str, Any]:

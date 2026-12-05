@@ -16,6 +16,7 @@ from typing import Any, Dict, List, Optional
 import uuid
 
 from modules.pdf_report import generate_product_pdf_report
+from modules.storage import JsonAnalysisStore, get_analysis_store
 
 SAVED_ANALYSES_PATH = Path(__file__).resolve().parent.parent / "data" / "saved_analyses.json"
 MAX_ITEMS_PER_USER = 50
@@ -45,49 +46,21 @@ def is_user_allowed_to_save(user: Optional[Dict[str, Any]]) -> bool:
         return False
 
 
+def _get_store(db_path: Optional[Path] = None):
+    """Return explicit JSON store when db_path is supplied (tests), else configured AnalysisStore."""
+    if db_path is not None:
+        return JsonAnalysisStore(path_getter=lambda: Path(db_path))
+    return get_analysis_store(path_getter=lambda: SAVED_ANALYSES_PATH)
+
+
 def _load_db(db_path: Optional[Path] = None) -> Dict[str, List[Dict[str, Any]]]:
     """Load saved analyses dictionary with corrupt-file backup recovery."""
-    path = Path(db_path) if db_path else SAVED_ANALYSES_PATH
-    with _SAVED_DB_LOCK:
-        if not path.exists():
-            return {}
-        try:
-            raw = path.read_text(encoding="utf-8")
-            if not raw.strip():
-                return {}
-            data = json.loads(raw)
-            if not isinstance(data, dict):
-                raise ValueError("Top-level saved analyses JSON must be a mapping.")
-            return data
-        except Exception:
-            backup_path = path.with_name(f"{path.name}.corrupt.{datetime.now().strftime('%Y%m%d%H%M%S')}.bak")
-            try:
-                shutil.copy2(path, backup_path)
-            except Exception:
-                pass
-            _save_db({}, db_path=path)
-            return {}
+    return JsonAnalysisStore(path_getter=lambda: Path(db_path) if db_path else SAVED_ANALYSES_PATH).load_all_analyses()
 
 
 def _save_db(db: Dict[str, List[Dict[str, Any]]], db_path: Optional[Path] = None) -> None:
     """Atomically persist saved analyses JSON using tempfile + fsync + os.replace under lock."""
-    path = Path(db_path) if db_path else SAVED_ANALYSES_PATH
-    with _SAVED_DB_LOCK:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        fd, tmp_name = tempfile.mkstemp(dir=str(path.parent), prefix=".saved_analyses_", suffix=".tmp")
-        try:
-            with os.fdopen(fd, "w", encoding="utf-8") as tmp_file:
-                json.dump(db, tmp_file, indent=2, ensure_ascii=False)
-                tmp_file.flush()
-                os.fsync(tmp_file.fileno())
-            os.replace(tmp_name, path)
-        except Exception:
-            if os.path.exists(tmp_name):
-                try:
-                    os.unlink(tmp_name)
-                except Exception:
-                    pass
-            raise
+    JsonAnalysisStore(path_getter=lambda: Path(db_path) if db_path else SAVED_ANALYSES_PATH).save_all_analyses(db)
 
 
 def _clip_quotes(quotes: Optional[List[str]]) -> List[str]:
@@ -170,12 +143,7 @@ def save_analysis(
         "created_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
         **normalized,
     }
-    with _SAVED_DB_LOCK:
-        db = _load_db(db_path=db_path)
-        items = list(db.get(email, []))
-        items.insert(0, record)
-        db[email] = items[:MAX_ITEMS_PER_USER]
-        _save_db(db, db_path=db_path)
+    _get_store(db_path=db_path).save_analysis(email, record, max_items=MAX_ITEMS_PER_USER)
     return record
 
 
@@ -189,8 +157,7 @@ def list_analyses(
         email = _resolve_user_email(user)
     except PermissionError:
         return []
-    db = _load_db(db_path=db_path)
-    items = list(db.get(email, []))
+    items = _get_store(db_path=db_path).list_analyses(email)
     q = str(search_query or "").strip().lower()
     if q:
         items = [it for it in items if q in str(it.get("title", "")).lower()]
@@ -220,15 +187,7 @@ def rename_analysis(
     clean_title = str(new_title or "").strip()[:120]
     if not clean_title:
         raise ValueError("Title cannot be empty.")
-    with _SAVED_DB_LOCK:
-        db = _load_db(db_path=db_path)
-        items = db.get(email, [])
-        for item in items:
-            if item.get("id") == item_id:
-                item["title"] = clean_title
-                _save_db(db, db_path=db_path)
-                return True
-    return False
+    return _get_store(db_path=db_path).rename_analysis(email, item_id, clean_title)
 
 
 def delete_analysis(
@@ -238,15 +197,7 @@ def delete_analysis(
 ) -> bool:
     """Delete a saved analysis belonging strictly to `user`."""
     email = _resolve_user_email(user)
-    with _SAVED_DB_LOCK:
-        db = _load_db(db_path=db_path)
-        items = db.get(email, [])
-        new_items = [it for it in items if it.get("id") != item_id]
-        if len(new_items) == len(items):
-            return False
-        db[email] = new_items
-        _save_db(db, db_path=db_path)
-    return True
+    return _get_store(db_path=db_path).delete_analysis(email, item_id)
 
 
 def generate_saved_analysis_pdf(item: Dict[str, Any]) -> bytes:

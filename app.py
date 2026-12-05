@@ -28,6 +28,7 @@ from modules.app_config import get_app_url, get_apk_url, is_running_as_app, is_a
 from modules.auth import get_current_user, render_auth_interface, logout_user, check_session_timeout
 from components.theme import inject_theme, get_theme_css, glass_card, kpi_tile, apply_glass_layout, render_page_header, get_sidebar_logo_svg
 from components.intro import render_intro
+from modules.storage import get_storage_backend_status
 from components.error_boundary import safe_render
 
 def check_public_host_demo_warning() -> None:
@@ -298,6 +299,9 @@ if df_products is None or df_products.empty:
 
 # Signed-in dashboard shell marker (enables flat SaaS theme + disables landing dot-grid/orbs)
 st.markdown('<div class="rl-saas-shell-marker" style="display:none;"></div>', unsafe_allow_html=True)
+
+if st.session_state.get("rl_storage_fallback_notice"):
+    st.info("Cloud storage unavailable; using temporary storage")
 
 # Top slim utility bar (breadcrumb, compact product search, tray pill, install app, avatar)
 render_header(
@@ -2370,6 +2374,7 @@ def _render_active_view() -> None:
             except Exception:
                 spacy_ver = "Not installed (fallback keyword-taxonomy active)"
 
+            _storage_status = get_storage_backend_status()
             st.markdown(textwrap.dedent(f"""
             - **Python Runtime**: `{platform.python_version()}` ({platform.system()} {platform.machine()})
             - **Streamlit**: `{st.__version__}`
@@ -2377,7 +2382,7 @@ def _render_active_view() -> None:
             - **NLTK**: `{nltk.__version__}`
             - **spaCy**: `{spacy_ver}`
             - **Users DB (`data/users.json`)**: `{'✅ Present' if Path('data/users.json').exists() else '❌ Missing'}`
-            - **Storage**: Ephemeral filesystem (Streamlit Cloud reset notice: local JSON database is session-scoped on free cloud tier)
+            - **Storage**: {_storage_status['mode']}
             - **SST-2 Benchmark (`data/public_sst2_benchmark.csv`)**: `{'✅ Present' if Path('data/public_sst2_benchmark.csv').exists() else '❌ Missing'}`
             - **ML Spam Model (`models/fake_review_model.joblib`)**: `{'✅ Present' if Path('models/fake_review_model.joblib').exists() else '❌ Missing'}`
             - **Auth Rate Limit Cache (`data/otp_rate_limits.json`)**: `{'✅ Present' if Path('data/otp_rate_limits.json').exists() else 'ℹ️ Empty/New'}`

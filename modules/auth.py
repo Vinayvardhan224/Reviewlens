@@ -26,6 +26,7 @@ import streamlit as st
 
 from modules.secrets_util import get_secret, is_demo_mode_enabled
 from modules.audit_logger import log_auth_event
+from modules.storage import JsonUserStore, get_user_store
 from modules.otp_manager import (
     OTPManager,
     DEMO_ACCOUNTS,
@@ -161,43 +162,22 @@ _USER_DB_LOCK = threading.RLock()
 
 def _load_user_db() -> Dict[str, Any]:
     """Loads user database from data/users.json with thread safety."""
-    if not USER_DB_PATH.exists():
-        return {}
-    with _USER_DB_LOCK:
-        try:
-            with open(USER_DB_PATH, "r", encoding="utf-8") as f:
-                return json.load(f)
-        except Exception:
-            return {}
+    return JsonUserStore(users_path_getter=lambda: USER_DB_PATH).load_all_users()
 
 
 def _save_user_db(db: Dict[str, Any]) -> None:
-    """
-    Safely and atomically saves user database to data/users.json using
-    tempfile.NamedTemporaryFile + os.replace under a thread lock.
-    """
-    USER_DB_PATH.parent.mkdir(parents=True, exist_ok=True)
-    with _USER_DB_LOCK:
-        temp_file = tempfile.NamedTemporaryFile(
-            mode="w",
-            dir=str(USER_DB_PATH.parent),
-            delete=False,
-            encoding="utf-8",
-            suffix=".tmp"
-        )
-        try:
-            json.dump(db, temp_file, indent=2)
-            temp_file.flush()
-            os.fsync(temp_file.fileno())
-            temp_file.close()
-            os.replace(temp_file.name, USER_DB_PATH)
-        except Exception:
-            if os.path.exists(temp_file.name):
-                try:
-                    os.remove(temp_file.name)
-                except Exception:
-                    pass
-            raise
+    """Safely and atomically saves user database to data/users.json."""
+    JsonUserStore(users_path_getter=lambda: USER_DB_PATH).save_all_users(db)
+
+
+def _get_user_record(email: str) -> Optional[Dict[str, Any]]:
+    """Retrieve a single user record from the active UserStore (Supabase or local JSON)."""
+    return get_user_store(users_path_getter=lambda: USER_DB_PATH).get_user(email)
+
+
+def _save_user_record(email: str, record: Dict[str, Any]) -> None:
+    """Persist a single user record to the active UserStore (Supabase or local JSON)."""
+    get_user_store(users_path_getter=lambda: USER_DB_PATH).save_user(email, record)
 
 
 def _set_current_user(user_payload: Dict[str, Any]) -> None:
@@ -267,8 +247,7 @@ def authenticate_user(email: str, password: str, require_2fa: bool = False) -> D
             "message": f"Account temporarily locked due to consecutive failed attempts. Please try again in {rem_min} minute{'s' if rem_min != 1 else ''} ({remaining}s)."
         }
 
-    db = _load_user_db()
-    user_record = db.get(clean_email)
+    user_record = _get_user_record(clean_email)
     if not user_record:
         fails, locked_until = record_failed_attempt(clean_email)
         log_auth_event("login_fail", "email_password", clean_email, success=False, details="Account not found")
@@ -299,7 +278,7 @@ def authenticate_user(email: str, password: str, require_2fa: bool = False) -> D
         if matched:
             user_record["password_hash"] = hash_password(password, salt, iterations=PBKDF2_ITERATIONS)
             user_record["iterations"] = PBKDF2_ITERATIONS
-            _save_user_db(db)
+            _save_user_record(clean_email, user_record)
 
     if not matched:
         fails, locked_until = record_failed_attempt(clean_email)
@@ -360,8 +339,7 @@ def complete_2fa_login(entered_code: str) -> Dict[str, Any]:
     if not v_res["success"]:
         return {"success": False, "message": v_res["message"]}
 
-    db = _load_user_db()
-    user_record = db.get(email, {})
+    user_record = _get_user_record(email) or {}
     display_name = user_record.get("name", email.split("@")[0].title())
     avatar_letter = display_name[0].upper() if display_name else "U"
 
@@ -412,8 +390,7 @@ def register_user(
     if password != confirm_password:
         return {"success": False, "message": "Passwords do not match. Please re-type your password."}
 
-    db = _load_user_db()
-    if clean_email in db:
+    if _get_user_record(clean_email):
         return {"success": False, "message": "An account with this email already exists. Please sign in instead."}
 
     # Hash password immediately - never store plaintext passwords in session state
@@ -452,8 +429,7 @@ def register_user(
         "member_since": "2026",
         "email_verified": True
     }
-    db[clean_email] = record
-    _save_user_db(db)
+    _save_user_record(clean_email, record)
 
     # Automatically authenticate the new user
     user_payload = {
@@ -496,13 +472,12 @@ def complete_user_registration(entered_code: str) -> Dict[str, Any]:
         return {"success": False, "message": v_res["message"]}
 
     # Create account in DB with precomputed cryptographic hash
-    db = _load_user_db()
     salt = pending.get("salt") or secrets.token_hex(16)
     p_hash = pending.get("password_hash")
     if not p_hash:
         return {"success": False, "message": "Registration data corrupted. Please register again."}
 
-    db[clean_email] = {
+    new_record = {
         "name": pending["name"],
         "email": clean_email,
         "salt": salt,
@@ -511,7 +486,7 @@ def complete_user_registration(entered_code: str) -> Dict[str, Any]:
         "tier": "Verified ReviewLens Member",
         "iterations": PBKDF2_ITERATIONS
     }
-    _save_user_db(db)
+    _save_user_record(clean_email, new_record)
 
     # Automatically authenticate newly registered user
     avatar_letter = pending["name"][0].upper() if pending["name"] else "U"
@@ -555,16 +530,16 @@ def reset_user_password(email: str, new_password: str, confirm_password: str) ->
     if new_password != confirm_password:
         return {"success": False, "message": "Passwords do not match."}
 
-    db = _load_user_db()
-    if clean_email not in db:
+    user_record = _get_user_record(clean_email)
+    if not user_record:
         return {"success": False, "message": "Email or password is incorrect."}
 
     salt = secrets.token_hex(16)
     p_hash = hash_password(new_password, salt, iterations=PBKDF2_ITERATIONS)
-    db[clean_email]["salt"] = salt
-    db[clean_email]["password_hash"] = p_hash
-    db[clean_email]["iterations"] = PBKDF2_ITERATIONS
-    _save_user_db(db)
+    user_record["salt"] = salt
+    user_record["password_hash"] = p_hash
+    user_record["iterations"] = PBKDF2_ITERATIONS
+    _save_user_record(clean_email, user_record)
 
     clear_email_otp()
     log_auth_event("password_reset", "email_otp", clean_email, success=True)

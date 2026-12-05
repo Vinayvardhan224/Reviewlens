@@ -52,7 +52,34 @@ ReviewLens already implements native Streamlit OIDC (`st.login` / `st.user` / `s
    ```bash
    python -c "import secrets; print(secrets.token_hex(32))"
    ```
-5. Paste `[auth]` and `[auth.google]` (matching your host's `redirect_uri`) into `.streamlit/secrets.toml` locally (never commit it) or **Streamlit Cloud -> App Settings -> Secrets**. *(Note: Users inside the embedded PWA iframe or Android APK WebView are prompted to open the direct browser link, since Google blocks OAuth inside iframes/WebViews.)*
+5. Paste `[auth]` and `[auth.google]` (matching your host's `redirect_uri`) into `.streamlit/secrets.toml` locally (never commit it) or **Streamlit Cloud -> App Settings -> Secrets**:
+   ```toml
+   [auth.google]
+   client_id = "your-client-id.apps.googleusercontent.com"
+   client_secret = "GOCSPX-xxxxxxxxxxxxxxxxxxxxxxxx"
+   server_metadata_url = "https://accounts.google.com/.well-known/openid-configuration"
+   client_kwargs = { prompt = "select_account" }
+   ```
+   *(If the consent screen is in **Testing** mode, add allowed Gmail addresses under **Test users**, or publish the app. Inside the embedded PWA iframe / Android APK, Google Sign-In prompts users to open the direct browser link.)*
+
+### Permanent Accounts & Saved Analyses (Optional Supabase)
+
+By default on free Streamlit Community Cloud, local files (`data/users.json`, `data/saved_analyses.json`) reset whenever the container restarts. To persist accounts and saved analyses across restarts:
+
+1. Create a free project at **[https://supabase.com/](https://supabase.com/)**.
+2. Open the **SQL Editor** in your Supabase project and execute `sql/supabase_schema.sql` (creates `users` and `saved_analyses` with indexes and Row Level Security enabled with zero public policies).
+3. Copy your project's **Project URL** (`SUPABASE_URL`) and **`service_role` secret key** (`SUPABASE_SERVICE_KEY`) from **Project Settings -> API**.
+4. Add both keys to **Streamlit Cloud -> App Settings -> Secrets** (or `.streamlit/secrets.toml` locally — **NEVER commit `SUPABASE_SERVICE_KEY` to GitHub**):
+   ```toml
+   SUPABASE_URL = "https://your-project-ref.supabase.co"
+   SUPABASE_SERVICE_KEY = "eyJhbGciOi..."
+   ```
+5. Optional migration of existing local JSON records:
+   ```bash
+   python scripts/migrate_json_to_supabase.py          # Dry-run summary
+   python scripts/migrate_json_to_supabase.py --apply  # Copy to Supabase
+   ```
+   If Supabase is unreachable or unconfigured, ReviewLens automatically falls back to local JSON files (`Local file (temporary)`) without crashing.
 
 > [!TIP]
 > **Streamlit Sharing Access Control**:
