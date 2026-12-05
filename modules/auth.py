@@ -216,7 +216,11 @@ def get_current_user() -> Dict[str, Any]:
         profile = st.session_state.get("user_profile", {})
         if not profile.get("authenticated"):
             google_email = getattr(st.user, "email", None)
-            is_email_verified = getattr(st.user, "is_email_verified", True)
+            is_email_verified = getattr(
+                st.user,
+                "email_verified",
+                getattr(st.user, "is_email_verified", True),
+            )
             if not google_email or "@" not in google_email or not is_email_verified:
                 log_auth_event("login_failed", "google_oidc", google_email or "unknown", success=False, details="No verified email provided by Google")
             else:
@@ -567,22 +571,92 @@ def reset_user_password(email: str, new_password: str, confirm_password: str) ->
     return {"success": True, "message": "Password updated successfully. You may now sign in."}
 
 
+_PLACEHOLDER_MARKERS = (
+    "your-google-client-id",
+    "your-client-id",
+    "your-google-client-secret",
+    "gocspX-xxxx".lower(),
+    "replace_with_a_secure",
+    "generate-a-secure",
+)
+
+
+def _is_real_secret(val: Optional[str]) -> bool:
+    """Return True if a secret value is non-empty and not an unedited template placeholder."""
+    s = (val or "").strip()
+    if not s:
+        return False
+    low = s.lower()
+    return not any(marker in low for marker in _PLACEHOLDER_MARKERS)
+
+
+def _get_native_oidc_provider() -> Optional[str]:
+    """
+    Returns 'google' for [auth.google], '' for single-provider [auth], or None
+    if Streamlit native OIDC requirements (redirect_uri + cookie_secret + client credentials) are incomplete.
+    """
+    redirect_uri = get_secret("auth.redirect_uri")
+    cookie_secret = get_secret("auth.cookie_secret")
+    if not (_is_real_secret(redirect_uri) and _is_real_secret(cookie_secret)):
+        return None
+    if _is_real_secret(get_secret("auth.google.client_id")) and _is_real_secret(get_secret("auth.google.client_secret")):
+        return "google"
+    if _is_real_secret(get_secret("auth.client_id")) and _is_real_secret(get_secret("auth.client_secret")):
+        return ""
+    return None
+
+
+def _is_embedded_google_blocked() -> bool:
+    """Google OAuth blocks embedded iframes (X-Frame-Options) and Android WebViews."""
+    if is_running_as_app():
+        return True
+    try:
+        ctx = getattr(st, "context", None)
+        return bool(ctx is not None and getattr(ctx, "is_embedded", False))
+    except Exception:
+        return False
+
+
+def _trigger_native_google_login() -> bool:
+    """Invoke st.login for Google OIDC safely, guarding embedded contexts and configuration errors."""
+    if _is_embedded_google_blocked():
+        st.session_state["rl_google_embed_warning"] = True
+        st.session_state["auth_mode"] = "google"
+        return False
+    provider = _get_native_oidc_provider()
+    if provider is None or not hasattr(st, "login"):
+        st.session_state["auth_mode"] = "google"
+        return False
+    try:
+        if provider:
+            st.login(provider)
+        else:
+            st.login()
+        return True
+    except Exception as exc:
+        st.error(f"⚠️ Google Sign-In could not start: {exc}")
+        return False
+
+
 def is_google_oauth_configured() -> bool:
     """Checks whether genuine Google OAuth 2.0 / Streamlit OIDC credentials are present."""
-    client_id = get_secret("auth.google.client_id") or get_secret("GOOGLE_CLIENT_ID")
-    client_secret = get_secret("auth.google.client_secret") or get_secret("GOOGLE_CLIENT_SECRET")
-    return bool(client_id and client_secret)
+    if _get_native_oidc_provider() is not None:
+        return True
+    client_id = get_secret("auth.google.client_id") or get_secret("auth.client_id") or get_secret("GOOGLE_CLIENT_ID")
+    client_secret = get_secret("auth.google.client_secret") or get_secret("auth.client_secret") or get_secret("GOOGLE_CLIENT_SECRET")
+    return bool(_is_real_secret(client_id) and _is_real_secret(client_secret))
 
 
 def get_google_oauth_url(redirect_uri: str = "http://localhost:8501/oauth2callback") -> Optional[str]:
     """Generates genuine Google OAuth 2.0 authorization redirect URL."""
     if not is_google_oauth_configured():
         return None
-    client_id = get_secret("auth.google.client_id") or get_secret("GOOGLE_CLIENT_ID")
+    client_id = get_secret("auth.google.client_id") or get_secret("auth.client_id") or get_secret("GOOGLE_CLIENT_ID")
+    resolved_redirect = get_secret("auth.redirect_uri") or redirect_uri
     import urllib.parse
     params = {
         "client_id": client_id,
-        "redirect_uri": redirect_uri,
+        "redirect_uri": resolved_redirect,
         "response_type": "code",
         "scope": "openid email profile",
         "access_type": "offline",
@@ -1241,9 +1315,9 @@ def render_auth_interface(on_navigate_home=None) -> None:
                 _render_html('<div class="rl-divider"><span>or</span></div>')
 
                 # Ghost Continue with Google
-                if hasattr(st, "login") and is_google_oauth_configured():
+                if hasattr(st, "login") and _get_native_oidc_provider() is not None and not _is_embedded_google_blocked():
                     if st.button("Continue with Google", key="btn_login_google_native", use_container_width=True):
-                        st.login("google")
+                        _trigger_native_google_login()
                 else:
                     if st.button("Continue with Google", key="btn_login_google", use_container_width=True):
                         st.session_state["auth_mode"] = "google"
@@ -1626,7 +1700,7 @@ def render_auth_interface(on_navigate_home=None) -> None:
                     st.warning("⚠️ **Google OAuth 2.0 Credentials Not Configured**")
                     st.info(
                         "No Google OAuth client credentials were detected in `.streamlit/secrets.toml` or environment. "
-                        "To enable Google Sign-In, populate `[auth.google]` with `client_id` and `client_secret`."
+                        "To enable Google Sign-In, configure `[auth]` (`redirect_uri`, `cookie_secret`) and `[auth.google]` (`client_id`, `client_secret`) — see `DEPLOY.md`."
                     )
 
                     if is_demo_mode_enabled():
@@ -1643,18 +1717,28 @@ def render_auth_interface(on_navigate_home=None) -> None:
                             else:
                                 st.session_state["pending_nav"] = "🏠 Home / Discovery"
                                 st.rerun()
+                elif _is_embedded_google_blocked():
+                    st.warning("⚠️ **Open in Browser for Google Sign-In**")
+                    st.info(
+                        "Google blocks Sign-In inside embedded PWA frames and Android WebViews. "
+                        "Open ReviewLens directly in Chrome/Safari to continue with Google, or sign in with Email / Guest here."
+                    )
+                    st.link_button("🌐 Open in Browser to Sign In with Google ↗", get_app_url(), type="primary", use_container_width=True)
+                elif hasattr(st, "login") and _get_native_oidc_provider() is not None:
+                    if st.button("🌐 Proceed to Google Sign-In (Native OIDC) ↗", key="btn_google_native_login", type="primary", use_container_width=True):
+                        _trigger_native_google_login()
                 else:
-                    if hasattr(st, "login"):
-                        if st.button("🌐 Proceed to Google Sign-In (Native OIDC) ↗", key="btn_google_native_login", type="primary", use_container_width=True):
-                            st.login("google")
-                    else:
-                        oauth_url = get_google_oauth_url()
-                        if oauth_url:
-                            st.markdown(
-                                f'<a href="{oauth_url}" target="_self" style="display: block; text-align: center; background: var(--panel-2); color: var(--text); border: 1px solid var(--border-strong); padding: 0.65rem 1rem; border-radius: 8px; font-weight: 700; text-decoration: none; margin-bottom: 1rem; box-shadow: 0 2px 8px rgba(0,0,0,0.15);">'
-                                '🌐 Proceed to Google Account Sign-In ↗</a>',
-                                unsafe_allow_html=True
-                            )
+                    st.warning("⚠️ **Complete `[auth]` OIDC Secrets Required**")
+                    st.info(
+                        "Google `client_id` / `client_secret` found, but Streamlit OIDC also needs `redirect_uri` and `cookie_secret` in `[auth]` (see `DEPLOY.md`)."
+                    )
+                    oauth_url = get_google_oauth_url()
+                    if oauth_url:
+                        st.markdown(
+                            f'<a href="{html.escape(oauth_url, quote=True)}" target="_self" style="display: block; text-align: center; background: var(--panel-2); color: var(--text); border: 1px solid var(--border-strong); padding: 0.65rem 1rem; border-radius: 8px; font-weight: 700; text-decoration: none; margin-bottom: 1rem; box-shadow: 0 2px 8px rgba(0,0,0,0.15);">'
+                            '🌐 Proceed to Google Account Sign-In ↗</a>',
+                            unsafe_allow_html=True
+                        )
 
                 _render_html("<br>")
                 if st.button("← Back to Standard Sign In", key="btn_google_back_login", use_container_width=True):

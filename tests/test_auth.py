@@ -32,6 +32,7 @@ from modules.auth import (
     check_session_timeout,
     authenticate_user,
     is_google_oauth_configured,
+    _get_native_oidc_provider,
     is_sms_configured,
     PBKDF2_ITERATIONS,
     _load_user_db,
@@ -193,6 +194,36 @@ class TestAuthModule(unittest.TestCase):
             login_with_google("", verified=True)
         with self.assertRaises(ValueError):
             login_with_google("invalid-address", verified=True)
+
+    def test_native_oidc_provider_detection_and_claims(self):
+        secret_map = {
+            "auth.redirect_uri": "http://localhost:8501/oauth2callback",
+            "auth.cookie_secret": "a" * 64,
+            "auth.google.client_id": "123456.apps.googleusercontent.com",
+            "auth.google.client_secret": "GOCSPX-realtestsecretvalue",
+        }
+        with mock.patch("modules.auth.get_secret", side_effect=lambda k, d="": secret_map.get(k, d)):
+            self.assertEqual(_get_native_oidc_provider(), "google")
+            self.assertTrue(is_google_oauth_configured())
+
+        # Placeholder example credentials must be rejected
+        placeholder_map = {
+            "auth.redirect_uri": "http://localhost:8501/oauth2callback",
+            "auth.cookie_secret": "replace_with_a_secure_random_32_byte_secret_key",
+            "auth.google.client_id": "your-google-client-id.apps.googleusercontent.com",
+            "auth.google.client_secret": "your-google-client-secret",
+        }
+        with mock.patch("modules.auth.get_secret", side_effect=lambda k, d="": placeholder_map.get(k, d)):
+            self.assertIsNone(_get_native_oidc_provider())
+            self.assertFalse(is_google_oauth_configured())
+
+        # email_verified=False claim rejects auto-login
+        fake_user = mock.MagicMock(is_logged_in=True, email="unverified@gmail.com", name="NoVerify", email_verified=False)
+        with mock.patch("modules.auth.st.user", fake_user, create=True):
+            import streamlit as st
+            st.session_state["user_profile"] = {"authenticated": False}
+            prof = get_current_user()
+            self.assertFalse(prof.get("authenticated"))
 
     def test_phone_otp_dispatch_and_verification(self):
         captured_phone_code = []

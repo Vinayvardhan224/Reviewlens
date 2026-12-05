@@ -39,6 +39,21 @@ This document describes how to deploy ReviewLens across supported hosting target
    ```
 5. Click **Deploy!**. Streamlit Cloud will automatically build dependencies from `requirements.txt` and launch the platform.
 
+### Enabling Google OAuth / Sign-In (Google Cloud Console Setup)
+
+ReviewLens already implements native Streamlit OIDC (`st.login` / `st.user` / `st.logout`) with `Authlib`. To turn on live Google Sign-In:
+
+1. Open [Google Cloud Console](https://console.cloud.google.com/apis/credentials) -> **APIs & Services** -> **OAuth consent screen** (configure External or Internal app name `ReviewLens` + `email` & `profile` scopes).
+2. Under **Credentials** -> **+ Create Credentials** -> **OAuth client ID** -> **Web application**.
+3. Add **Authorized redirect URIs**:
+   - Local development: `http://localhost:8501/oauth2callback`
+   - Live Streamlit Cloud: `https://reviewlens-9k8vcvrrt97d99gtjoddvq.streamlit.app/oauth2callback`
+4. Generate a 32-byte `cookie_secret`:
+   ```bash
+   python -c "import secrets; print(secrets.token_hex(32))"
+   ```
+5. Paste `[auth]` and `[auth.google]` (matching your host's `redirect_uri`) into `.streamlit/secrets.toml` locally (never commit it) or **Streamlit Cloud -> App Settings -> Secrets**. *(Note: Users inside the embedded PWA iframe or Android APK WebView are prompted to open the direct browser link, since Google blocks OAuth inside iframes/WebViews.)*
+
 > [!TIP]
 > **Streamlit Sharing Access Control**:
 > If you see a Streamlit sign-in before ReviewLens, set the app's Sharing to public in your Streamlit Cloud app settings (Settings > Sharing > Viewer access > Public).
