@@ -19,8 +19,19 @@
   <meta name="twitter:image" content="https://vinayvardhan224.github.io/Reviewlens/og-image.png">
   <meta name="color-scheme" content="dark">
   <meta name="theme-color" content="#0E0B1F">
+  <link rel="preconnect" href="https://reviewlens-9k8vcvrrt97d99gtjoddvq.streamlit.app" crossorigin>
   <meta http-equiv="refresh" content="0; url=./pwa/">
   <script>
+    // Pre-warm Streamlit hosting immediately while forwarding to the PWA shell
+    if (typeof fetch === "function") {
+      try {
+        fetch("https://reviewlens-9k8vcvrrt97d99gtjoddvq.streamlit.app", {
+          mode: "no-cors",
+          cache: "no-store",
+          keepalive: true
+        }).catch(function() {});
+      } catch (e) {}
+    }
     // Fast client-side forward to the Progressive Web App shell
     window.location.replace("./pwa/" + window.location.search + window.location.hash);
   </script>

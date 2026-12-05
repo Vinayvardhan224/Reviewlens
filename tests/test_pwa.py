@@ -145,6 +145,30 @@ class TestPWAShell(unittest.TestCase):
             if orig_android is not None:
                 ANDROID_INDEX_PATH.write_text(orig_android, encoding="utf-8")
 
+    def test_pwa_wake_up_and_prewarm_controls(self):
+        pwa_index = (PWA_DIR / "index.html").read_text(encoding="utf-8")
+        root_index = (PWA_DIR.parent / "index.html").read_text(encoding="utf-8")
+
+        self.assertIn(
+            "Waking up the server, this can take up to a minute on the first visit",
+            pwa_index,
+        )
+        self.assertIn("90000", pwa_index)
+        self.assertIn('mode: "no-cors"', pwa_index)
+        self.assertIn("prefers-reduced-motion", pwa_index)
+        self.assertIn("Open in browser", pwa_index)
+        self.assertIn('id="retry-btn"', pwa_index)
+        self.assertIn('mode: "no-cors"', root_index)
+
+    def test_keep_warm_workflow_documented_as_unofficial(self):
+        repo_root = PWA_DIR.parent
+        wf = (repo_root / ".github" / "workflows" / "keep_warm.yml").read_text(encoding="utf-8")
+        deploy = (repo_root / "DEPLOY.md").read_text(encoding="utf-8")
+
+        self.assertIn("0 */6 * * *", wf)
+        self.assertIn("scripts/health_check.py", wf)
+        self.assertIn("unofficial workaround", deploy.lower())
+
 
 if __name__ == "__main__":
     unittest.main()

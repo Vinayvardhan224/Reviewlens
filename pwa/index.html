@@ -26,6 +26,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="ReviewLens">
+  <link rel="preconnect" href="https://reviewlens-9k8vcvrrt97d99gtjoddvq.streamlit.app" crossorigin>
 
   <style>
     :root {
@@ -112,7 +113,28 @@
     .splash-subtitle {
       font-size: 0.9rem;
       color: var(--muted);
-      margin-bottom: 1.5rem;
+      margin-bottom: 1.25rem;
+      max-width: 340px;
+      line-height: 1.45;
+    }
+    .wake-progress {
+      width: 220px;
+      height: 5px;
+      border-radius: 999px;
+      background: rgba(155, 92, 255, 0.18);
+      overflow: hidden;
+      margin-bottom: 1rem;
+    }
+    .wake-progress-bar {
+      width: 42%;
+      height: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, var(--accent), #22D3EE);
+      animation: wake-sweep 1.8s ease-in-out infinite;
+    }
+    @keyframes wake-sweep {
+      0% { transform: translateX(-110%); }
+      100% { transform: translateX(260%); }
     }
     .spinner {
       width: 42px;
@@ -124,6 +146,22 @@
     }
     @keyframes spin {
       to { transform: rotate(360deg); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      #splash-screen {
+        transition: none !important;
+      }
+      .spinner,
+      .wake-progress-bar {
+        animation: none !important;
+      }
+      .wake-progress-bar {
+        width: 100%;
+        opacity: 0.7;
+      }
+      .btn, #open-browser-btn {
+        transition: none !important;
+      }
     }
 
     /* Timeout Rescue Box */
@@ -341,14 +379,15 @@
   <div id="splash-screen">
     <img src="./icons/icon-192.png" alt="ReviewLens" class="splash-logo">
     <h1 class="splash-title">Review<span>Lens</span></h1>
-    <p class="splash-subtitle">Connecting to live NLP intelligence...</p>
-    <div class="spinner"></div>
+    <p class="splash-subtitle" id="splash-status">Waking up the server, this can take up to a minute on the first visit</p>
+    <div class="wake-progress" aria-hidden="true"><div class="wake-progress-bar"></div></div>
+    <div class="spinner" aria-hidden="true"></div>
 
     <div id="timeout-box">
-      <p>Free hosting may take ~30 s to wake up from idle sleep.</p>
+      <p>Still waiting on the server after 90 seconds. You can retry here or open ReviewLens directly in your browser.</p>
       <div class="timeout-actions">
         <button id="retry-btn" class="btn btn-secondary">🔄 Retry</button>
-        <a id="open-full-btn" href="#" target="_blank" class="btn btn-primary">🚀 Open full app</a>
+        <a id="open-full-btn" href="#" target="_blank" class="btn btn-primary">🌐 Open in browser</a>
         <a id="timeout-apk-btn" href="https://github.com/Vinayvardhan224/Reviewlens/releases/latest/download/ReviewLens.apk" target="_blank" class="btn btn-secondary">🤖 Download APK</a>
       </div>
     </div>
@@ -446,32 +485,77 @@
           });
       }
 
-      // Load the Streamlit app in iframe
-      frame.src = embedUrl;
+      // Background pre-warm + 90-second automatic retry loop while the server wakes up
+      let hasLoaded = false;
+      let wakeTimer = null;
+      let retryPollTimer = null;
+      let lastReloadAt = 0;
+      const MAX_WAKE_MS = 90000;
+      const RETRY_INTERVAL_MS = 6000;
+
+      function prewarmServer(onResponsive) {
+        if (typeof fetch !== "function") return;
+        fetch(resolvedAppUrl, { mode: "no-cors", cache: "no-store" })
+          .then(function() {
+            if (typeof onResponsive === "function") onResponsive();
+          })
+          .catch(function() { /* non-blocking pre-warm */ });
+      }
+
+      function loadAppFrame() {
+        lastReloadAt = Date.now();
+        frame.src = embedUrl;
+      }
+
+      function startWakeCycle() {
+        hasLoaded = false;
+        timeoutBox.style.display = "none";
+        if (wakeTimer) clearTimeout(wakeTimer);
+        if (retryPollTimer) clearInterval(retryPollTimer);
+
+        prewarmServer();
+        loadAppFrame();
+
+        const startedAt = Date.now();
+        retryPollTimer = setInterval(function() {
+          if (hasLoaded) {
+            clearInterval(retryPollTimer);
+            return;
+          }
+          if (Date.now() - startedAt >= MAX_WAKE_MS) {
+            clearInterval(retryPollTimer);
+            return;
+          }
+          prewarmServer(function() {
+            if (!hasLoaded && Date.now() - lastReloadAt >= 8000) {
+              loadAppFrame();
+            }
+          });
+        }, RETRY_INTERVAL_MS);
+
+        wakeTimer = setTimeout(function() {
+          if (!hasLoaded) {
+            if (retryPollTimer) clearInterval(retryPollTimer);
+            timeoutBox.style.display = "block";
+          }
+        }, MAX_WAKE_MS);
+      }
 
       // Dismiss splash when iframe finishes loading
-      let hasLoaded = false;
       frame.addEventListener("load", function() {
         // Streamlit about:blank check
         if (frame.src && frame.src !== "about:blank") {
           hasLoaded = true;
+          if (wakeTimer) clearTimeout(wakeTimer);
+          if (retryPollTimer) clearInterval(retryPollTimer);
           splash.classList.add("fade-out");
           setTimeout(() => { splash.style.display = "none"; }, 350);
         }
       });
 
-      // 20-second timeout rescue message
-      const timeoutTimer = setTimeout(function() {
-        if (!hasLoaded) {
-          timeoutBox.style.display = "block";
-        }
-      }, 20000);
-
-      // Retry button reloads iframe
-      retryBtn.addEventListener("click", function() {
-        timeoutBox.style.display = "none";
-        frame.src = embedUrl;
-      });
+      // Manual retry button restarts the 90-second wake cycle
+      retryBtn.addEventListener("click", startWakeCycle);
+      startWakeCycle();
 
       // 2. Offline / Online Status Chip
       const offlineChip = document.getElementById("offline-chip");
