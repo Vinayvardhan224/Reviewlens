@@ -203,6 +203,10 @@ def get_current_user() -> Dict[str, Any]:
             )
             if not google_email or "@" not in google_email or not is_email_verified:
                 log_auth_event("login_failed", "google_oidc", google_email or "unknown", success=False, details="No verified email provided by Google")
+                st.session_state["rl_google_unverified_error"] = (
+                    "Your Google email address is not verified. "
+                    "Please sign in with a verified Google account or use Email / Guest sign-in."
+                )
             else:
                 login_with_google(
                     email=google_email,
@@ -582,10 +586,17 @@ def _get_native_oidc_provider() -> Optional[str]:
 
 
 def _is_embedded_google_blocked() -> bool:
-    """Google OAuth blocks embedded iframes (X-Frame-Options) and Android WebViews."""
+    """Google OAuth blocks embedded iframes (X-Frame-Options) and Android WebViews (?app=1 / ?embed=true)."""
     if is_running_as_app():
         return True
     try:
+        qp = getattr(st, "query_params", None)
+        if qp is not None:
+            raw_emb = qp.get("embed")
+            if isinstance(raw_emb, (list, tuple)):
+                raw_emb = raw_emb[0] if raw_emb else None
+            if raw_emb is not None and str(raw_emb).strip().lower() in ("1", "true", "yes"):
+                return True
         ctx = getattr(st, "context", None)
         return bool(ctx is not None and getattr(ctx, "is_embedded", False))
     except Exception:
@@ -609,7 +620,8 @@ def _trigger_native_google_login() -> bool:
             st.login()
         return True
     except Exception as exc:
-        st.error(f"⚠️ Google Sign-In could not start: {exc}")
+        log_auth_event("login_failed", "google_oidc", "oidc_init", success=False, details=type(exc).__name__)
+        st.error("Google sign-in is not available on this server")
         return False
 
 
@@ -1246,6 +1258,9 @@ def render_auth_interface(on_navigate_home=None) -> None:
                             st.session_state["pending_nav"] = "🏠 Home / Discovery"
                             st.rerun()
 
+                if st.session_state.get("rl_google_unverified_error"):
+                    st.error(st.session_state.pop("rl_google_unverified_error"))
+
                 login_email = st.text_input(
                     "Email Address",
                     value="",
@@ -1289,8 +1304,11 @@ def render_auth_interface(on_navigate_home=None) -> None:
                 # "or" divider between Sign In and Google/Guest
                 _render_html('<div class="rl-divider"><span>or</span></div>')
 
-                # Ghost Continue with Google
-                if hasattr(st, "login") and _get_native_oidc_provider() is not None and not _is_embedded_google_blocked():
+                # Ghost Continue with Google (in-browser OIDC, or external browser link inside PWA/APK)
+                if _is_embedded_google_blocked():
+                    st.caption("Google sign-in opens in your browser")
+                    st.link_button("Continue with Google ↗", get_app_url(), use_container_width=True)
+                elif hasattr(st, "login") and _get_native_oidc_provider() is not None:
                     if st.button("Continue with Google", key="btn_login_google_native", use_container_width=True):
                         _trigger_native_google_login()
                 else:
@@ -1671,13 +1689,11 @@ def render_auth_interface(on_navigate_home=None) -> None:
                 </div>
                 """)
 
-                if not is_google_oauth_configured():
-                    st.warning("⚠️ **Google OAuth 2.0 Credentials Not Configured**")
-                    st.info(
-                        "No Google OAuth client credentials were detected in `.streamlit/secrets.toml` or environment. "
-                        "To enable Google Sign-In, configure `[auth]` (`redirect_uri`, `cookie_secret`) and `[auth.google]` (`client_id`, `client_secret`) — see `DEPLOY.md`."
-                    )
-
+                if _is_embedded_google_blocked():
+                    st.caption("Google sign-in opens in your browser")
+                    st.link_button("Continue with Google ↗", get_app_url(), type="primary", use_container_width=True)
+                elif not hasattr(st, "login") or not is_google_oauth_configured() or _get_native_oidc_provider() is None:
+                    st.warning("Google sign-in is not available on this server")
                     if is_demo_mode_enabled():
                         _render_html("""
                         <div style="background: var(--panel-2); border: 1px solid rgba(251, 191, 36, 0.4); border-radius: 8px; padding: 0.5rem 0.75rem; margin-bottom: 1rem; font-size: 0.78rem; color: var(--mixed);">
@@ -1692,28 +1708,9 @@ def render_auth_interface(on_navigate_home=None) -> None:
                             else:
                                 st.session_state["pending_nav"] = "🏠 Home / Discovery"
                                 st.rerun()
-                elif _is_embedded_google_blocked():
-                    st.warning("⚠️ **Open in Browser for Google Sign-In**")
-                    st.info(
-                        "Google blocks Sign-In inside embedded PWA frames and Android WebViews. "
-                        "Open ReviewLens directly in Chrome/Safari to continue with Google, or sign in with Email / Guest here."
-                    )
-                    st.link_button("🌐 Open in Browser to Sign In with Google ↗", get_app_url(), type="primary", use_container_width=True)
-                elif hasattr(st, "login") and _get_native_oidc_provider() is not None:
+                else:
                     if st.button("🌐 Proceed to Google Sign-In (Native OIDC) ↗", key="btn_google_native_login", type="primary", use_container_width=True):
                         _trigger_native_google_login()
-                else:
-                    st.warning("⚠️ **Complete `[auth]` OIDC Secrets Required**")
-                    st.info(
-                        "Google `client_id` / `client_secret` found, but Streamlit OIDC also needs `redirect_uri` and `cookie_secret` in `[auth]` (see `DEPLOY.md`)."
-                    )
-                    oauth_url = get_google_oauth_url()
-                    if oauth_url:
-                        st.markdown(
-                            f'<a href="{html.escape(oauth_url, quote=True)}" target="_self" style="display: block; text-align: center; background: var(--panel-2); color: var(--text); border: 1px solid var(--border-strong); padding: 0.65rem 1rem; border-radius: 8px; font-weight: 700; text-decoration: none; margin-bottom: 1rem; box-shadow: 0 2px 8px rgba(0,0,0,0.15);">'
-                            '🌐 Proceed to Google Account Sign-In ↗</a>',
-                            unsafe_allow_html=True
-                        )
 
                 _render_html("<br>")
                 if st.button("← Back to Standard Sign In", key="btn_google_back_login", use_container_width=True):
