@@ -48,19 +48,19 @@ def render_product_card(
         discount_pct = int(round((orig_price - price) / orig_price * 100))
         price_html += (
             f' <span style="font-size: 0.85rem; color: var(--muted); text-decoration: line-through;">{formatted_orig}</span>'
-            f' <span style="font-size: 0.72rem; font-weight: 700; color: var(--pos); background: rgba(52, 211, 153, 0.15); padding: 0.15rem 0.45rem; border-radius: 4px;">{discount_pct}% OFF</span>'
+            f' <span style="font-size: 0.75rem; font-weight: 700; color: var(--pos); background: rgba(52, 211, 153, 0.15); padding: 0.15rem 0.45rem; border-radius: 4px;">{discount_pct}% OFF</span>'
         )
 
     card_html = (
         '<div class="rl-product-card">'
         '<div style="height: 156px; overflow: hidden; border-radius: 10px; margin-bottom: 0.8rem; '
         'background: var(--panel-2); border: 1px solid var(--border); display: flex; align-items: center; justify-content: center;">'
-        f'<img src="{img_src}" style="max-height: 100%; max-width: 100%; object-fit: contain; border-radius: 8px;" '
+        f'<img src="{img_src}" width="280" height="156" style="max-height: 100%; max-width: 100%; width: auto; height: auto; object-fit: contain; border-radius: 8px;" '
         f'alt="{esc_name}" />'
         '</div>'
         '<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.35rem; gap: 0.4rem;">'
-        f'<span style="background: rgba(155, 92, 255, 0.12); color: var(--accent); font-size: 0.74rem; font-weight: 600; padding: 0.15rem 0.5rem; border-radius: 6px;">{esc_category} • {esc_brand}</span>'
-        '<span style="color: var(--faint); font-size: 0.7rem; font-weight: 500;">Demo</span>'
+        f'<span style="background: rgba(155, 92, 255, 0.12); color: var(--accent); font-size: 0.75rem; font-weight: 600; padding: 0.15rem 0.5rem; border-radius: 6px;">{esc_category} • {esc_brand}</span>'
+        '<span style="color: var(--faint); font-size: 0.75rem; font-weight: 500;">Demo</span>'
         '</div>'
         '<div style="font-weight: 600; font-size: 0.95rem; color: var(--text); min-height: 2.5rem; line-height: 1.28rem; margin-bottom: 0.4rem; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;">'
         f'{esc_name}'

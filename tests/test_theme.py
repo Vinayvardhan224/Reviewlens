@@ -123,7 +123,7 @@ class TestThemeDesignSystem(unittest.TestCase):
         self.assertIn(".6s", css_full)
         self.assertIn("@media (max-width:768px)", css_full)
         self.assertIn("--rl-bc:none", css_full)
-        self.assertIn('[data-testid="stVerticalBlock"]:has(>.stElementContainer .rl-beam)', css_full)
+        self.assertIn('[data-testid="stVerticalBlock"]:has(>.stElementContainer .rl-auth-card-marker.rl-beam)', css_full)
         self.assertIn("#rl-intro-overlay", css_full)
 
         # Verify total polish CSS block stays under 3 KB (3072 bytes)

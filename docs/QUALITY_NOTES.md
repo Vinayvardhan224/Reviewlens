@@ -80,3 +80,30 @@ Docker Desktop daemon was not running locally during verification, so `docker bu
 - **NLTK Pre-Download**: Pre-fetches `vader_lexicon`, `punkt`, `punkt_tab`, `stopwords`, and `wordnet` during image build.
 - **Security**: Creates and switches to non-root user `appuser` (`uid=1000`).
 - **Networking & Healthcheck**: Exposes `8501` (Streamlit) and `8000` (FastAPI) with `HEALTHCHECK CMD curl --fail http://localhost:8501/_stcore/health`.
+
+---
+
+## 7. Final Quality Pass — Mobile Lighthouse & Visual Audit
+
+Audited against the live running local app (`http://localhost:8501`) with Chrome (`158.0.8127.36`), `lighthouse 13.7.0` (mobile preset, `390x844`), and a 3-viewport (`1440x900`, `768x1024`, `390x844`) CDP sweep across all 18 views (`docs/VISUAL_AUDIT.md`).
+
+### Lighthouse (Mobile) Scores Before vs After
+
+| Target Page | Mode | Metric | Before | After |
+| :--- | :--- | :--- | :--- | :--- |
+| Logged-Out (`http://localhost:8501`) | Navigation | Performance | `74` | `12` *(cold WebSocket hydration variance)* |
+| Logged-Out (`http://localhost:8501`) | Navigation | **Accessibility** | **`100`** | **`100`** |
+| Logged-Out (`http://localhost:8501`) | Navigation | **Best Practices** | **`100`** | **`100`** |
+| Home (Guest Flow) | Snapshot + Timespan | **Accessibility** | **`96`** | **`100` (+4)** |
+| Home (Guest Flow) | Snapshot + Timespan | **Best Practices** | **`100`** | **`100`** |
+| Home (Guest Flow) | Timespan | Performance | `2` | `2` |
+
+### Top 5 Lighthouse Issues Identified & Resolutions
+
+1. **`color-contrast` (Guest Home Accessibility `96 -> 100`)**: Primary buttons (`Install app`, `Try it`) used `--accent` (`#9B5CFF`) behind white text (`3.58:1` < `4.5:1`). **Fixed** in `components/theme.py` using existing `THEME_TOKENS["--accent-2"]` (`#7138F5`, `5.86:1` with `#FFFFFF`).
+2. **`unsized-images` (Guest Home `0.5 -> 1.0`)**: Product card `<img>` tags omitted explicit `width` / `height` HTML attributes. **Fixed** in `components/product_card.py` (`width="280" height="156"`).
+3. **`mainthread-work-breakdown` / `bootup-time` (`3.1s`–`8.4s` main-thread work, `1.4s`–`2.6s` JS execution)**: Inherent to Streamlit's React/WebSocket client bundle on local dev server. *(Left unmodified; Streamlit framework baseline.)*
+4. **`render-blocking-insight` / `unused-css-rules` (`280ms`, `27 KiB`)**: External Google Fonts stylesheet (`fonts.googleapis.com`) and Streamlit framework stylesheet. *(Left unmodified; system font stack fallback active.)*
+5. **`cumulative-layout-shift` / `interactive` (`0 -> 1.4` CLS on mobile logged-out cold load, `13.1s–19.7s` TTI)**: Progressive WebSocket widget streaming paired with mobile `column-reverse` hero ordering (`docs/KNOWN_ISSUES.md`).
+
+> **Note on Design Reference Check (Mobbin MCP)**: Attempted to inspect Mobbin mobile UI reference patterns, which returned an error (`Mobbin MCP requires a paid plan` — `https://mobbin.com/pricing`). Layout verification relied directly on live Chrome DevTools inspection across `1440px`, `768px`, and `390px`.

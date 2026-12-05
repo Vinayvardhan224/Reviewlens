@@ -21,3 +21,10 @@ These items were identified during the final verification pass and intentionally
 
 5. **Real Browser / Physical Phone Checks**
    - *Details*: Post-freeze live Streamlit Cloud deployment, GitHub Pages PWA installation, and physical Android APK sideloading require manual testing after pushing (see `RELEASE_CHECKLIST.md`).
+
+6. **Mobile `st.dataframe` Horizontal Table Clipping (`390px`)**
+   - *Details*: Multi-column `st.dataframe` tables on `📈 Model Evaluation & Benchmarks` (`Evaluated Datasets`, `Summary Metrics`) clip rightmost columns visually at `390px` viewport width; Glide Data Grid still supports horizontal touch panning.
+   - *Impact*: Scoped out under `< 30` lines / no redesign rule; consider responsive stacked summary cards or narrower column configs post-submission.
+
+7. **Built-In Streamlit / Plotly Toolbar Tap Sizes & WebSocket CLS (`390px`)**
+   - *Details*: Native Streamlit chrome controls (`Main menu`, `Deploy`, widget `?` help icons, `st.dataframe` toolbar icons, and Plotly modebar icons `24x22`) remain under `40x40px`, and Streamlit's progressive WebSocket hydration causes layout shift variance on mobile cold loads (`CLS 0 -> 1.4` on logged-out `column-reverse` layout). Also, when offline, the Google Fonts `@import` (`fonts.googleapis.com`) logs `net::ERR_NAME_NOT_RESOLVED` before falling back cleanly to system fonts.

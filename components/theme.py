@@ -32,7 +32,7 @@ THEME_TOKENS: Dict[str, str] = {
 
 CHART_COLOURWAY = ["#9B5CFF", "#7138F5", "#22D3EE", "#34D399", "#FBBF24", "#F87171"]
 
-_BEAM_SEL = ':is(.rl-beam:not(.rl-auth-card-marker),[data-testid="stVerticalBlockBorderWrapper"]:has(.rl-beam),[data-testid="stVerticalBlock"]:has(>.stElementContainer .rl-beam))'
+_BEAM_SEL = ':is(.rl-beam:not(.rl-auth-card-marker),[data-testid="stVerticalBlockBorderWrapper"]:has(.rl-auth-card-marker.rl-beam),[data-testid="stVerticalBlock"]:has(>.stElementContainer .rl-auth-card-marker.rl-beam))'
 _POLISH_STATIC_CSS = (
     f':root{{--rl-bc:none}}{_BEAM_SEL}{{border:1px solid var(--accent)!important;background-image:none!important}}'
     '.rl-kpi-num::after,[data-testid="stButton"] button[kind="primary"]::after{content:none!important;animation:none!important}'
@@ -196,7 +196,7 @@ def get_theme_css(reduce_effects: bool = False) -> str:
         }}
 
         .rl-tile-title {{
-            font-size: 11px !important;
+            font-size: 12px !important;
             font-weight: 600 !important;
             text-transform: uppercase !important;
             letter-spacing: 0.08em !important;
@@ -233,7 +233,7 @@ def get_theme_css(reduce_effects: bool = False) -> str:
             letter-spacing: -0.02em !important;
         }}
         .rl-kpi-label {{
-            font-size: 11px !important;
+            font-size: 12px !important;
             font-weight: 600 !important;
             color: var(--muted) !important;
             text-transform: uppercase !important;
@@ -254,7 +254,7 @@ def get_theme_css(reduce_effects: bool = False) -> str:
             display: inline-flex;
             align-items: center;
             gap: 0.3rem;
-            font-size: 11px !important;
+            font-size: 12px !important;
             font-weight: 600 !important;
             border-radius: 9999px !important;
             padding: 0.15rem 0.55rem !important;
@@ -298,7 +298,7 @@ def get_theme_css(reduce_effects: bool = False) -> str:
             border-color: var(--border-hover) !important;
         }}
         .metric-card .metric-label {{
-            font-size: 11px !important;
+            font-size: 12px !important;
             text-transform: uppercase !important;
             letter-spacing: 0.08em !important;
             color: var(--muted) !important;
@@ -351,7 +351,7 @@ def get_theme_css(reduce_effects: bool = False) -> str:
             background: rgba(255, 255, 255, 0.05);
             border: 1px solid var(--border);
             color: var(--text);
-            font-size: 11px;
+            font-size: 12px;
             font-weight: 600;
             padding: 0.2rem 0.6rem;
             border-radius: 9999px;
@@ -366,7 +366,7 @@ def get_theme_css(reduce_effects: bool = False) -> str:
 
         .fig-tag {{
             font-family: 'JetBrains Mono', monospace !important;
-            font-size: 10.5px !important;
+            font-size: 12px !important;
             font-weight: 700 !important;
             letter-spacing: 0.08em !important;
             color: var(--muted) !important;
@@ -381,7 +381,7 @@ def get_theme_css(reduce_effects: bool = False) -> str:
 
         .mono-badge {{
             font-family: 'JetBrains Mono', monospace !important;
-            font-size: 11px !important;
+            font-size: 12px !important;
             padding: 0.15rem 0.5rem !important;
             border-radius: 4px !important;
             background: rgba(255, 255, 255, 0.05) !important;
@@ -536,15 +536,15 @@ def get_theme_css(reduce_effects: bool = False) -> str:
             letter-spacing: -0.02em;
         }}
         .rl-sb-sub {{
-            font-size: 11px;
+            font-size: 12px;
             font-weight: 500;
             color: var(--faint);
             line-height: 1.2;
         }}
 
-        /* Sidebar Section Labels: small uppercase 11px in --faint */
+        /* Sidebar Section Labels: small uppercase 12px in --faint */
         .sidebar-section-label {{
-            font-size: 11px !important;
+            font-size: 12px !important;
             font-weight: 700 !important;
             text-transform: uppercase !important;
             letter-spacing: 0.08em !important;
@@ -568,7 +568,7 @@ def get_theme_css(reduce_effects: bool = False) -> str:
             margin: 0 !important;
         }}
         section[data-testid="stSidebar"] div[data-testid="stExpander"] details summary {{
-            font-size: 11px !important;
+            font-size: 12px !important;
             font-weight: 700 !important;
             text-transform: uppercase !important;
             letter-spacing: 0.08em !important;
@@ -734,7 +734,7 @@ def get_theme_css(reduce_effects: bool = False) -> str:
             line-height: 1.25;
         }}
         .rl-sb-user-role {{
-            font-size: 11px;
+            font-size: 12px;
             color: var(--faint);
             font-weight: 500;
             line-height: 1.2;
@@ -760,7 +760,7 @@ def get_theme_css(reduce_effects: bool = False) -> str:
             margin-bottom: 0.15rem;
         }}
         .rl-sb-install-sub {{
-            font-size: 11px;
+            font-size: 12px;
             color: var(--faint);
         }}
 
@@ -802,13 +802,14 @@ def get_theme_css(reduce_effects: bool = False) -> str:
             box-shadow: none !important;
         }}
         div[data-testid="stButton"] button[kind="primary"] {{
-            background: var(--accent) !important;
-            border: 1px solid var(--accent) !important;
+            background: var(--accent-2) !important;
+            border: 1px solid var(--accent-2) !important;
             color: #FFFFFF !important;
         }}
         div[data-testid="stButton"] button[kind="primary"]:hover {{
             background: var(--accent-2) !important;
-            border-color: var(--accent-2) !important;
+            border-color: var(--accent) !important;
+            filter: brightness(1.08);
         }}
         div[data-testid="stButton"] button[kind="secondary"],
         div[data-testid="stButton"] button:not([kind="primary"]),
@@ -901,7 +902,7 @@ def get_theme_css(reduce_effects: bool = False) -> str:
         div[data-testid="stMetricLabel"] {{
             color: var(--muted) !important;
             text-transform: uppercase !important;
-            font-size: 11px !important;
+            font-size: 12px !important;
             letter-spacing: 0.08em !important;
         }}
         /* Plotly Containers (Transparent Background) */
@@ -1098,12 +1099,12 @@ def get_theme_css(reduce_effects: bool = False) -> str:
             background: transparent !important;
         }}
 
-        /* ONE accent pill button "Download app" (filled accent, 36px high, download icon) */
+        /* ONE accent pill button "Download app" (filled accent-2 for WCAG AA contrast) */
         div[data-testid="stHorizontalBlock"]:has(.rl-top-bar-brand) button[kind="primary"] {{
-            background: var(--accent) !important;
-            border: 1px solid var(--accent) !important;
+            background: var(--accent-2) !important;
+            border: 1px solid var(--accent-2) !important;
             border-radius: 9999px !important;
-            color: var(--text) !important;
+            color: #FFFFFF !important;
             font-size: 13.5px !important;
             font-weight: 600 !important;
             height: 36px !important;
@@ -1751,14 +1752,14 @@ def get_theme_css(reduce_effects: bool = False) -> str:
             }}
         }}
         div[data-testid="stHorizontalBlock"]:has(.rl-saas-topbar-marker) button[kind="primary"] {{
-            background: var(--accent) !important;
-            border: 1px solid var(--accent) !important;
+            background: var(--accent-2) !important;
+            border: 1px solid var(--accent-2) !important;
             border-radius: 8px !important;
             color: #FFFFFF !important;
             font-size: 12.5px !important;
             font-weight: 600 !important;
-            height: 32px !important;
-            min-height: 32px !important;
+            height: 36px !important;
+            min-height: 36px !important;
             padding: 0 0.75rem !important;
             box-shadow: none !important;
             white-space: nowrap !important;
@@ -1771,7 +1772,7 @@ def get_theme_css(reduce_effects: bool = False) -> str:
             border-bottom: 1px solid var(--border);
         }}
         .rl-page-kicker {{
-            font-size: 11px;
+            font-size: 12px;
             font-weight: 700;
             text-transform: uppercase;
             letter-spacing: 0.08em;
@@ -1951,12 +1952,12 @@ def get_theme_css(reduce_effects: bool = False) -> str:
             div[data-testid="stHorizontalBlock"]:has(.rl-top-bar-brand) div[data-testid="stColumn"]:not(:has(button)):not(:has(.rl-top-bar-brand)):not(:has(span)) {{
                 display: none !important;
             }}
-            /* Download button on mobile: compact 34px pill aligned right */
+            /* Download button on mobile: >=40px tap target pill aligned right */
             div[data-testid="stHorizontalBlock"]:has(.rl-top-bar-brand) button[kind="primary"] {{
-                height: 34px !important;
-                min-height: 34px !important;
+                height: 40px !important;
+                min-height: 40px !important;
                 font-size: 12px !important;
-                padding: 0 0.75rem !important;
+                padding: 0 0.85rem !important;
                 white-space: nowrap !important;
             }}
             div[data-testid="stMain"] div[data-testid="column"]:not(:has(.rl-top-bar-brand)):not(:has(.rl-saas-topbar-marker)),
@@ -2142,7 +2143,7 @@ def get_theme_css(reduce_effects: bool = False) -> str:
                 flex-shrink: 0 !important;
             }}
             .rl-tb-tray-pill {{
-                height: 36px !important;
+                height: 40px !important;
                 padding: 0 10px !important;
                 flex-shrink: 0 !important;
             }}
@@ -2243,7 +2244,15 @@ def get_theme_css(reduce_effects: bool = False) -> str:
             }}
             .rl-tb-tray-pill {{
                 padding: 0 0.5rem !important;
-                font-size: 11.5px !important;
+                font-size: 12px !important;
+            }}
+            div[data-testid="stLinkButton"] a, div[data-baseweb="select"] > div {{
+                min-height: 40px !important;
+            }}
+            .rl-ext-link {{
+                min-height: 40px !important;
+                display: inline-flex !important;
+                align-items: center !important;
             }}
             .stApp:has(.rl-saas-shell-marker) .main .block-container {{
                 padding: 8px 16px 24px 16px !important;
