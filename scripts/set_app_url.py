@@ -18,11 +18,17 @@ import sys
 import json
 import re
 from pathlib import Path
+from typing import Optional
 import urllib.parse
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
+from modules.app_config import get_pwa_url
+
 CONFIG_PATH = REPO_ROOT / "pwa" / "config.js"
 PWA_INDEX_PATH = REPO_ROOT / "pwa" / "index.html"
+ROOT_INDEX_PATH = REPO_ROOT / "index.html"
 CAPACITOR_CONFIG_PATH = REPO_ROOT / "android" / "capacitor.config.json"
 ANDROID_INDEX_PATH = REPO_ROOT / "android" / "www" / "index.html"
 
@@ -47,13 +53,37 @@ def validate_and_format_url(raw_url: str) -> str:
     return cleaned
 
 
-def set_app_url(url: str) -> list[str]:
+def _sync_og_urls(html_path: Path, canonical_pwa_url: str) -> bool:
+    """Keep og:url, og:image, and twitter:image consistent with the canonical GitHub Pages URL."""
+    if not html_path.exists():
+        return False
+    base = canonical_pwa_url if canonical_pwa_url.endswith("/") else canonical_pwa_url + "/"
+    og_img = f"{base}og-image.png"
+    content = html_path.read_text(encoding="utf-8")
+    updated = re.sub(
+        r'(<meta\s+property=["\']og:url["\']\s+content=["\'])[^"\']*(["\']\s*/?>)',
+        rf'\g<1>{base}\g<2>',
+        content,
+    )
+    updated = re.sub(
+        r'(<meta\s+(?:property=["\']og:image["\']|name=["\']twitter:image["\'])\s+content=["\'])[^"\']*(["\']\s*/?>)',
+        rf'\g<1>{og_img}\g<2>',
+        updated,
+    )
+    if updated != content:
+        html_path.write_text(updated, encoding="utf-8")
+        return True
+    return False
+
+
+def set_app_url(url: str, pwa_url: Optional[str] = None) -> list[str]:
     """
-    Updates pwa/config.js, pwa/index.html, android/capacitor.config.json,
-    and android/www/index.html with the validated HTTPS URL.
+    Updates pwa/config.js, pwa/index.html, index.html (OG URLs),
+    android/capacitor.config.json, and android/www/index.html with validated HTTPS URLs.
     Returns the list of modified file paths.
     """
     valid_url = validate_and_format_url(url)
+    canonical_pwa_url = validate_and_format_url(pwa_url) if pwa_url else validate_and_format_url(get_pwa_url())
     embedded_app_url = valid_url
     if "embed=true" not in embedded_app_url:
         embedded_app_url += ("&" if "?" in embedded_app_url else "?") + "embed=true"
@@ -94,6 +124,11 @@ def set_app_url(url: str) -> list[str]:
         if updated_index != index_content:
             PWA_INDEX_PATH.write_text(updated_index, encoding="utf-8")
         modified_files.append(str(PWA_INDEX_PATH.relative_to(REPO_ROOT)).replace("\\", "/"))
+        _sync_og_urls(PWA_INDEX_PATH, canonical_pwa_url)
+
+    # 2b. Sync root index.html Open Graph URLs when changed
+    if _sync_og_urls(ROOT_INDEX_PATH, canonical_pwa_url):
+        modified_files.append(str(ROOT_INDEX_PATH.relative_to(REPO_ROOT)).replace("\\", "/"))
 
     # 3. Update android/capacitor.config.json server.url
     if CAPACITOR_CONFIG_PATH.exists():
@@ -132,11 +167,15 @@ def set_app_url(url: str) -> list[str]:
 
 if __name__ == "__main__":
     if len(sys.argv) < 2:
-        print("Usage: python scripts/set_app_url.py <https://url>")
+        print("Usage: python scripts/set_app_url.py <https://app-url> [--pwa-url <https://pages-url>]")
         sys.exit(1)
 
+    target_pwa = None
+    if len(sys.argv) >= 4 and sys.argv[2] == "--pwa-url":
+        target_pwa = sys.argv[3]
+
     try:
-        set_app_url(sys.argv[1])
+        set_app_url(sys.argv[1], pwa_url=target_pwa)
     except ValueError as err:
         print(f"❌ Error: {err}")
         sys.exit(1)

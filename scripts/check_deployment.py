@@ -410,6 +410,37 @@ def check_docs_links() -> bool:
     return True
 
 
+def check_open_graph_tags() -> bool:
+    """Verify og:title, og:description, og:image exist in both HTML files and og-image.png < 600 KB."""
+    max_bytes = 600 * 1024
+    for img_path in (PROJECT_ROOT / "pwa" / "og-image.png", PROJECT_ROOT / "og-image.png"):
+        if not img_path.exists():
+            print(f"❌ FAIL: Open Graph preview image missing: {img_path.relative_to(PROJECT_ROOT)}", file=sys.stderr)
+            return False
+        size_bytes = img_path.stat().st_size
+        if size_bytes >= max_bytes:
+            print(f"❌ FAIL: {img_path.relative_to(PROJECT_ROOT)} is {size_bytes} bytes (>= 600 KB limit).", file=sys.stderr)
+            return False
+
+    required_props = ("og:title", "og:description", "og:image", "og:url")
+    for html_path in (PROJECT_ROOT / "pwa" / "index.html", PROJECT_ROOT / "index.html"):
+        if not html_path.exists():
+            print(f"❌ FAIL: HTML file missing: {html_path.relative_to(PROJECT_ROOT)}", file=sys.stderr)
+            return False
+        content = html_path.read_text(encoding="utf-8")
+        for prop in required_props:
+            m = re.search(rf'<meta\s+property=["\']{re.escape(prop)}["\']\s+content=["\']([^"\']+)["\']', content)
+            if not m:
+                print(f"❌ FAIL: {html_path.relative_to(PROJECT_ROOT)} missing <meta property=\"{prop}\">.", file=sys.stderr)
+                return False
+            if prop in ("og:image", "og:url") and not m.group(1).startswith("https://"):
+                print(f"❌ FAIL: {prop} in {html_path.relative_to(PROJECT_ROOT)} must use an absolute https:// URL.", file=sys.stderr)
+                return False
+
+    print("✅ PASS: Open Graph tags and < 600 KB og-image.png verified across pwa/index.html and index.html.")
+    return True
+
+
 def main() -> int:
     print("=" * 60)
     print("🚀 ReviewLens Deployment Pre-Flight Verification")
@@ -418,6 +449,7 @@ def main() -> int:
     checks = [
         check_pwa_config,
         check_manifest,
+        check_open_graph_tags,
         check_service_worker,
         check_requirements_consistency,
         check_git_untracked_secrets,

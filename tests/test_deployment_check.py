@@ -19,6 +19,7 @@ from check_deployment import (
     check_readme_test_count,
     check_no_placeholder_user_strings,
     check_docs_links,
+    check_open_graph_tags,
     main
 )
 
@@ -57,6 +58,9 @@ class TestDeploymentCheck(unittest.TestCase):
 
     def test_docs_links_passes(self):
         self.assertTrue(check_docs_links())
+
+    def test_open_graph_tags_passes(self):
+        self.assertTrue(check_open_graph_tags())
 
     def test_main_exits_zero(self):
         self.assertEqual(main(), 0)

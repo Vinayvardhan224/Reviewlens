@@ -136,7 +136,7 @@ All tables below are generated automatically from `results/*.json` and benchmark
 
 ## 🧪 Automated Test Suite
 
-<!-- TEST_COUNT_START -->**267 automated unit tests** across **44 test modules**<!-- TEST_COUNT_END --> covering data validation, all 18 Streamlit views across guest & signed-in roles (`AppTest`), auth flows, OTP limits, intro overlay, NLP regressions, ABSA, comparison rules, API endpoints, PDF export, and deployment checks.
+<!-- TEST_COUNT_START -->**268 automated unit tests** across **44 test modules**<!-- TEST_COUNT_END --> covering data validation, all 18 Streamlit views across guest & signed-in roles (`AppTest`), auth flows, OTP limits, intro overlay, NLP regressions, ABSA, comparison rules, API endpoints, PDF export, and deployment checks.
 
 ```bash
 python -m unittest discover tests
@@ -220,6 +220,12 @@ Entrypoint: `streamlit_app.py` (delegates cleanly to `app.py`). Configure SMTP /
 ## 📚 Documentation Index
 
 Full academic report, live demo script, 40-question viva guide, slide outline, UI guide, quality benchmarks, and known issues are indexed in **[docs/README.md](docs/README.md)**.
+
+---
+
+## 🔗 Share
+
+Share **[ReviewLens](https://vinayvardhan224.github.io/Reviewlens/)** (`https://vinayvardhan224.github.io/Reviewlens/`): Hover or tap ReviewLens to open.
 
 ## 📜 License
 
