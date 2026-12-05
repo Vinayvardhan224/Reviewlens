@@ -187,22 +187,13 @@ from modules.data_loader import (
 from modules.validation import validate_products_df, validate_reviews_df
 from modules.sentiment import analyze_reviews_sentiment, compute_nss, compute_review_timeline_metrics, get_lexicon
 from modules.aspect_analysis import analyze_reviews_aspects, ASPECT_CAVEAT_DISCLOSURE, CATEGORY_TAXONOMY, CATEGORY_ASPECTS
-from modules.keyword_extraction import extract_keywords_by_sentiment
 from modules.review_summary import generate_executive_summary, generate_markdown_dossier
-from modules.comparison import compare_two_products, compare_products
-from components.comparison_view import render_comparison_view
-from modules.recommendation import generate_category_recommendations, rank_products_by_preferences, RECOMMENDATION_METHODOLOGY_DISCLOSURE
-from modules.topic_modeling import extract_topic_clusters, extract_topic_clusters_result
 from modules.action_brief import (
     evaluate_review_actionability,
     synthesize_engineering_action_brief,
     export_brief_to_jira_markdown,
     ACTIONABILITY_LAYERS,
 )
-from modules.live_analyzer import analyze_custom_review
-from modules.review_qa import answer_product_review_question
-from modules.pdf_report import generate_product_pdf_report
-from modules.csv_analyzer import analyze_custom_reviews_csv, decompose_review_words
 from components.header import render_header
 from components.product_card import render_product_card
 from components.filters import render_sidebar_filters, apply_filters
@@ -225,12 +216,8 @@ from components.charts import (
     create_temporal_sentiment_chart,
     create_live_sentiment_gauge,
 )
-from reviewlens.dashboard import render_original_dashboard
-from components.install_page import render_install_page
 from components.saved_analyses_view import render_saved_analyses_view, render_save_product_intelligence, render_save_live_diagnostic, render_try_sample_review_button
-from components.batch_upload_view import render_batch_upload_analyzer
 from components.aspect_evidence import render_aspect_evidence_expanders
-from components.evaluation_evidence import render_unified_evaluation_section
 from modules.language_check import looks_non_english
 
 try:
@@ -873,6 +860,7 @@ def _render_active_view() -> None:
         )
 
         if user_qa_query.strip():
+            from modules.review_qa import answer_product_review_question
             qa_result = answer_product_review_question(
                 selected_pid,
                 user_qa_query,
@@ -931,6 +919,7 @@ def _render_active_view() -> None:
                 explore_review_intelligence_action(selected_pid)
         with cta_col2:
             try:
+                from modules.pdf_report import generate_product_pdf_report
                 pdf_bytes = generate_product_pdf_report(
                     prod=prod,
                     aspect_list=aspect_list,
@@ -1022,6 +1011,7 @@ def _render_active_view() -> None:
         st.info("ℹ️ **Methodology Notice:** Keyword-based aspect matching is an explainable rule-based prototype method, not a fully trained deep learning ABSA model. Aspect sentiment is computed from sentence-level VADER polarity matching category keywords.")
 
         # Run NLP Pipeline
+        from modules.keyword_extraction import extract_keywords_by_sentiment
         sentiment_res = analyze_reviews_sentiment(reviews_df)
         aspects_res = analyze_reviews_aspects(reviews_df, category=prod.get("category"))
         aspect_list = aspects_res["aspects"]
@@ -1116,6 +1106,7 @@ def _render_active_view() -> None:
                 key="lda_num_topics_slider"
             )
 
+        from modules.topic_modeling import extract_topic_clusters_result
         review_texts = [r.get("review_text", "") for _, r in reviews_df.iterrows() if r.get("review_text")]
         topic_res = extract_topic_clusters_result(review_texts, n_topics=num_topics, top_words=6)
         discovered_topics = topic_res.get("clusters", [])
@@ -1316,6 +1307,7 @@ def _render_active_view() -> None:
             run_nlp = st.button("🔬 Run Diagnostic", type="primary", use_container_width=True)
 
         if input_text.strip():
+            from modules.live_analyzer import analyze_custom_review
             if looks_non_english(input_text):
                 st.warning("This looks non-English. Sentiment and aspect results are less reliable because the models are built for English.")
             diag_res = analyze_custom_review(input_text, rating=input_rating, category=input_cat, model_type=model_choice)
@@ -1577,6 +1569,7 @@ def _render_active_view() -> None:
     # VIEW 9: PRODUCT COMPARISON (RADAR & SCORECARD)
     # ==========================================
     elif st.session_state["nav_view"] == "⚔️ Product Comparison":
+        from components.comparison_view import render_comparison_view
         render_comparison_view(df_products, st.session_state.get("compare_tray", []))
 
 
@@ -1584,6 +1577,11 @@ def _render_active_view() -> None:
     # VIEW 10: SMART RECOMMENDATIONS
     # ==========================================
     elif st.session_state["nav_view"] == "🎯 Smart Recommendations":
+        from modules.recommendation import (
+            generate_category_recommendations,
+            rank_products_by_preferences,
+            RECOMMENDATION_METHODOLOGY_DISCLOSURE,
+        )
         @st.cache_data(show_spinner=False)
         def _build_recommendation_items(_prod_mtime: float, _rev_mtime: float, _products_df: pd.DataFrame):
             items = []
@@ -1760,6 +1758,7 @@ def _render_active_view() -> None:
     # VIEW 11: ORIGINAL REVIEWLENS ANALYTICS DASHBOARD
     # ==========================================
     elif st.session_state["nav_view"] == "📊 Original Analytics Dashboard":
+        from reviewlens.dashboard import render_original_dashboard
         render_original_dashboard()
 
 
@@ -1767,6 +1766,7 @@ def _render_active_view() -> None:
     # VIEW 12: MODEL EVALUATION & BENCHMARKS
     # ==========================================
     elif st.session_state["nav_view"] == "📈 Model Evaluation & Benchmarks":
+        from components.evaluation_evidence import render_unified_evaluation_section
         @st.cache_data(show_spinner=False)
         def _cached_eval_bundle():
             return {
@@ -2280,6 +2280,7 @@ def _render_active_view() -> None:
     # VIEW 13: DATA INGESTION & VALIDATOR
     # ==========================================
     elif st.session_state["nav_view"] == "📂 Data Ingestion & Validator":
+        from components.batch_upload_view import render_batch_upload_analyzer
         render_batch_upload_analyzer(user=current_user, on_navigate=navigate_to)
         st.markdown("---")
         up_col1, up_col2 = st.columns(2)
@@ -2406,6 +2407,7 @@ def _render_active_view() -> None:
     # VIEW 15: INSTALL APP (PWA GUIDE)
     # ==========================================
     elif st.session_state["nav_view"] == "📲 Install App":
+        from components.install_page import render_install_page
         target_app_url = get_app_url()
         render_install_page(target_app_url)
 

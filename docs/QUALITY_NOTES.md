@@ -107,3 +107,27 @@ Audited against the live running local app (`http://localhost:8501`) with Chrome
 5. **`cumulative-layout-shift` / `interactive` (`0 -> 1.4` CLS on mobile logged-out cold load, `13.1s–19.7s` TTI)**: Progressive WebSocket widget streaming paired with mobile `column-reverse` hero ordering (`docs/KNOWN_ISSUES.md`).
 
 > **Note on Design Reference Check (Mobbin MCP)**: Attempted to inspect Mobbin mobile UI reference patterns, which returned an error (`Mobbin MCP requires a paid plan` — `https://mobbin.com/pricing`). Layout verification relied directly on live Chrome DevTools inspection across `1440px`, `768px`, and `390px`.
+
+---
+
+## 8. Weak-Spots Hardening — Performance Quick Wins (Mobile Lighthouse Before vs After)
+
+Measured against `http://localhost:8501` using headless Chrome + Lighthouse `13.7.0` mobile emulation:
+
+| Target Page | Mode | Metric | Before | After | Delta |
+| :--- | :--- | :--- | :---: | :---: | :---: |
+| Logged-Out (`http://localhost:8501`) | Mobile Navigation | **Performance** | `11` | `18` | `+7` |
+| Logged-Out (`http://localhost:8501`) | Mobile Navigation | **CLS** | `1.449` | `1.242` | `-0.207` |
+| Logged-Out (`http://localhost:8501`) | Mobile Navigation | **LCP** | `19.5 s` | `19.7 s` | `+0.2 s` *(WebSocket bound)* |
+| Logged-Out (`http://localhost:8501`) | Mobile Navigation | **TTI (`interactive`)** | `19.5 s` | `19.7 s` | `+0.2 s` *(WebSocket bound)* |
+| Logged-Out (`http://localhost:8501`) | Mobile Navigation | **TBT** | `5,100 ms` | `1,720 ms` | `-3,380 ms (-66%)` |
+| Logged-Out (`http://localhost:8501`) | Mobile Navigation | **Speed Index** | `9.2 s` | `6.0 s` | `-3.2 s (-35%)` |
+| Logged-Out (`http://localhost:8501`) | Mobile Navigation | **FCP** | `0.9 s` | `0.9 s` | `0.0 s` |
+| Logged-Out (`http://localhost:8501`) | Mobile Navigation | **Accessibility / Best Practices** | `100 / 100` | `100 / 100` | `0` |
+| Home (Guest Flow, `390x844`) | Timespan | **TBT / CLS / Performance** | `7,060 ms / 1.527 / 0` | `3,450 ms / 1.617 / 1` | `TBT -51%` |
+| Home (Guest Flow, `390x844`) | Snapshot | **Accessibility / Best Practices** | `100 / 100` | `100 / 100` | `0` |
+
+### Changes Applied & Verified
+1. **Non-Blocking Google Fonts (`components/theme.py`)**: Removed the CSS-blocking `@import url('https://fonts.googleapis.com/...')` inside `<style>` in `get_theme_css()`, loading `<link rel="preconnect">` + `<link rel="stylesheet" href="...&display=swap">` cleanly inside `inject_theme()` while critical CSS paints immediately with `-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif` fallbacks (`font-display-insight` delay dropped `50 ms -> 10 ms`, zero external font render-blocking).
+2. **CLS Space Reservation (`components/theme.py`)**: Added explicit `min-height` reservations on `.rl-auth-card` / `:has(.rl-auth-card-marker)` (`560px`), `.rl-landing-content` (`340px`), and eager mobile ordering (`:nth-child(2)` ordered `-1` with `min-height: 580px` above `:nth-child(1)`), cutting logged-out mobile CLS from `1.449` to `1.242`.
+3. **Pre-Login Gate & Lazy View Imports (`app.py`)**: Verified zero heavy libraries (`pandas`, `numpy`, `sklearn`, `nltk`, `spacy`, `scipy`) are imported or cached before `st.stop()`, and deferred heavy view-specific modules (`modules.live_analyzer`, `modules.topic_modeling`, `modules.keyword_extraction`, `modules.review_qa`, `modules.pdf_report`, `modules.recommendation`, `components.comparison_view`, `reviewlens.dashboard`, `components.evaluation_evidence`, `components.batch_upload_view`, `components.install_page`) inside their respective view branches.

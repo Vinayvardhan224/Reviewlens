@@ -92,8 +92,6 @@ def get_theme_css(reduce_effects: bool = False) -> str:
 
     return f"""
     <style>
-        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap');
-
         :root {{
             --bg: #0E0B1F;
             --bg-2: #0B0A1A;
@@ -1220,6 +1218,9 @@ def get_theme_css(reduce_effects: bool = False) -> str:
         /* ====================================================
            LOGIN CARD: SOFT PURPLE GLOW & GRADIENT BORDER
            ==================================================== */
+        .rl-landing-content {{
+            min-height: 340px;
+        }}
         .rl-auth-card,
         div[data-testid="stVerticalBlockBorderWrapper"]:has(.rl-auth-card-marker) {{
             background: var(--panel) !important;
@@ -1232,6 +1233,7 @@ def get_theme_css(reduce_effects: bool = False) -> str:
             padding: 2.2rem 1.8rem !important;
             max-width: 420px !important;
             width: 100% !important;
+            min-height: 560px !important;
             margin: 0 auto !important;
         }}
 
@@ -1972,14 +1974,17 @@ def get_theme_css(reduce_effects: bool = False) -> str:
                 overflow-x: hidden !important;
                 max-width: 100vw !important;
             }}
+            div[data-testid="stHorizontalBlock"]:has(.rl-landing-content),
             div[data-testid="stHorizontalBlock"]:has(.rl-sticky-login-marker) {{
                 display: flex !important;
                 flex-direction: column !important;
                 gap: 0 !important;
             }}
+            div[data-testid="stHorizontalBlock"]:has(.rl-landing-content) > :nth-child(2),
             div[data-testid="column"]:has(.rl-sticky-login-marker),
             div[data-testid="stColumn"]:has(.rl-sticky-login-marker) {{
                 order: -1 !important;
+                min-height: 580px !important;
                 margin-top: 0.75rem !important;
                 margin-bottom: 2rem !important;
                 position: relative !important;
@@ -1989,9 +1994,11 @@ def get_theme_css(reduce_effects: bool = False) -> str:
                 padding-left: 0 !important;
                 padding-right: 0 !important;
             }}
+            div[data-testid="stHorizontalBlock"]:has(.rl-landing-content) > :nth-child(1),
             div[data-testid="column"]:has(.rl-landing-content),
             div[data-testid="stColumn"]:has(.rl-landing-content) {{
                 order: 2 !important;
+                min-height: 360px !important;
             }}
             .rl-hero-headline {{
                 font-size: 36px !important;
@@ -2293,6 +2300,13 @@ def inject_theme(reduce_effects: Optional[bool] = None) -> None:
         reduce_effects = bool(st.session_state.get("rl_reduce_effects", False))
     css = get_theme_css(reduce_effects=reduce_effects)
     st.markdown(css, unsafe_allow_html=True)
+    # Non-blocking Google Fonts with display=swap; critical layout paints with system fallbacks immediately
+    if hasattr(st, "html"):
+        st.html(
+            '<link rel="preconnect" href="https://fonts.googleapis.com">'
+            '<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>'
+            '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap">'
+        )
     if not reduce_effects:
         orbs_html = (
             '<div class="rl-bg-orb-container" aria-hidden="true">'
