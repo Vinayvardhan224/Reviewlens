@@ -19,10 +19,10 @@
 | :--- | :--- |
 | **Login & Split Hero** | ![Desktop Login](share_assets/reviewlens_login_desktop.png) |
 | **Mobile View (390px)** | ![Mobile View](share_assets/reviewlens_mobile_view.png) |
-| **Home / Explorer & Promo** | ![ReviewLens Visual Overview](share_assets/reviewlens_hero_promo.png) *(Capture live Home storefront screenshot before final presentation)* |
+| **Home / Product Storefront** | ![Desktop Home](share_assets/reviewlens_home_desktop.png) |
 | **Review Intelligence & Aspects** | ![Aspect Sentiment Snapshot](share_assets/reviewlens_analytics_dashboard.png) |
-| **Live Review Analyzer** | *Run app locally/cloud and capture `🧪 Live Review Analyzer` screenshot before submission (see `RELEASE_CHECKLIST.md`).* |
-| **Product Comparison** | *Run app locally/cloud and capture `⚔️ Product Comparison` screenshot before submission (see `RELEASE_CHECKLIST.md`).* |
+| **Live Review Analyzer** | ![Live Review Analyzer](share_assets/reviewlens_live_analyzer.png) |
+| **Product Comparison** | ![Product Comparison](share_assets/reviewlens_comparison.png) |
 | **Model Evaluation & Confusion Matrices** | ![VADER vs LogReg](results/cm_logistic_regression.png) |
 
 ---
@@ -136,7 +136,7 @@ All tables below are generated automatically from `results/*.json` and benchmark
 
 ## 🧪 Automated Test Suite
 
-<!-- TEST_COUNT_START -->**262 automated unit tests** across **43 test modules**<!-- TEST_COUNT_END --> covering data validation, all 18 Streamlit views across guest & signed-in roles (`AppTest`), auth flows, OTP limits, intro overlay, NLP regressions, ABSA, comparison rules, API endpoints, PDF export, and deployment checks.
+<!-- TEST_COUNT_START -->**267 automated unit tests** across **44 test modules**<!-- TEST_COUNT_END --> covering data validation, all 18 Streamlit views across guest & signed-in roles (`AppTest`), auth flows, OTP limits, intro overlay, NLP regressions, ABSA, comparison rules, API endpoints, PDF export, and deployment checks.
 
 ```bash
 python -m unittest discover tests
