@@ -8,7 +8,7 @@ Designed for project defense, viva panels, and live jury walkthroughs. Every ste
 
 - [ ] **Run the health check**: Execute `python scripts/health_check.py` (retries up to 90 s to wake the live cloud app and prints `OK` with response latency).
 - [ ] **Open in incognito**: Launch `https://reviewlens-9k8vcvrrt97d99gtjoddvq.streamlit.app` in an Incognito browser window so `intro_done` plays cleanly for first-time viewers.
-- [ ] **Log in as Guest**: Click **Continue as Guest** on the single-render auth gate to verify immediate workspace entry without credential prompts.
+- [ ] **Log in as Guest**: Click **Continue as Guest** on the single-render auth gate for a live demo without depending on Email OTP (use self sign-up during demos only when Gmail SMTP secrets are configured or Demo Mode is enabled).
 - [ ] **Open Live Analyzer**: Navigate to **🧪 Live Review Analyzer**, click **✨ Try a sample** (or paste a mixed review), and confirm aspect clauses and highlights render immediately.
 - [ ] **Check the installed app**: Open the pre-installed PWA (`https://vinayvardhan224.github.io/Reviewlens/`) or Android APK (`ReviewLens.apk`) on your phone to confirm mobile responsiveness and offline shell availability.
 - [ ] **Local backup & screenshots ready**: Keep `streamlit run app.py` ready on `http://localhost:8501` and `share_assets/` open in a media folder if venue Wi-Fi drops.

@@ -69,6 +69,50 @@ def _get_laptop_illustration_b64() -> str:
     return ""
 
 
+def _mask_email(email: str) -> str:
+    """Masks an email address for safe UI display (e.g. al***@example.com)."""
+    clean = (email or "").strip().lower()
+    if "@" not in clean:
+        return "***"
+    local, domain = clean.split("@", 1)
+    prefix = local[:2] if len(local) > 2 else (local[:1] if local else "")
+    return f"{prefix}***@{domain}"
+
+
+def _build_member_profile(
+    email: str,
+    user_record: Dict[str, Any],
+    auth_method: str = "email_password",
+) -> Dict[str, Any]:
+    """Builds a session profile respecting whether email_verified_at is recorded."""
+    display_name = user_record.get("name", email.split("@")[0].title())
+    avatar_letter = display_name[0].upper() if display_name else "U"
+    verified_at = user_record.get("email_verified_at") or None
+    if verified_at:
+        tier = "Verified Member"
+        badge = "🛡️ 2FA Verified Member" if auth_method == "email_password_2fa" else "🛡️ Verified Shopper"
+        email_verified = True
+    else:
+        tier = "Member (unverified)"
+        badge = "📧 Member (unverified)"
+        email_verified = False
+
+    return {
+        "authenticated": True,
+        "auth_method": auth_method,
+        "identifier": email,
+        "display_name": display_name,
+        "avatar_letter": avatar_letter,
+        "tier": tier,
+        "tier_badge": badge,
+        "email_verified": email_verified,
+        "email_verified_at": verified_at,
+        "member_since": user_record.get("member_since") or user_record.get("created_at") or "2026",
+        "saved_comparisons": st.session_state.get("compare_tray", []),
+        "custom_presets": {},
+    }
+
+
 def _render_html(html_str: str) -> None:
     """Safely renders HTML without Markdown turning indented lines into code blocks."""
     clean = "\n".join(line.strip() for line in html_str.splitlines() if line.strip())
@@ -311,21 +355,8 @@ def authenticate_user(email: str, password: str, require_2fa: bool = False) -> D
             }
 
     # Authentication successful
-    display_name = user_record.get("name", clean_email.split("@")[0].title())
-    avatar_letter = display_name[0].upper() if display_name else "U"
-
-    profile = {
-        "authenticated": True,
-        "auth_method": "email_password",
-        "identifier": clean_email,
-        "display_name": display_name,
-        "avatar_letter": avatar_letter,
-        "tier": user_record.get("tier", "Verified ReviewLens Member"),
-        "tier_badge": "🛡️ Verified Member",
-        "member_since": user_record.get("created_at", "Nov 2026"),
-        "saved_comparisons": st.session_state.get("compare_tray", []),
-        "custom_presets": {}
-    }
+    profile = _build_member_profile(clean_email, user_record, auth_method="email_password")
+    display_name = profile["display_name"]
     st.session_state["user_profile"] = profile
     st.session_state["auth_last_activity"] = now
     log_auth_event("login_ok", "email_password", clean_email, success=True)
@@ -344,21 +375,8 @@ def complete_2fa_login(entered_code: str) -> Dict[str, Any]:
         return {"success": False, "message": v_res["message"]}
 
     user_record = _get_user_record(email) or {}
-    display_name = user_record.get("name", email.split("@")[0].title())
-    avatar_letter = display_name[0].upper() if display_name else "U"
-
-    profile = {
-        "authenticated": True,
-        "auth_method": "email_password_2fa",
-        "identifier": email,
-        "display_name": display_name,
-        "avatar_letter": avatar_letter,
-        "tier": user_record.get("tier", "Verified ReviewLens Member"),
-        "tier_badge": "🛡️ 2FA Verified Member",
-        "member_since": user_record.get("created_at", "Nov 2026"),
-        "saved_comparisons": st.session_state.get("compare_tray", []),
-        "custom_presets": {}
-    }
+    profile = _build_member_profile(email, user_record, auth_method="email_password_2fa")
+    display_name = profile["display_name"]
     st.session_state["user_profile"] = profile
     st.session_state["auth_last_activity"] = time.time()
     st.session_state.pop("pending_2fa", None)
@@ -375,8 +393,8 @@ def register_user(
     send_fn: Optional[Callable[[str, str], bool]] = None
 ) -> Dict[str, Any]:
     """
-    Validates registration inputs, immediately hashes password via PBKDF2, and dispatches email verification OTP.
-    Plaintext passwords are never stored in session state. Account is created ONLY after email code verification.
+    Validates registration inputs, hashes password via PBKDF2, and always requires email OTP verification.
+    Plaintext passwords are never stored in session state. No account is created or logged in until OTP passes.
     """
     clean_name = name.strip() if name else ""
     clean_email = email.strip().lower() if email else ""
@@ -397,74 +415,46 @@ def register_user(
     if _get_user_record(clean_email):
         return {"success": False, "message": "An account with this email already exists. Please sign in instead."}
 
+    if send_fn is None and not is_smtp_configured() and not is_demo_mode_enabled():
+        st.session_state.pop("pending_registration", None)
+        log_auth_event("register_blocked", "email_otp", clean_email, success=False, details="Email verification unconfigured")
+        return {
+            "success": False,
+            "requires_verification": False,
+            "message": (
+                "Email verification isn't set up on this server, so new accounts can't be created right now. "
+                "Use Continue as Guest or sign in with Google."
+            ),
+        }
+
     # Hash password immediately - never store plaintext passwords in session state
     salt = secrets.token_hex(16)
     p_hash = hash_password(password, salt, iterations=PBKDF2_ITERATIONS)
 
-    # If test injection hook is provided (for OTP verification unit tests)
-    if send_fn is not None:
-        res = send_email_otp(clean_email, purpose="signup", send_fn=send_fn)
-        if not res.get("success"):
-            st.session_state.pop("pending_registration", None)
-            return {"success": False, "message": res.get("message", "Could not send verification email. Please try again later.")}
+    res = send_email_otp(clean_email, purpose="signup", send_fn=send_fn)
+    if not res.get("success"):
+        st.session_state.pop("pending_registration", None)
+        msg = res.get("message") or "Could not send verification email. Please try again later."
+        return {"success": False, "requires_verification": False, "message": msg}
 
-        st.session_state["pending_registration"] = {
-            "name": clean_name,
-            "email": clean_email,
-            "salt": salt,
-            "password_hash": p_hash
-        }
-        return {
-            "success": True,
-            "requires_verification": True,
-            "message": f"Verification code dispatched to {clean_email}.",
-            "cooldown_seconds": res.get("cooldown_seconds", 60)
-        }
-
-    # Direct secure registration - no 2-step verification bottleneck
-    record = {
+    st.session_state["pending_registration"] = {
         "name": clean_name,
         "email": clean_email,
-        "password_hash": p_hash,
         "salt": salt,
-        "iterations": PBKDF2_ITERATIONS,
-        "tier": "Verified Member",
-        "created_at": time.time(),
-        "member_since": "2026",
-        "email_verified": True
+        "password_hash": p_hash,
     }
-    _save_user_record(clean_email, record)
-
-    # Automatically authenticate the new user
-    user_payload = {
-        "authenticated": True,
-        "identifier": clean_email,
-        "display_name": clean_name,
-        "avatar_letter": clean_name[0].upper() if clean_name else "U",
-        "tier": "Verified Member",
-        "tier_badge": "🛡️ Verified Shopper",
-        "member_since": "2026",
-        "auth_method": "email_password",
-        "saved_comparisons": st.session_state.get("compare_tray", []),
-        "custom_presets": {},
-        "login_timestamp": time.time()
-    }
-    st.session_state["user_profile"] = user_payload
-    st.session_state["auth_last_activity"] = time.time()
-    log_auth_event("register", "direct", clean_email, success=True, details="Direct PBKDF2 registration")
-    log_auth_event("login_ok", "email_password", clean_email, success=True, details="Auto-login after registration")
-
     return {
         "success": True,
-        "requires_verification": False,
-        "message": f"Welcome to ReviewLens, {clean_name}! Your account has been created successfully.",
-        "user": user_payload
+        "requires_verification": True,
+        "message": f"Verification code dispatched to {_mask_email(clean_email)}.",
+        "cooldown_seconds": res.get("cooldown_seconds", 60),
+        "demo_sandbox": bool(res.get("demo_sandbox", False)),
     }
 
 
 def complete_user_registration(entered_code: str) -> Dict[str, Any]:
     """
-    Verifies email code and creates persistent PBKDF2 user record in data/users.json using precomputed hash.
+    Verifies email OTP and persists PBKDF2 user record with email_verified_at before authenticating.
     """
     pending = st.session_state.get("pending_registration")
     if not pending:
@@ -475,44 +465,93 @@ def complete_user_registration(entered_code: str) -> Dict[str, Any]:
     if not v_res["success"]:
         return {"success": False, "message": v_res["message"]}
 
-    # Create account in DB with precomputed cryptographic hash
+    if _get_user_record(clean_email):
+        st.session_state.pop("pending_registration", None)
+        clear_email_otp()
+        return {"success": False, "message": "An account with this email already exists. Please sign in instead."}
+
+    # Create account in storage with precomputed cryptographic hash
     salt = pending.get("salt") or secrets.token_hex(16)
     p_hash = pending.get("password_hash")
     if not p_hash:
         return {"success": False, "message": "Registration data corrupted. Please register again."}
 
+    verified_at = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+    member_since = time.strftime("%b %Y")
     new_record = {
         "name": pending["name"],
         "email": clean_email,
         "salt": salt,
         "password_hash": p_hash,
-        "created_at": time.strftime("%b %Y"),
-        "tier": "Verified ReviewLens Member",
-        "iterations": PBKDF2_ITERATIONS
+        "created_at": member_since,
+        "member_since": member_since,
+        "tier": "Verified Member",
+        "auth_method": "email_password",
+        "email_verified": True,
+        "email_verified_at": verified_at,
+        "iterations": PBKDF2_ITERATIONS,
     }
     _save_user_record(clean_email, new_record)
 
-    # Automatically authenticate newly registered user
-    avatar_letter = pending["name"][0].upper() if pending["name"] else "U"
-    profile = {
-        "authenticated": True,
-        "auth_method": "email_password",
-        "identifier": clean_email,
-        "display_name": pending["name"],
-        "avatar_letter": avatar_letter,
-        "tier": "Verified ReviewLens Member",
-        "tier_badge": "🛡️ Verified Member",
-        "member_since": time.strftime("%b %Y"),
-        "saved_comparisons": st.session_state.get("compare_tray", []),
-        "custom_presets": {}
-    }
+    profile = _build_member_profile(clean_email, new_record, auth_method="email_password")
     st.session_state["user_profile"] = profile
     st.session_state["auth_last_activity"] = time.time()
+    display_name = pending["name"]
     st.session_state.pop("pending_registration", None)
     clear_email_otp()
 
     log_auth_event("register", "email_otp", clean_email, success=True)
-    return {"success": True, "message": f"Account verified & created successfully! Welcome, {pending['name']}.", "user": profile}
+    return {"success": True, "message": f"Account verified & created successfully! Welcome, {display_name}.", "user": profile}
+
+
+def request_existing_email_verification(send_fn: Optional[Callable[[str, str], bool]] = None) -> Dict[str, Any]:
+    """Sends a verification OTP to an already-signed-in unverified member so they can verify their email."""
+    user = st.session_state.get("user_profile", {})
+    clean_email = str(user.get("identifier", "")).strip().lower()
+    if not user.get("authenticated") or not clean_email or "@" not in clean_email:
+        return {"success": False, "message": "Please sign in with your email account first."}
+    if send_fn is None and not is_smtp_configured() and not is_demo_mode_enabled():
+        return {"success": False, "message": "Email verification isn't set up on this server right now."}
+
+    res = send_email_otp(clean_email, purpose="verify_existing", send_fn=send_fn)
+    if res.get("success"):
+        st.session_state["pending_email_upgrade"] = clean_email
+        return {
+            "success": True,
+            "message": f"Enter the 6-digit code sent to {_mask_email(clean_email)}.",
+            "cooldown_seconds": res.get("cooldown_seconds", 60),
+        }
+    return {"success": False, "message": res.get("message") or "Could not send verification email. Please try again later."}
+
+
+def complete_existing_email_verification(entered_code: str) -> Dict[str, Any]:
+    """Confirms the verification OTP for a legacy unverified account and sets email_verified_at."""
+    user = st.session_state.get("user_profile", {})
+    clean_email = str(st.session_state.get("pending_email_upgrade") or user.get("identifier") or "").strip().lower()
+    if not clean_email or "@" not in clean_email:
+        return {"success": False, "message": "No pending email verification found."}
+
+    v_res = verify_email_otp(clean_email, entered_code, purpose="verify_existing")
+    if not v_res["success"]:
+        return {"success": False, "message": v_res["message"]}
+
+    rec = _get_user_record(clean_email)
+    if not rec:
+        return {"success": False, "message": "Account record not found."}
+
+    verified_at = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+    rec["email_verified"] = True
+    rec["email_verified_at"] = verified_at
+    rec["tier"] = "Verified Member"
+    _save_user_record(clean_email, rec)
+
+    auth_method = user.get("auth_method", "email_password")
+    profile = _build_member_profile(clean_email, rec, auth_method=auth_method)
+    st.session_state["user_profile"] = profile
+    st.session_state.pop("pending_email_upgrade", None)
+    clear_email_otp()
+    log_auth_event("email_verified_upgrade", auth_method, clean_email, success=True)
+    return {"success": True, "message": "Your email is now verified!", "user": profile}
 
 
 def reset_user_password(email: str, new_password: str, confirm_password: str) -> Dict[str, Any]:
@@ -671,8 +710,9 @@ def login_with_google(email: str, name: Optional[str] = None, verified: bool = F
     avatar_letter = display_name[0].upper() if display_name else "G"
 
     is_verified_google = bool(verified or is_google_oauth_configured())
+    verified_at = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()) if is_verified_google else None
     tier_label = "Verified Google Shopper" if is_verified_google else "Google Shopper (Demo Sandbox)"
-    tier_badge = "🛡️ Verified Google" if is_verified_google else "🛡️ Demo Google Sandbox"
+    tier_badge = "🛡️ Verified Google" if is_verified_google else "🧪 Demo Google Sandbox"
 
     profile = {
         "authenticated": True,
@@ -682,6 +722,8 @@ def login_with_google(email: str, name: Optional[str] = None, verified: bool = F
         "avatar_letter": avatar_letter,
         "tier": tier_label,
         "tier_badge": tier_badge,
+        "email_verified": is_verified_google,
+        "email_verified_at": verified_at,
         "member_since": time.strftime("%b %Y"),
         "saved_comparisons": st.session_state.get("compare_tray", []),
         "custom_presets": {}
@@ -1097,11 +1139,16 @@ def render_auth_interface(on_navigate_home=None) -> None:
                 st.rerun()
             return
 
-        # VERIFIED MEMBER PROFILE DASHBOARD
+        # MEMBER PROFILE DASHBOARD
         esc_name = html.escape(str(user.get("display_name", "Shopper")))
         esc_id = html.escape(str(user.get("identifier", "")))
-        esc_tier = html.escape(str(user.get("tier", "Verified Member")))
-        esc_badge = html.escape(str(user.get("tier_badge", "🛡️ Verified")))
+        has_verified_email = bool(user.get("email_verified_at"))
+        is_password_member = user.get("auth_method") in ("email_password", "email_password_2fa")
+        default_tier = "Verified Member" if has_verified_email else "Member (unverified)"
+        default_badge = "🛡️ Verified Shopper" if has_verified_email else "📧 Member (unverified)"
+        esc_tier = html.escape(str(user.get("tier") or default_tier))
+        esc_badge = html.escape(str(user.get("tier_badge") or default_badge))
+        badge_class = "rl-chip-pos" if has_verified_email else "rl-chip-neutral"
         letter = user.get("avatar_letter", "U")
 
         st.markdown(f"""
@@ -1114,7 +1161,7 @@ def render_auth_interface(on_navigate_home=None) -> None:
                     <div>
                         <div style="display: flex; align-items: center; gap: 0.8rem; margin-bottom: 0.35rem; flex-wrap: wrap;">
                             <h2 style="margin: 0; font-size: 1.65rem; font-weight: 800; color: var(--text);">{esc_name}</h2>
-                            <span class="rl-chip rl-chip-pos">{esc_badge}</span>
+                            <span class="rl-chip {badge_class}">{esc_badge}</span>
                         </div>
                         <div style="font-size: 0.88rem; color: var(--muted);">Identity: <b style="color: var(--text);">{esc_id}</b> • Member since {user.get('member_since', '2026')}</div>
                     </div>
@@ -1123,15 +1170,65 @@ def render_auth_interface(on_navigate_home=None) -> None:
         </div>
         """, unsafe_allow_html=True)
 
+        status_delta = "Email verified" if has_verified_email else (
+            "Phone OTP active" if user.get("auth_method") == "phone" else "Email unverified"
+        )
+        tier_delta = "Verified Account" if has_verified_email else "Standard Access"
+
         k1, k2, k3, k4 = st.columns(4)
         with k1:
-            st.metric("Account Status", "Active", "Verified Pass")
+            st.metric("Account Status", "Active", status_delta)
         with k2:
             st.metric("Compare Tray Items", len(st.session_state.get("compare_tray", [])), "Saved in session")
         with k3:
-            st.metric("Member Tier", esc_tier, "Level 2 Access")
+            st.metric("Member Tier", esc_tier, tier_delta)
         with k4:
-            st.metric("Credibility Rating", "99.8%", "Verified Model")
+            st.metric("Credibility Model", "90.4% F1", "Ott et al. Reference")
+
+        if is_password_member and not has_verified_email:
+            st.markdown("<div style='height: 0.5rem;'></div>", unsafe_allow_html=True)
+            with st.container(border=True):
+                st.markdown("##### ✉️ Email Verification Pending")
+                st.caption("Your account was created without email verification. Verify your email address to earn the Verified Shopper badge.")
+                if st.session_state.get("pending_email_upgrade") != user.get("identifier"):
+                    if st.button("Verify your email", key="btn_profile_verify_email", type="secondary"):
+                        v_req = request_existing_email_verification()
+                        if v_req.get("success"):
+                            st.toast(v_req["message"], icon="✉️")
+                            st.rerun()
+                        else:
+                            st.warning(v_req["message"])
+                else:
+                    st.caption(f"Enter the 6-digit code sent to **{_mask_email(str(user.get('identifier', '')))}**")
+                    up_code = st.text_input("Verification Code", max_chars=6, placeholder="e.g. 123456", key="profile_verify_otp_code")
+                    if is_demo_mode_enabled():
+                        st.caption("🧪 **DEMO MODE ACTIVE:** Sandbox verification code `123456` accepted for verification.")
+                    uc1, uc2, uc3 = st.columns([1.3, 1, 0.8])
+                    with uc1:
+                        if st.button("Confirm Code", key="btn_profile_confirm_verify", type="primary", use_container_width=True):
+                            up_res = complete_existing_email_verification(up_code)
+                            if up_res.get("success"):
+                                st.toast(up_res["message"], icon="✅")
+                                st.rerun()
+                            else:
+                                st.error(f"⚠️ {up_res['message']}")
+                    with uc2:
+                        cd_up = OTPManager.get_cooldown_remaining(EMAIL_OTP_SESSION_KEY)
+                        if cd_up > 0:
+                            st.button(f"Resend ({cd_up}s)", disabled=True, key="btn_profile_resend_disabled", use_container_width=True)
+                        else:
+                            if st.button("Resend Code", key="btn_profile_resend", use_container_width=True):
+                                rr = request_existing_email_verification()
+                                if rr.get("success"):
+                                    st.success("New verification code sent.")
+                                    st.rerun()
+                                else:
+                                    st.error(rr["message"])
+                    with uc3:
+                        if st.button("Cancel", key="btn_profile_cancel_verify", use_container_width=True):
+                            st.session_state.pop("pending_email_upgrade", None)
+                            clear_email_otp()
+                            st.rerun()
 
         st.markdown("<br>", unsafe_allow_html=True)
         act1, act2, act3 = st.columns([1.5, 1.5, 1])
@@ -1487,6 +1584,11 @@ def render_auth_interface(on_navigate_home=None) -> None:
 
                 # Step A: Entry Form
                 if "pending_registration" not in st.session_state:
+                    if not is_smtp_configured() and not is_demo_mode_enabled():
+                        st.info("Email verification isn't set up on this server, so new accounts can't be created right now. Use Continue as Guest or sign in with Google.")
+                    elif is_demo_mode_enabled():
+                        st.info("🧪 **DEMO MODE ACTIVE:** New sign-ups accept code `123456` for sandbox testing.")
+
                     signup_name = st.text_input("Full Name", placeholder="Full name", label_visibility="collapsed", key="signup_field_name")
                     signup_email = st.text_input("Email Address", placeholder="Email address", label_visibility="collapsed", key="signup_field_email")
                     signup_pw = st.text_input("Password", type="password", placeholder="Create password (min. 8 chars)", label_visibility="collapsed", key="signup_field_password")
@@ -1529,20 +1631,21 @@ def render_auth_interface(on_navigate_home=None) -> None:
                 # Step B: Enter Verification Code
                 else:
                     reg_info = st.session_state["pending_registration"]
+                    masked_reg_email = html.escape(_mask_email(reg_info["email"]))
                     _render_html(f"""
                     <div style="background: var(--panel-2); border: 1px solid var(--border-hover); border-radius: var(--radius); padding: 0.8rem 1rem; margin-bottom: 1.1rem; text-align: center;">
                         <div style="font-size: 0.86rem; font-weight: 700; color: var(--text); margin-bottom: 0.2rem;">
                             Verify Your Email Address
                         </div>
                         <div style="font-size: 0.78rem; color: var(--muted);">
-                            We sent a 6-digit code to <b>{html.escape(reg_info['email'])}</b>
+                            Enter the 6-digit code sent to <b>{masked_reg_email}</b>
                         </div>
                     </div>
                     """)
 
                     entered_reg_code = st.text_input("Enter 6-Digit Verification Code", max_chars=6, placeholder="e.g. 123456", key="signup_otp_code")
                     if is_demo_mode_enabled():
-                        st.caption("🧪 **Demo Sandbox Mode:** Enter code `123456` to test registration.")
+                        st.caption("🧪 **DEMO MODE ACTIVE:** Enter verification code `123456` for this new sign-up.")
 
                     col_reg_v, col_reg_r = st.columns([1.2, 1])
                     with col_reg_v:
@@ -1570,9 +1673,9 @@ def render_auth_interface(on_navigate_home=None) -> None:
                                     st.success("New verification code dispatched.")
                                     st.rerun()
                                 else:
-                                    st.error(s_res["message"])
+                                    st.error("Could not send verification email right now. Please try again later.")
 
-                    if st.button("← Back / Edit Information", key="btn_reg_back_edit", use_container_width=True):
+                    if st.button("Wrong email? Go back", key="btn_reg_back_edit", use_container_width=True):
                         st.session_state.pop("pending_registration", None)
                         clear_email_otp()
                         st.rerun()

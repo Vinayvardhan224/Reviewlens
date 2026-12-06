@@ -340,16 +340,18 @@ class SupabaseUserStore(_SupabaseClientMixin, UserStore):
 
     @staticmethod
     def _row_to_record(row: Dict[str, Any]) -> Dict[str, Any]:
+        verified_at = row.get("email_verified_at") or None
         return {
             "name": row.get("name", ""),
             "email": row.get("email", ""),
             "password_hash": row.get("password_hash", ""),
             "salt": row.get("salt", ""),
             "iterations": int(row.get("iterations", 600000) or 600000),
-            "tier": row.get("tier", "Verified Member"),
+            "tier": row.get("tier", "Member (unverified)"),
             "auth_method": row.get("auth_method", "password"),
             "member_since": row.get("member_since", "2026"),
-            "email_verified": bool(row.get("email_verified", True)),
+            "email_verified": bool(row.get("email_verified", False) and verified_at),
+            "email_verified_at": verified_at,
             "created_at": row.get("created_at", ""),
             "lockout_fails": int(row.get("lockout_fails", 0) or 0),
             "locked_until": float(row.get("locked_until", 0.0) or 0.0),
@@ -357,16 +359,18 @@ class SupabaseUserStore(_SupabaseClientMixin, UserStore):
 
     @staticmethod
     def _record_to_row(email: str, record: Dict[str, Any]) -> Dict[str, Any]:
+        verified_at = str(record.get("email_verified_at") or "")
         return {
             "email": email.strip().lower(),
             "name": str(record.get("name", "")),
             "password_hash": str(record.get("password_hash", "")),
             "salt": str(record.get("salt", "")),
             "iterations": int(record.get("iterations", 600000) or 600000),
-            "tier": str(record.get("tier", "Verified Member")),
+            "tier": str(record.get("tier", "Member (unverified)")),
             "auth_method": str(record.get("auth_method", "password")),
             "member_since": str(record.get("member_since", "2026")),
-            "email_verified": bool(record.get("email_verified", True)),
+            "email_verified": bool(record.get("email_verified", False) and verified_at),
+            "email_verified_at": verified_at,
             "created_at": str(record.get("created_at", "")),
             "lockout_fails": int(record.get("lockout_fails", 0) or 0),
             "locked_until": float(record.get("locked_until", 0.0) or 0.0),

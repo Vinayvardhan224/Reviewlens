@@ -94,13 +94,20 @@ class TestStorageAndSupabase(unittest.TestCase):
                 return _mock_response(200, [])
             return _mock_response(404, [])
 
+        codes = []
+        send_fn = lambda _em, code: codes.append(code) or True
+
         with mock.patch("modules.storage.get_secret", side_effect=lambda k, d="": sec.get(k, d)), \
              mock.patch("modules.storage.requests.request", side_effect=fake_req):
-            reg1 = auth.register_user("Alice", "alice@example.com", "StrongPass!1", "StrongPass!1")
+            reg1 = auth.register_user("Alice", "alice@example.com", "StrongPass!1", "StrongPass!1", send_fn=send_fn)
             self.assertTrue(reg1["success"])
+            self.assertTrue(reg1.get("requires_verification"))
+            self.assertNotIn("alice@example.com", fake_rows)
+            comp = auth.complete_user_registration(codes[-1])
+            self.assertTrue(comp["success"])
             self.assertIn("alice@example.com", fake_rows)
 
-            reg_dup = auth.register_user("Alice Two", "alice@example.com", "StrongPass!1", "StrongPass!1")
+            reg_dup = auth.register_user("Alice Two", "alice@example.com", "StrongPass!1", "StrongPass!1", send_fn=send_fn)
             self.assertFalse(reg_dup["success"])
             self.assertIn("already exists", reg_dup["message"])
 
@@ -167,11 +174,15 @@ class TestStorageAndSupabase(unittest.TestCase):
             "SUPABASE_URL": "https://demo-proj.supabase.co",
             "SUPABASE_SERVICE_KEY": secret_key,
         }
+        codes = []
+        send_fn = lambda _em, code: codes.append(code) or True
         with mock.patch("modules.storage.get_secret", side_effect=lambda k, d="": sec.get(k, d)), \
              mock.patch("modules.storage.requests.request", side_effect=requests.Timeout("timed out")), \
              self.assertLogs("modules.storage", level=logging.WARNING) as cm:
-            reg = auth.register_user("Fallback User", "fb@example.com", "StrongPass!1", "StrongPass!1")
+            reg = auth.register_user("Fallback User", "fb@example.com", "StrongPass!1", "StrongPass!1", send_fn=send_fn)
             self.assertTrue(reg["success"])
+            comp = auth.complete_user_registration(codes[-1])
+            self.assertTrue(comp["success"])
             self.assertTrue(self.users_file.exists())
             self.assertTrue(st.session_state.get("rl_storage_fallback_notice"))
             status = get_storage_backend_status()

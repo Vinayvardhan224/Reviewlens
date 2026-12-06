@@ -224,7 +224,7 @@ def send_email_otp(
         except Exception as e:
             last_error = str(e)
 
-        log_auth_event("otp_sent", "email_smtp", clean_email, success=False, details=f"SMTP error: {last_error[:60]}")
+        log_auth_event("otp_sent", "email_smtp", clean_email, success=False, details="SMTP dispatch failed")
 
         # If demo mode is active and SMTP failed, gracefully fall back to sandbox mode
         if is_demo_mode_enabled():

@@ -27,6 +27,8 @@ from modules.auth import (
     hash_password,
     register_user,
     complete_user_registration,
+    request_existing_email_verification,
+    complete_existing_email_verification,
     reset_user_password,
     compute_password_strength,
     check_session_timeout,
@@ -312,26 +314,182 @@ class TestAuthModule(unittest.TestCase):
         self.assertFalse(get_current_user()["authenticated"])
 
     def test_direct_registration_path(self):
-        """Verifies direct registration without send_fn creates user and auto-authenticates without NameError."""
+        """Verifies sign-up without SMTP or Demo Mode refuses registration without creating an account."""
         import streamlit as st
-        st.session_state["compare_tray"] = ["PROD-001"]
-        unique_email = f"direct_{secrets.token_hex(4)}@testdomain.com"
-        reg_res = register_user("Alice Direct", unique_email, "StrongPassword@123", "StrongPassword@123")
-        self.assertTrue(reg_res["success"])
-        self.assertFalse(reg_res.get("requires_verification", False))
+        unique_email = f"nosmtp_{secrets.token_hex(4)}@testdomain.com"
+        with mock.patch("modules.auth.is_smtp_configured", return_value=False), \
+             mock.patch("modules.auth.is_demo_mode_enabled", return_value=False):
+            reg_res = register_user("Alice Direct", unique_email, "StrongPassword@123", "StrongPassword@123")
+            self.assertFalse(reg_res["success"])
+            self.assertFalse(reg_res.get("requires_verification", False))
+            self.assertIn("Email verification isn't set up on this server", reg_res["message"])
+            self.assertFalse(get_current_user()["authenticated"])
+            self.assertNotIn("pending_registration", st.session_state)
+            self.assertIsNone(_load_user_db().get(unique_email))
 
-        # Check authenticated session state
+    def test_signup_otp_enforcement_and_rejections(self):
+        """Verifies OTP gating: no pre-OTP login/record, wrong/expired/3-attempt rejections, no plaintext password."""
+        import streamlit as st
+        from modules.otp_email import EMAIL_OTP_SESSION_KEY, clear_email_otp
+        from modules.otp_manager import OTPManager
+
+        st.session_state["compare_tray"] = ["PROD-001"]
+        unique_email = f"otpcheck_{secrets.token_hex(4)}@testdomain.com"
+        raw_pw = "SuperSecret!Pass#99"
+        sent_codes = []
+
+        def mock_send(email, code):
+            sent_codes.append((email, code))
+            return True
+
+        reg_res = register_user("Evelyn OTP", unique_email, raw_pw, raw_pw, send_fn=mock_send)
+        self.assertTrue(reg_res["success"])
+        self.assertTrue(reg_res["requires_verification"])
+        self.assertEqual(len(sent_codes), 1)
+        # Before OTP entry: NOT logged in and NOT saved
+        self.assertFalse(get_current_user()["authenticated"])
+        self.assertIsNone(_load_user_db().get(unique_email))
+        pending = st.session_state["pending_registration"]
+        self.assertNotIn(raw_pw, repr(pending))
+
+        # 1. Wrong codes x3 invalidate OTP (3-attempt brute-force lock)
+        for idx, wrong in enumerate(("000001", "000002", "000003")):
+            bad = complete_user_registration(wrong)
+            self.assertFalse(bad["success"])
+            self.assertFalse(get_current_user()["authenticated"])
+            if idx < 2:
+                self.assertIn("Incorrect verification code", bad["message"])
+            else:
+                self.assertIn("Maximum attempts", bad["message"])
+        self.assertIsNone(_load_user_db().get(unique_email))
+
+        # Reset cooldown cleanly and request fresh code for expiry test
+        clear_email_otp()
+        with mock.patch("modules.otp_email.check_and_record_dispatch", return_value=(True, "", 0)), \
+             mock.patch("modules.otp_email.OTPManager.get_cooldown_remaining", return_value=0), \
+             mock.patch("modules.otp_email.get_target_cooldown_remaining", return_value=0):
+            reg2 = register_user("Evelyn OTP", unique_email, raw_pw, raw_pw, send_fn=mock_send)
+            self.assertTrue(reg2["success"])
+        st.session_state[EMAIL_OTP_SESSION_KEY]["expires_at"] = time.time() - 5.0
+        exp_res = complete_user_registration(sent_codes[-1][1])
+        self.assertFalse(exp_res["success"])
+        self.assertIn("expired", exp_res["message"].lower())
+        self.assertFalse(get_current_user()["authenticated"])
+
+        # Re-issue code and complete successfully
+        with mock.patch("modules.otp_email.check_and_record_dispatch", return_value=(True, "", 0)), \
+             mock.patch("modules.otp_email.OTPManager.get_cooldown_remaining", return_value=0), \
+             mock.patch("modules.otp_email.get_target_cooldown_remaining", return_value=0):
+            reg3 = register_user("Evelyn OTP", unique_email, raw_pw, raw_pw, send_fn=mock_send)
+            self.assertTrue(reg3["success"])
+        ok_res = complete_user_registration(sent_codes[-1][1])
+        self.assertTrue(ok_res["success"])
         curr = get_current_user()
         self.assertTrue(curr["authenticated"])
-        self.assertEqual(curr["display_name"], "Alice Direct")
-        self.assertEqual(curr["identifier"], unique_email)
+        self.assertEqual(curr["tier"], "Verified Member")
+        self.assertIn("Verified Shopper", curr["tier_badge"])
+        self.assertIsNotNone(curr.get("email_verified_at"))
         self.assertEqual(curr["saved_comparisons"], ["PROD-001"])
-        self.assertEqual(curr["custom_presets"], {})
+        self.assertNotIn(raw_pw, repr(dict(st.session_state)))
+        rec = _load_user_db().get(unique_email)
+        self.assertIsNotNone(rec)
+        self.assertTrue(rec.get("email_verified"))
+        self.assertTrue(bool(rec.get("email_verified_at")))
+        OTPManager.clear(EMAIL_OTP_SESSION_KEY)
 
-        # Duplicate registration should return friendly failure, not crash
-        dup_res = register_user("Alice Direct", unique_email, "StrongPassword@123", "StrongPassword@123")
-        self.assertFalse(dup_res["success"])
-        self.assertIn("already exists", dup_res["message"].lower())
+    def test_demo_mode_signup_code_only_and_cooldown_hourly_cap(self):
+        """Verifies demo mode 123456 for new signups, cooldown & 5/hr cap, and non-demo reset blocking."""
+        import tempfile
+        from pathlib import Path
+        import streamlit as st
+        from modules import otp_manager
+        from modules.otp_email import EMAIL_OTP_SESSION_KEY, send_email_otp, clear_email_otp
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp_limits = Path(tmpdir) / "otp_rate_limits.json"
+            unique_email = f"demo_{secrets.token_hex(4)}@testdomain.com"
+            clear_email_otp()
+
+            with mock.patch.object(otp_manager, "RATE_LIMITS_FILE", tmp_limits), \
+                 mock.patch("modules.auth.is_smtp_configured", return_value=False), \
+                 mock.patch("modules.otp_email.is_smtp_configured", return_value=False), \
+                 mock.patch("modules.auth.is_demo_mode_enabled", return_value=True), \
+                 mock.patch("modules.otp_email.is_demo_mode_enabled", return_value=True), \
+                 mock.patch("modules.otp_manager.is_demo_mode_enabled", return_value=True):
+                reg = register_user("Demo Signup", unique_email, "StrongPass@123", "StrongPass@123")
+                self.assertTrue(reg["success"])
+                self.assertTrue(reg["requires_verification"])
+
+                # 60s resend cooldown immediately blocks second rapid send
+                resend_early = send_email_otp(unique_email, purpose="signup")
+                self.assertFalse(resend_early["success"])
+                self.assertIn("wait", resend_early["message"].lower())
+
+                # Demo code 123456 completes registration in demo mode
+                done = complete_user_registration("123456")
+                self.assertTrue(done["success"])
+                self.assertTrue(get_current_user()["authenticated"])
+
+                # Demo code 123456 MUST NOT work for password reset on non-demo account
+                real_codes = []
+                with mock.patch("modules.otp_email.OTPManager.get_cooldown_remaining", return_value=0), \
+                     mock.patch("modules.otp_email.get_target_cooldown_remaining", return_value=0):
+                    r2 = send_email_otp(unique_email, purpose="forgot_password", send_fn=lambda e, c: real_codes.append(c) or True)
+                self.assertTrue(r2["success"])
+                if real_codes[0] != "123456":
+                    v_blocked = verify_email_otp(unique_email, "123456", purpose="forgot_password")
+                    self.assertFalse(v_blocked["success"])
+
+            # Hourly cap check (5 sends/hr max) bypassing per-send cooldown
+            with mock.patch.object(otp_manager, "RATE_LIMITS_FILE", tmp_limits):
+                cap_email = f"cap_{secrets.token_hex(4)}@testdomain.com"
+                for i in range(otp_manager.MAX_SENDS_PER_HOUR):
+                    st.session_state.pop(EMAIL_OTP_SESSION_KEY, None)
+                    with mock.patch.object(otp_manager, "RESEND_COOLDOWN_SECONDS", 0.0):
+                        res = send_email_otp(cap_email, purpose="signup", send_fn=lambda e, c: True)
+                        self.assertTrue(res["success"], f"Expected send {i+1} to succeed: {res}")
+                st.session_state.pop(EMAIL_OTP_SESSION_KEY, None)
+                with mock.patch.object(otp_manager, "RESEND_COOLDOWN_SECONDS", 0.0):
+                    blocked = send_email_otp(cap_email, purpose="signup", send_fn=lambda e, c: True)
+                self.assertFalse(blocked["success"])
+                self.assertIn("hourly", blocked["message"].lower())
+
+    def test_legacy_unverified_account_login_and_upgrade(self):
+        """Old account without email_verified_at can log in as Member (unverified) and upgrade via OTP."""
+        unique_email = f"oldunv_{secrets.token_hex(4)}@testdomain.com"
+        salt = secrets.token_hex(16)
+        p_hash = hash_password("LegacyPass@123", salt, iterations=PBKDF2_ITERATIONS)
+        db = _load_user_db()
+        db[unique_email] = {
+            "name": "Legacy Unverified",
+            "email": unique_email,
+            "salt": salt,
+            "password_hash": p_hash,
+            "iterations": PBKDF2_ITERATIONS,
+            "tier": "Verified Member",
+            "email_verified": True,  # missing email_verified_at!
+            "created_at": "Nov 2026",
+        }
+        _save_user_db(db)
+
+        auth_res = authenticate_user(unique_email, "LegacyPass@123")
+        self.assertTrue(auth_res["success"])
+        curr = get_current_user()
+        self.assertTrue(curr["authenticated"])
+        self.assertFalse(curr.get("email_verified"))
+        self.assertIsNone(curr.get("email_verified_at"))
+        self.assertEqual(curr["tier"], "Member (unverified)")
+
+        sent = []
+        up_req = request_existing_email_verification(send_fn=lambda e, c: sent.append(c) or True)
+        self.assertTrue(up_req["success"])
+        up_done = complete_existing_email_verification(sent[0])
+        self.assertTrue(up_done["success"])
+        upgraded = get_current_user()
+        self.assertTrue(upgraded["email_verified"])
+        self.assertIsNotNone(upgraded.get("email_verified_at"))
+        self.assertEqual(upgraded["tier"], "Verified Member")
+        self.assertTrue(bool(_load_user_db()[unique_email].get("email_verified_at")))
 
     @mock.patch("streamlit.markdown")
     @mock.patch("streamlit.columns")

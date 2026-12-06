@@ -19,6 +19,8 @@ This document describes how to deploy ReviewLens across supported hosting target
    PBKDF2_ITERATIONS = "600000"
 
    # Gmail SMTP for Email OTP Verification
+   SMTP_HOST = "smtp.gmail.com"
+   SMTP_PORT = 465
    SMTP_USER = "your-app-email@gmail.com"
    SMTP_APP_PASSWORD = "xxxx xxxx xxxx xxxx"
 
@@ -38,6 +40,21 @@ This document describes how to deploy ReviewLens across supported hosting target
    server_metadata_url = "https://accounts.google.com/.well-known/openid-configuration"
    ```
 5. Click **Deploy!**. Streamlit Cloud will automatically build dependencies from `requirements.txt` and launch the platform.
+
+### Enabling Email OTP Verification (Gmail App Password)
+
+New account creation, password resets, and legacy unverified-account upgrades require a 6-digit email OTP (5-minute expiry, 3 attempts, 60 s cooldown, 5 sends/hour, 100/day global cap):
+
+1. Open your Google Account -> **Security** and turn on **2-Step Verification**.
+2. Open **Security -> App passwords** (`https://myaccount.google.com/apppasswords`), create a new App Password (e.g. `ReviewLens`), and copy the 16-character password.
+3. Add the following keys to `.streamlit/secrets.toml` locally (git-ignored) or **Streamlit Cloud -> App Settings -> Secrets** (never commit secrets):
+   ```toml
+   SMTP_HOST = "smtp.gmail.com"
+   SMTP_PORT = 465
+   SMTP_USER = "your-app-email@gmail.com"
+   SMTP_APP_PASSWORD = "xxxx xxxx xxxx xxxx"
+   ```
+   *(If `SMTP_*` keys are unset and `REVIEWLENS_DEMO_MODE="0"`, new email sign-ups are refused politely and users are directed to **Continue as Guest** or **Google Sign-In**. Only verified accounts with `email_verified_at` display `Verified Member` / `Email verified`; legacy unverified records log in as `Member (unverified)` and can verify from their profile.)*
 
 ### Enabling Google OAuth / Sign-In (Google Cloud Console Setup)
 

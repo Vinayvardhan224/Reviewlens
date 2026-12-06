@@ -8,10 +8,11 @@ CREATE TABLE IF NOT EXISTS public.users (
     password_hash TEXT NOT NULL DEFAULT '',
     salt TEXT NOT NULL DEFAULT '',
     iterations INTEGER NOT NULL DEFAULT 600000,
-    tier TEXT NOT NULL DEFAULT 'Verified Member',
+    tier TEXT NOT NULL DEFAULT 'Member (unverified)',
     auth_method TEXT NOT NULL DEFAULT 'password',
     member_since TEXT NOT NULL DEFAULT '2026',
-    email_verified BOOLEAN NOT NULL DEFAULT TRUE,
+    email_verified BOOLEAN NOT NULL DEFAULT FALSE,
+    email_verified_at TEXT NOT NULL DEFAULT '',
     created_at TEXT NOT NULL DEFAULT '',
     lockout_fails INTEGER NOT NULL DEFAULT 0,
     locked_until DOUBLE PRECISION NOT NULL DEFAULT 0

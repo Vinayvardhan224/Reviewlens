@@ -136,7 +136,7 @@ All tables below are generated automatically from `results/*.json` and benchmark
 
 ## 🧪 Automated Test Suite
 
-<!-- TEST_COUNT_START -->**278 automated unit tests** across **46 test modules**<!-- TEST_COUNT_END --> covering data validation, all 18 Streamlit views across guest & signed-in roles (`AppTest`), auth flows, OTP limits, intro overlay, NLP regressions, ABSA, comparison rules, API endpoints, PDF export, and deployment checks.
+<!-- TEST_COUNT_START -->**281 automated unit tests** across **46 test modules**<!-- TEST_COUNT_END --> covering data validation, all 18 Streamlit views across guest & signed-in roles (`AppTest`), auth flows, OTP limits, intro overlay, NLP regressions, ABSA, comparison rules, API endpoints, PDF export, and deployment checks.
 
 ```bash
 python -m unittest discover tests
@@ -170,7 +170,7 @@ Builds a Python 3.12 non-root (`appuser`) container from `requirements-lock.txt`
 
 ### 3. Streamlit Community Cloud
 Live URL: **[https://reviewlens-9k8vcvrrt97d99gtjoddvq.streamlit.app](https://reviewlens-9k8vcvrrt97d99gtjoddvq.streamlit.app)**  
-Entrypoint: `streamlit_app.py` (delegates cleanly to `app.py`). Configure SMTP / optional OAuth / `REVIEWLENS_DEMO_MODE=0` in Streamlit Cloud **Secrets**, then click **Reboot app**.
+Entrypoint: `streamlit_app.py` (delegates cleanly to `app.py`). Configure Email OTP (`SMTP_HOST="smtp.gmail.com"`, `SMTP_PORT=465`, `SMTP_USER`, `SMTP_APP_PASSWORD` using a Google Account **2-Step Verification -> App password**), optional Google OAuth, optional Supabase, and `REVIEWLENS_DEMO_MODE="0"` in Streamlit Cloud **Secrets**, then click **Reboot app**. Without SMTP configured and Demo Mode off, new sign-ups are blocked cleanly and visitors use Guest or Google sign-in.
 
 ---
 
@@ -212,7 +212,7 @@ Entrypoint: `streamlit_app.py` (delegates cleanly to `app.py`). Configure SMTP /
 - **App says sleeping or takes ~30 s to load**: Free-tier Streamlit Community Cloud containers hibernate after inactivity; wait ~20–30 seconds and click Retry in the PWA if prompted.
 - **Google Sign-In fails inside the installed APK**: Expected WebView restriction (`disallowed_useragent`). Sign in with Email/Password or Guest mode inside the APK, or use Chrome/PWA.
 - **Android blocks APK installation**: Enable *"Install unknown apps / Install from unknown sources"* for Chrome or your File Manager when opening `ReviewLens.apk`.
-- **OTP email not arriving**: Check Spam/Junk folders; ensure `[smtp]` (`SMTP_USER`, `SMTP_PASS`) secrets are configured on Streamlit Cloud when Demo Mode is disabled (`REVIEWLENS_DEMO_MODE=0`).
+- **OTP email not arriving or sign-up disabled**: Create a 16-character **App password** in your Google Account (**Security -> 2-Step Verification -> App passwords**) and set `SMTP_HOST="smtp.gmail.com"`, `SMTP_PORT=465`, `SMTP_USER`, and `SMTP_APP_PASSWORD` in Streamlit Secrets when `REVIEWLENS_DEMO_MODE="0"`. Also check Spam/Junk folders.
 - **Account disappeared after cloud restart**: Streamlit Cloud uses ephemeral container disk; register again or use Demo Mode credentials (`demo@reviewlens.com`) when Demo Mode is active, or explore immediately via Guest access.
 
 ---
