@@ -1304,7 +1304,7 @@ def _render_active_view() -> None:
         with ctrl_col4:
             st.write("")
             st.write("")
-            run_nlp = st.button("🔬 Run Diagnostic", type="primary", use_container_width=True)
+            st.button("🔬 Run Diagnostic", type="primary", use_container_width=True)
 
         if input_text.strip():
             from modules.live_analyzer import analyze_custom_review

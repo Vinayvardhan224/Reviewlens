@@ -11,3 +11,5 @@ Central navigation guide for all academic, architectural, demonstration, and qua
 - **[Quality, Performance & Coverage Notes](QUALITY_NOTES.md)** — Module coverage profile (`sys.monitoring`), cold/cached startup timings, clean-install venv audit, privacy verification, and Dockerfile review.
 - **[Known Issues & Disclosures](KNOWN_ISSUES.md)** — Scoped operational notes and known limitations deferred cleanly under submission freeze rules.
 - **[Release Notes (v1.0.0)](RELEASE_NOTES_v1.0.0.md)** — Submission summary, APK sideloading guide, and verification status for GitHub Releases.
+- **[Visual & Responsive Audit](VISUAL_AUDIT.md)** — 3-viewport (`1440px`, `768px`, `390px`) Chrome DevTools audit findings and verification status.
+- **[Final Submission Checklist](FINAL_CHECKLIST.md)** — Post-push manual cloud, PWA, APK, and freeze verification steps.

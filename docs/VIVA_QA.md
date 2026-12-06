@@ -128,11 +128,11 @@ Every answer below matches the actual implemented codebase, datasets, and observ
 34. **What are the PWA and Android APK really doing, and what are their limits?**  
     The PWA (`pwa/` on GitHub Pages) wraps the live Streamlit Cloud app inside an iframe with a cached service worker offline screen (`pwa/offline.html`). The Capacitor Android APK (`android/`) wraps the same live web app, so both require active internet connectivity for live NLP processing.
 
-35. **Why can Google Sign-In fail inside the installed Android APK?**  
-    Google OAuth 2.0 rejects login prompts inside embedded WebViews (`disallowed_useragent` policy). Users inside the APK should sign in with Email/Password, Email OTP, or Guest mode, or use Google Sign-In through Chrome/Safari PWA.
+35. **Why does Google Sign-In behave differently inside the installed Android APK or PWA iframe?**  
+    Google OAuth 2.0 rejects embedded WebViews and iframes (`disallowed_useragent`). Inside the installed app or embed frame, ReviewLens keeps email/password, OTP, and Guest access front and center with a calm secondary **"Google (browser only)"** link to open the browser version.
 
-36. **Why do newly registered accounts reset after a Streamlit Community Cloud reboot?**  
-    Streamlit Cloud containers run on an ephemeral filesystem; local edits to `data/users.json` revert to the Git state on container restart. Production scaling requires swapping `_load_user_db`/`_save_user_db` to PostgreSQL/Supabase.
+36. **How do newly registered accounts and saved analyses persist across Streamlit Community Cloud restarts?**  
+    When `SUPABASE_URL` and `SUPABASE_SERVICE_KEY` are configured in secrets, `modules/storage.py` stores users and saved summaries in RLS-protected Supabase PostgreSQL via PostgREST. When unconfigured or unreachable, it falls back cleanly to local JSON files (`data/users.json`, `data/saved_analyses.json`), which reset on free-tier container restarts.
 
 37. **How is FastAPI protected against denial-of-service abuse?**  
     `api.py` enforces a 15 MB request body limit middleware, a 100-item batch cap, constant-time API-key verification (`secrets.compare_digest`), and a thread-safe amortized $O(1)$ IP sliding-window rate limiter (60 req/min).
@@ -144,7 +144,7 @@ Every answer below matches the actual implemented codebase, datasets, and observ
     Measured via `AppTest`, unauthenticated first boot takes ~9.1 s (Python/NLP imports + `@st.cache_resource` NLTK check), first authenticated data load takes ~0.95 s, and cached page switches take ~1.47 s via `@st.cache_data` keyed on file modification times.
 
 40. **If you had 3 more months, what would you improve first?**  
-    (1) Replace JSON storage with PostgreSQL/Supabase on a persistent VPS, (2) unify `modules/` and `reviewlens/` into a single shared NLP layer, (3) fine-tune a small multilingual model supporting Indian code-mixed reviews (e.g. Hinglish), and (4) train a dedicated e-commerce spam dataset to remove the hotel-domain shift.
+    (1) Scale the optional Supabase storage layer into multi-worker server deployment on a persistent VPS, (2) unify `modules/` and `reviewlens/` into a single shared NLP layer, (3) fine-tune a small multilingual model supporting Indian code-mixed reviews (e.g. Hinglish), and (4) train a dedicated e-commerce spam dataset to remove the hotel-domain shift.
 
 41. **Why does Saved Analyses store only compact summaries and up to 3 quotes per side instead of full uploaded CSV/Excel dumps?**  
     Saving only metadata (`id`, `title`, timestamp, source), aggregate counts, NSS, the aspect table, and at most 3 short positive/negative evidence quotes caps disk usage cleanly for a 50-item-per-user JSON store (`data/saved_analyses.json`), avoids persisting third-party raw customer text unnecessarily, and keeps load/compare/PDF generation near-instantaneous.

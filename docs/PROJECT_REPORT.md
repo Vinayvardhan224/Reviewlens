@@ -61,7 +61,7 @@ flowchart TD
 - **Deceptive & Spam Detection (`reviewlens/spam_detector/detector.py`)**: Combines heuristic signals (all-caps ratio, promotional phrases, URL spam, duplicate signatures, rating contradictions) with a 9.6 MB supervised ExtraTrees classifier (`data/fake_review_model.joblib`). Rating-sentiment mismatch alone sets `has_mismatch=True` without automatically branding a review as `is_spam=True`.
 - **Topic Modeling & Extractive Q&A (`modules/topic_modeling.py`, `reviewlens/topics/`, `modules/review_qa.py`)**: Runs scikit-learn LDA (`k = 2..6`) with structured insufficient-text status handling (`< 4` reviews) and executes TF-IDF cosine-similarity retrieval for natural-language review Q&A with exact review ID citations.
 - **Comparison & Recommendations (`modules/comparison.py`, `components/comparison_view.py`, `modules/recommendation.py`)**: Enforces same-category comparison across 2 or 3 products, applies `"Too close to call"` and `< 3` mention guards, computes differing specifications, and produces category awards plus executive PDF dossiers (`modules/pdf_report.py`) and Jira-ready Engineering Action Briefs (`modules/action_brief.py`).
-- **Auth, Intro & Mobile (`modules/auth.py`, `modules/otp_manager.py`, `modules/otp_email.py`, `modules/audit_logger.py`, `components/intro.py`, `components/install_page.py`)**: Single-render login gate executed prior to data loading, pure-CSS once-per-session opening intro overlay (`< 6 KB`, `prefers-reduced-motion` aware), install hub with QR code, PWA shell (`pwa/`), and Capacitor Android wrapper (`android/`).
+- **Auth, Intro & Mobile (`modules/auth.py`, `modules/storage.py`, `modules/otp_manager.py`, `modules/otp_email.py`, `modules/audit_logger.py`, `components/intro.py`, `components/install_page.py`)**: Single-render login gate executed prior to data loading, mandatory email OTP verification for new sign-ups (or Demo Mode sandbox sign-ups only), optional Supabase REST storage with automatic `JsonStore` fallback, pure-CSS once-per-session opening intro overlay (`< 6 KB`, `prefers-reduced-motion` aware), install hub with QR code, PWA shell (`pwa/`), and Capacitor Android wrapper (`android/`).
 
 `[Figure: Aspect Sentiment & Product Analysis View - insert share_assets/reviewlens_analytics_dashboard.png]`
 
@@ -190,11 +190,12 @@ The following 10 concrete failure cases are extracted directly from `results/err
 - Neutral classification remains weak for rule-based VADER (`0.0000` neutral F1 on UCSD Amazon held-out test set).
 - SemEval-2014 aspect extraction reaches `84.1%` recall with `54.5%` precision due to unpruned noun chunks.
 - Hotel-trained fake-review classifier (`90.42%` test accuracy) exhibits cross-domain shift when transferred to technical hardware reviews.
-- Ephemeral container storage on Streamlit Cloud discards newly registered accounts after container restarts.
-- Android APK requires active internet connectivity and cannot host Google OAuth inside an embedded WebView (`disallowed_useragent`).
+- Accounts and saved analyses persist across Streamlit Cloud restarts only when optional Supabase storage (`SUPABASE_URL`, `SUPABASE_SERVICE_KEY`) is configured; otherwise local JSON container files reset on restart.
+- Free Streamlit Community Cloud containers sleep after inactivity (first wake-up may take ~30 s; the PWA splash screen auto-retries for up to 90 s).
+- Android APK requires active internet connectivity; inside the installed app or embedded frame use email or Guest, while Google sign-in works in the browser version.
 
 ### 10.2 Future Work
-1. **Persistent Cloud Storage & VPS Deployment**: Replace local JSON persistence with PostgreSQL or Supabase and deploy on a persistent container host alongside FastAPI background workers.
+1. **Production VPS Scaling**: Deploy on a persistent container host backed by managed PostgreSQL/Supabase alongside background workers for automated ingestion.
 2. **Engine Unification**: Consolidate `modules/` helpers and `reviewlens/` core pipeline adapters into a single unified service layer.
 3. **Multilingual & Hinglish Support**: Integrate code-mixed tokenizers and multilingual transformer embeddings for regional Indian e-commerce feedback.
 4. **Fine-Tuned Emotion & Sarcasm Detection**: Train lightweight distilled models specifically calibrated for subtle hardware sarcasm and 3-star neutral separation.
@@ -203,7 +204,7 @@ The following 10 concrete failure cases are extracted directly from `results/err
 
 ## 11. Conclusion
 
-ReviewLens delivers a complete, mathematically auditable consumer intelligence system bridging classical explainable NLP, statistical evidence gating, multi-layer authentication security, and cross-platform delivery. Empirical testing across 223 unit checks, five evaluation corpora, and real failure-mode analysis confirms transparency and reliability within clearly stated academic bounds.
+ReviewLens delivers a complete, mathematically auditable consumer intelligence system bridging classical explainable NLP, statistical evidence gating, multi-layer authentication security, and cross-platform delivery. Empirical testing across 284 unit checks across 46 modules, five evaluation corpora, and real failure-mode analysis confirms transparency and reliability within clearly stated academic bounds.
 
 ---
 

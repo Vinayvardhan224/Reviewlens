@@ -183,7 +183,6 @@ def send_email_otp(
         password = get_secret("SMTP_APP_PASSWORD", "").replace(" ", "").strip()
 
         sent = False
-        last_error = ""
 
         try:
             msg = _build_email_message(clean_email, raw_code, purpose)
@@ -195,8 +194,7 @@ def send_email_otp(
                         server.login(user, password)
                         server.send_message(msg)
                     sent = True
-                except (smtplib.SMTPConnectError, socket.timeout, TimeoutError, OSError) as net_err:
-                    last_error = f"SSL 465 error ({net_err}); attempting STARTTLS 587"
+                except (smtplib.SMTPConnectError, socket.timeout, TimeoutError, OSError):
                     # Strategy B: Automatic fallback to port 587 with STARTTLS (essential when cloud hosts block port 465)
                     try:
                         with smtplib.SMTP(host, 587, timeout=10.0) as server:
@@ -204,8 +202,8 @@ def send_email_otp(
                             server.login(user, password)
                             server.send_message(msg)
                         sent = True
-                    except Exception as fallback_err:
-                        last_error = str(fallback_err)
+                    except Exception:
+                        pass
             else:
                 # Direct port (e.g. 587) with STARTTLS
                 with smtplib.SMTP(host, port, timeout=10.0) as server:
@@ -221,8 +219,8 @@ def send_email_otp(
                     "message": f"A 6-digit verification code has been sent to {clean_email}.",
                     "cooldown_seconds": int(RESEND_COOLDOWN_SECONDS)
                 }
-        except Exception as e:
-            last_error = str(e)
+        except Exception:
+            pass
 
         log_auth_event("otp_sent", "email_smtp", clean_email, success=False, details="SMTP dispatch failed")
 

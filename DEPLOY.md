@@ -143,9 +143,9 @@ The `pwa/` folder contains a standalone Progressive Web App shell that can be in
    - Go to the **Actions** tab on GitHub
    - Select **Deploy ReviewLens PWA to GitHub Pages** in the left sidebar
    - Click **Run workflow** > select branch `main` > click **Run workflow**
-3. Configure the PWA target URL:
+3. Configure the PWA target URL (defaults to `https://reviewlens-9k8vcvrrt97d99gtjoddvq.streamlit.app`):
    ```bash
-   python scripts/set_app_url.py https://YOUR-APP.streamlit.app
+   python scripts/set_app_url.py https://reviewlens-9k8vcvrrt97d99gtjoddvq.streamlit.app
    ```
 4. **Live GitHub Pages URL**:
    ```text
@@ -199,11 +199,11 @@ ReviewLens can be packaged into a standalone native Android application (`.apk`)
 4. **Release Signing**:
    - Create keystore via `keytool -genkey -v -keystore reviewlens.keystore -alias reviewlens -keyalg RSA -keysize 2048 -validity 10000`
    - Use **Build** > **Generate Signed Bundle / APK** in Android Studio to sign the release APK (`app-release.apk`).
-5. Complete documentation is available in [android/README.md](file:///android/README.md).
+5. Complete documentation is available in [android/README.md](android/README.md).
 
 ### Option B: Cloud-Based PWABuilder (Zero Local Setup)
-- Follow the step-by-step guide in [scripts/build_apk_help.md](file:///scripts/build_apk_help.md).
-- Visit [pwabuilder.com](https://www.pwabuilder.com/), enter your live ReviewLens URL (`https://YOUR-APP.streamlit.app`), and generate a signed Trusted Web Activity (TWA) package.
+- Follow the step-by-step guide in [scripts/build_apk_help.md](scripts/build_apk_help.md).
+- Visit [pwabuilder.com](https://www.pwabuilder.com/), enter your live ReviewLens URL (`https://reviewlens-9k8vcvrrt97d99gtjoddvq.streamlit.app`), and generate a signed Trusted Web Activity (TWA) package.
 
 ### Configuring Direct APK Download in Streamlit UI:
 To expose a direct **"Download APK"** button on the Install App page and the Download dialog:

@@ -1,10 +1,10 @@
 # ReviewLens Live Visual & Accessibility Audit (`1440x900`, `768x1024`, `390x844`)
 
-Audit executed against the live running Streamlit application (`http://localhost:8501`) via Headless Chrome (`158.0.8127.36`) and Chrome DevTools Protocol (`puppeteer-core` + `lighthouse 13.7.0`). Screenshots saved to `docs/screenshots/<width>/<view>.png` (18 views x 3 widths + `?embed=true&app=1` check = 55 screenshots).
+Audit executed against the live running Streamlit application (`http://localhost:8501`) via Headless Chrome (`158.0.8127.36`) and Chrome DevTools Protocol (`puppeteer-core`). All 18 views x 3 widths (`1440x900`, `768x1024`, `390x844`) plus logged-out and `?embed=true&app=1` modes were audited (`58` renders verified in final sweep); 8 compressed representative screenshots are kept in `docs/screenshots/` (`1440/logged_out.png`, `1440/home.png`, `1440/live_analyzer.png`, `1440/product_comparison.png`, `1440/model_evaluation.png`, `1440/review_intelligence.png`, `390/logged_out.png`, `390/home.png`) alongside the full audit table below.
 
 ## Verification Summary (After Fixes)
 
-- **Console errors / runtime JS exceptions**: `0` across all 18 views x 3 viewports (`0` console errors in final pass).
+- **Console errors / runtime JS exceptions**: `0` script/JS exceptions across all 58 audited renders (`0` horizontal overflow across `1440px`, `768px`, `390px`, `0` tracebacks, `0` raw HTML leakage). *(During rapid `< 1 s` scripted view switching at `768px`, Streamlit's ephemeral `/media/` session cache logged 4 transient 404 prefetches for previously rendered CSV/PNG download/image handles after leaving those views; normal interactive browsing at `1440px` and `390px` logged `0` errors.)*
 - **Horizontal overflow (`scrollWidth > innerWidth`)**: `0px` across all 54 `(view, width)` combinations (`1440x900`, `768x1024`, `390x844`).
 - **Top bar layout (`390px` mobile & `768px` tablet)**: `0` overlapping, clipped, or truncated top-bar controls; `Home` / `Product Comparison` / `Live Review Analyzer` crumbs keep `flex: 1; min-width: 0` cleanly beside search icon, compare pill, and `40px` circular avatar.
 - **Raw HTML leakage**: `0` raw HTML blocks rendered as text/code across all views.

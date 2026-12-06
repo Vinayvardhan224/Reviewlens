@@ -32,7 +32,7 @@ Progressive Web App (PWA): [https://vinayvardhan224.github.io/Reviewlens/](https
 1. Download [**ReviewLens.apk**](https://github.com/Vinayvardhan224/Reviewlens/releases/latest/download/ReviewLens.apk) directly to your Android phone.
 2. Tap the downloaded file and allow **"Install from unknown sources"** for your browser or File Manager.
 3. Accept Android Play Protect's sideload prompt (shown for non-Play-Store APKs) to finish installation.
-4. Inside the APK, sign in using **Email / Password**, **Email OTP**, or **Continue as Guest** *(Google Sign-In is blocked by Google inside embedded Android WebViews)*.
+4. Inside the APK, sign in using **Email / Password**, **Email OTP**, or **Continue as Guest** *(Inside the installed app use email or Guest; Google sign-in works in the browser version).*
 
 ### Web / iPhone / Desktop (PWA)
 - Open [https://vinayvardhan224.github.io/Reviewlens/](https://vinayvardhan224.github.io/Reviewlens/) (supports full Google OAuth):
@@ -43,8 +43,8 @@ Progressive Web App (PWA): [https://vinayvardhan224.github.io/Reviewlens/](https
 
 ## Known Issues
 
-- **Streamlit Cloud Sleep**: Free-tier cloud containers hibernate when idle; first cold open takes ~20–30 s.
-- **Ephemeral Accounts on Streamlit Cloud**: Newly registered accounts in `data/users.json` do not persist across container restarts/reboots on Streamlit Community Cloud.
-- **Google OAuth inside APK**: Blocked inside WebViews (`disallowed_useragent`); use Email/Password or Guest inside the APK, or use the PWA/browser for Google Sign-In.
+- **Streamlit Cloud Sleep**: Free-tier cloud containers hibernate when idle; first cold open takes up to ~30–60 s (the PWA splash retries for up to 90 s with a browser fallback link).
+- **Temporary Storage Without Supabase**: Newly registered accounts (`data/users.json`) and saved analyses (`data/saved_analyses.json`) persist across Streamlit Cloud restarts only when `SUPABASE_URL` and `SUPABASE_SERVICE_KEY` are configured; otherwise local files reset on container restart.
+- **Google OAuth inside Installed App**: Blocked inside embedded WebViews/iframes (`disallowed_useragent`). Inside the installed app use email or Guest; Google sign-in works in the browser version.
 - **Internet Required**: Both the PWA shell and `ReviewLens.apk` require active internet connectivity to communicate with the Streamlit Cloud backend.
 - **Domain Shift & Language**: Models target English electronics reviews; fake-review classifier was trained on Ott et al. hotel reviews and VADER neutral F1 is weak (`0.0000` on Amazon held-out test set).

@@ -62,7 +62,7 @@ Target duration: **8–10 minutes** (or condense Slide 3 for 5-minute pitches).
 - **Bullets**:
   - Cloud: Streamlit Community Cloud (`streamlit_app.py`) + Docker (`python:3.12-slim`, non-root `appuser`).
   - Mobile: GitHub Pages PWA (offline service worker fallback) + Capacitor Android APK (`ReviewLens.apk`).
-  - Quality: `223` automated unit tests across `36` modules + pre-flight deployment checker.
+  - Quality: `284` automated unit tests across `46` modules + pre-flight deployment checker.
 - **Speaker Notes**: *"ReviewLens adapts cleanly to 390px phones, supports reduced-motion accessibility, and installs via Chrome/Safari PWA or direct Android APK download."*
 
 ### Slide 9: Honest Limitations & Academic Disclosures
@@ -71,13 +71,13 @@ Target duration: **8–10 minutes** (or condense Slide 3 for 5-minute pitches).
   - Small demo storefront (`12` products, `101` reviews); English-only lexicons.
   - Weak VADER neutral F1 (`0.0000` on Amazon split); `54.5%` syntactic aspect precision.
   - Hotel-to-electronics domain shift on Ott et al. spam classifier.
-  - Ephemeral `users.json` on Streamlit Cloud; APK needs internet & blocks Google WebView OAuth.
+  - Temporary local storage (`users.json` / `saved_analyses.json`) resets on Streamlit Cloud unless optional Supabase storage is configured; APK needs internet & inside the installed app Google sign-in requires the browser version.
 - **Speaker Notes**: *"Being honest about boundaries—domain shift, small storefront sample size, and cloud container storage—is just as important as the working features."*
 
 ### Slide 10: Future Work & Conclusion
-- **Visual**: Roadmap timeline (`PostgreSQL` -> `Unified NLP Package` -> `Hinglish` -> `E-Commerce Spam Corpus`).
+- **Visual**: Roadmap timeline (`VPS Scaling` -> `Unified NLP Package` -> `Hinglish` -> `E-Commerce Spam Corpus`).
 - **Bullets**:
-  - Migrate auth store to PostgreSQL/Supabase and deploy on a persistent VPS.
+  - Enable Supabase/PostgreSQL in production secrets or deploy on a persistent VPS alongside background workers.
   - Merge `modules/` and `reviewlens/` helpers cleanly; add Hindi/Hinglish code-mixed NLP.
   - Fine-tune lightweight neutral/sarcasm classifiers on domain-matched e-commerce corpora.
 - **Speaker Notes**: *"ReviewLens proves that classical explainable NLP paired with strict statistical evidence guards and solid software engineering delivers transparent buying assistance today—and a clear roadmap for production tomorrow. Thank you!"*
