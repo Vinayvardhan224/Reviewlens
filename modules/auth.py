@@ -1129,6 +1129,7 @@ def render_auth_interface(on_navigate_home=None) -> None:
                 if st.button("Create account", key="btn_guest_to_signup", use_container_width=True):
                     logout_user()
                     st.session_state["auth_mode"] = "signup"
+                    st.session_state["rl_scroll_to_auth"] = time.time()
                     st.rerun()
             if st.button("← Close profile", key="btn_guest_close_profile", use_container_width=True):
                 prev_v = st.session_state.get("pre_profile_nav_view", "🏠 Product Explorer & Storefront")
@@ -1381,6 +1382,7 @@ def render_auth_interface(on_navigate_home=None) -> None:
                 with c_fp:
                     if st.button("Forgot password?", key="btn_toggle_forgot", use_container_width=True):
                         st.session_state["auth_mode"] = "forgot"
+                        st.session_state["rl_scroll_to_auth"] = time.time()
                         st.rerun()
 
                 if is_demo_mode_enabled():
@@ -1439,6 +1441,7 @@ def render_auth_interface(on_navigate_home=None) -> None:
                 _render_html('<div class="rl-signup-prompt">Don\'t have an account?</div>')
                 if st.button("Create an account", key="btn_goto_signup", use_container_width=True):
                     st.session_state["auth_mode"] = "signup"
+                    st.session_state["rl_scroll_to_auth"] = time.time()
                     st.rerun()
 
             # ------------------------------------------------
@@ -1624,6 +1627,7 @@ def render_auth_interface(on_navigate_home=None) -> None:
                         with st.spinner("Sending verification code..."):
                             res = register_user(signup_name, signup_email, signup_pw, signup_confirm)
                             if res.get("requires_verification") and res.get("success"):
+                                st.session_state["rl_scroll_to_auth"] = time.time()
                                 st.toast("Verification code dispatched to your email!", icon="✉️")
                                 st.rerun()
                             else:
@@ -2043,7 +2047,55 @@ def render_auth_interface(on_navigate_home=None) -> None:
     with col_cta2:
         if st.button("Create an Account →", key="btn_cta_signup", use_container_width=True):
             st.session_state["auth_mode"] = "signup"
+            st.session_state["rl_scroll_to_auth"] = time.time()
             st.rerun()
+
+    scroll_tick = st.session_state.pop("rl_scroll_to_auth", None)
+    if scroll_tick:
+        try:
+            import streamlit.components.v1 as components
+            components.html(
+                f"""<!-- scroll-{scroll_tick} -->
+                <script>
+                  (function() {{
+                    function scrollAuthTop() {{
+                      try {{
+                        var pd = window.parent.document;
+                        var targets = [
+                          window.parent,
+                          pd.documentElement,
+                          pd.body,
+                          pd.querySelector('[data-testid="stAppViewContainer"]'),
+                          pd.querySelector('section[data-testid="stMain"]'),
+                          pd.querySelector('[data-testid="stMain"]')
+                        ];
+                        for (var i = 0; i < targets.length; i++) {{
+                          var el = targets[i];
+                          if (!el) continue;
+                          if (typeof el.scrollTo === 'function') {{
+                            el.scrollTo({{ top: 0, behavior: 'smooth' }});
+                          }}
+                          if (typeof el.scrollTop === 'number') {{
+                            el.scrollTop = 0;
+                          }}
+                        }}
+                        var card = pd.querySelector('.rl-auth-card-marker');
+                        if (card) {{
+                          var box = card.closest('[data-testid="stVerticalBlockBorderWrapper"]') || card.parentElement;
+                          if (box && typeof box.scrollIntoView === 'function') {{
+                            box.scrollIntoView({{ behavior: 'smooth', block: 'start' }});
+                          }}
+                        }}
+                      }} catch (e) {{}}
+                    }}
+                    scrollAuthTop();
+                    setTimeout(scrollAuthTop, 60);
+                  }})();
+                </script>""",
+                height=0,
+            )
+        except Exception:
+            pass
 
     # ----------------------------------------------------
     # FOOTER
