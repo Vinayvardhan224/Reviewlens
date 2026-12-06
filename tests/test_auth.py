@@ -391,6 +391,11 @@ class TestAuthModule(unittest.TestCase):
         self.assertIsNotNone(curr.get("email_verified_at"))
         self.assertEqual(curr["saved_comparisons"], ["PROD-001"])
         self.assertNotIn(raw_pw, repr(dict(st.session_state)))
+        from modules import audit_logger
+        if audit_logger.AUDIT_LOG_PATH.exists():
+            recent_log = audit_logger.AUDIT_LOG_PATH.read_text(encoding="utf-8")[-8192:]
+            self.assertNotIn(raw_pw, recent_log)
+            self.assertNotIn(sent_codes[-1][1], recent_log)
         rec = _load_user_db().get(unique_email)
         self.assertIsNotNone(rec)
         self.assertTrue(rec.get("email_verified"))
@@ -520,6 +525,78 @@ class TestAuthModule(unittest.TestCase):
         btn_labels = [c[0][0] for c in mock_btn.call_args_list if c[0]]
         self.assertIn("Sign in", btn_labels)
         self.assertIn("Create account", btn_labels)
+
+    def test_smtp_failure_hides_raw_error_and_logs_without_secrets_or_passwords(self):
+        """Mocked SMTP failure during sign-up shows friendly message, creates no account, and never logs password/SMTP error."""
+        import tempfile
+        from pathlib import Path
+        import streamlit as st
+        from modules import audit_logger
+
+        unique_email = f"smtpfail_{secrets.token_hex(4)}@testdomain.com"
+        raw_pw = "UltraSecretPW!88"
+        raw_smtp_secret = "AUTH_FAIL_SECRET_SMTP_TOKEN_999"
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp_log = Path(tmpdir) / "auth_events.jsonl"
+            with mock.patch.object(audit_logger, "AUDIT_LOG_PATH", tmp_log), \
+                 mock.patch("modules.auth.is_smtp_configured", return_value=True), \
+                 mock.patch("modules.otp_email.is_smtp_configured", return_value=True), \
+                 mock.patch("modules.auth.is_demo_mode_enabled", return_value=False), \
+                 mock.patch("modules.otp_email.is_demo_mode_enabled", return_value=False), \
+                 mock.patch("modules.otp_email.get_secret", side_effect=lambda k, d="": {
+                     "SMTP_HOST": "smtp.gmail.com",
+                     "SMTP_PORT": "465",
+                     "SMTP_USER": "sender@gmail.com",
+                     "SMTP_APP_PASSWORD": "abcdefghijklmnop",
+                 }.get(k, d)), \
+                 mock.patch("modules.otp_email.smtplib.SMTP_SSL", side_effect=OSError(raw_smtp_secret)), \
+                 mock.patch("modules.otp_email.smtplib.SMTP", side_effect=OSError(raw_smtp_secret)):
+                res = register_user("SMTP Fail", unique_email, raw_pw, raw_pw)
+
+            self.assertFalse(res["success"])
+            self.assertFalse(res.get("requires_verification", False))
+            self.assertNotIn(raw_smtp_secret, res["message"])
+            self.assertNotIn("Traceback", res["message"])
+            self.assertNotIn("pending_registration", st.session_state)
+            self.assertIsNone(_load_user_db().get(unique_email))
+            self.assertFalse(get_current_user()["authenticated"])
+            if tmp_log.exists():
+                log_text = tmp_log.read_text(encoding="utf-8")
+                self.assertNotIn(raw_pw, log_text)
+                self.assertNotIn(raw_smtp_secret, log_text)
+                self.assertNotIn(unique_email, log_text)
+
+    def test_signup_ui_screen_masked_email_resend_and_wrong_email_go_back(self):
+        """AppTest verifies Step B sign-up screen shows masked email prompt, resend, and Wrong email? Go back clears state."""
+        from pathlib import Path
+        from streamlit.testing.v1 import AppTest
+
+        app_path = str(Path(__file__).resolve().parent.parent / "app.py")
+        at = AppTest.from_file(app_path, default_timeout=45)
+        at.session_state["intro_done"] = True
+        at.session_state["auth_mode"] = "signup"
+        at.session_state["pending_registration"] = {
+            "name": "UI Tester",
+            "email": "uicheck@example.com",
+            "salt": "00" * 16,
+            "password_hash": "hashval",
+        }
+        at.run()
+
+        self.assertEqual(len(at.exception), 0)
+        md_all = " ".join(m.value for m in at.markdown)
+        self.assertIn("Enter the 6-digit code sent to", md_all)
+        self.assertIn("ui***@example.com", md_all)
+        btn_keys = [b.key for b in at.button]
+        self.assertIn("btn_verify_registration", btn_keys)
+        self.assertIn("btn_reg_back_edit", btn_keys)
+
+        # Click "Wrong email? Go back" -> clears pending_registration
+        next(b for b in at.button if b.key == "btn_reg_back_edit").click()
+        at.run()
+        self.assertEqual(len(at.exception), 0)
+        self.assertNotIn("pending_registration", at.session_state)
 
 
 if __name__ == "__main__":

@@ -1200,8 +1200,10 @@ def render_auth_interface(on_navigate_home=None) -> None:
                 else:
                     st.caption(f"Enter the 6-digit code sent to **{_mask_email(str(user.get('identifier', '')))}**")
                     up_code = st.text_input("Verification Code", max_chars=6, placeholder="e.g. 123456", key="profile_verify_otp_code")
-                    if is_demo_mode_enabled():
-                        st.caption("🧪 **DEMO MODE ACTIVE:** Sandbox verification code `123456` accepted for verification.")
+                    if is_demo_mode_enabled() and str(user.get("identifier", "")).strip().lower() in [acc.lower() for acc in DEMO_ACCOUNTS]:
+                        st.caption("🧪 **DEMO MODE ACTIVE:** Demo account verification accepts sandbox code `123456`.")
+                    elif is_demo_mode_enabled():
+                        st.caption("ℹ️ Demo sandbox code `123456` applies to new sign-ups only; enter the code sent to your email.")
                     uc1, uc2, uc3 = st.columns([1.3, 1, 0.8])
                     with uc1:
                         if st.button("Confirm Code", key="btn_profile_confirm_verify", type="primary", use_container_width=True):
@@ -1619,18 +1621,11 @@ def render_auth_interface(on_navigate_home=None) -> None:
                     st.caption("🔒 Passwords are cryptographically salted and hashed via PBKDF2 (600,000 rounds).")
 
                     if st.button("Create Account →", key="btn_submit_signup", type="primary", use_container_width=True):
-                        with st.spinner("Creating your secure account..."):
+                        with st.spinner("Sending verification code..."):
                             res = register_user(signup_name, signup_email, signup_pw, signup_confirm)
-                            if res.get("requires_verification"):
+                            if res.get("requires_verification") and res.get("success"):
                                 st.toast("Verification code dispatched to your email!", icon="✉️")
                                 st.rerun()
-                            elif res["success"]:
-                                st.toast(res["message"], icon="🎉")
-                                if on_navigate_home:
-                                    on_navigate_home()
-                                else:
-                                    st.session_state["pending_nav"] = "🏠 Home / Discovery"
-                                    st.rerun()
                             else:
                                 st.error(f"⚠️ {res['message']}")
 
@@ -1679,7 +1674,7 @@ def render_auth_interface(on_navigate_home=None) -> None:
                                     st.success("New verification code dispatched.")
                                     st.rerun()
                                 else:
-                                    st.error("Could not send verification email right now. Please try again later.")
+                                    st.error(s_res.get("message") or "Could not send verification email right now. Please try again later.")
 
                     if st.button("Wrong email? Go back", key="btn_reg_back_edit", use_container_width=True):
                         st.session_state.pop("pending_registration", None)

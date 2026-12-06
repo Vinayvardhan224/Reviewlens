@@ -2375,7 +2375,13 @@ def _render_active_view() -> None:
             except Exception:
                 spacy_ver = "Not installed (fallback keyword-taxonomy active)"
 
+            from modules.otp_email import is_smtp_configured
             _storage_status = get_storage_backend_status()
+            _email_otp_status = (
+                "Configured (Gmail SMTP required for new sign-ups)"
+                if is_smtp_configured()
+                else ("Demo sandbox (`123456` for new sign-ups)" if is_demo_mode_enabled() else "Not configured (new email sign-ups disabled)")
+            )
             st.markdown(textwrap.dedent(f"""
             - **Python Runtime**: `{platform.python_version()}` ({platform.system()} {platform.machine()})
             - **Streamlit**: `{st.__version__}`
@@ -2384,6 +2390,7 @@ def _render_active_view() -> None:
             - **spaCy**: `{spacy_ver}`
             - **Users DB (`data/users.json`)**: `{'✅ Present' if Path('data/users.json').exists() else '❌ Missing'}`
             - **Storage**: {_storage_status['mode']}
+            - **Email Verification (OTP)**: {_email_otp_status}
             - **SST-2 Benchmark (`data/public_sst2_benchmark.csv`)**: `{'✅ Present' if Path('data/public_sst2_benchmark.csv').exists() else '❌ Missing'}`
             - **ML Spam Model (`models/fake_review_model.joblib`)**: `{'✅ Present' if Path('models/fake_review_model.joblib').exists() else '❌ Missing'}`
             - **Auth Rate Limit Cache (`data/otp_rate_limits.json`)**: `{'✅ Present' if Path('data/otp_rate_limits.json').exists() else 'ℹ️ Empty/New'}`
