@@ -65,6 +65,11 @@ class TestGoogleOAuthUX(unittest.TestCase):
             at.button(key="btn_goto_signup").click().run()
             self.assertIn("btn_submit_signup", [b.key for b in at.button])
 
+            # Forgot password & OTP screen remains accessible in app mode
+            at.button(key="btn_goto_login").click().run()
+            at.button(key="btn_toggle_forgot").click().run()
+            self.assertIn("btn_submit_forgot", [b.key for b in at.button])
+
         # Case 2: ?embed=true only (exposed by Streamlit via st.context.is_embedded)
         with self.subTest(context="embed=true"):
             at = AppTest.from_file(APP_PATH, default_timeout=45)
