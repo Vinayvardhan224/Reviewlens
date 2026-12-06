@@ -136,7 +136,7 @@ All tables below are generated automatically from `results/*.json` and benchmark
 
 ## 🧪 Automated Test Suite
 
-<!-- TEST_COUNT_START -->**281 automated unit tests** across **46 test modules**<!-- TEST_COUNT_END --> covering data validation, all 18 Streamlit views across guest & signed-in roles (`AppTest`), auth flows, OTP limits, intro overlay, NLP regressions, ABSA, comparison rules, API endpoints, PDF export, and deployment checks.
+<!-- TEST_COUNT_START -->**282 automated unit tests** across **46 test modules**<!-- TEST_COUNT_END --> covering data validation, all 18 Streamlit views across guest & signed-in roles (`AppTest`), auth flows, OTP limits, intro overlay, NLP regressions, ABSA, comparison rules, API endpoints, PDF export, and deployment checks.
 
 ```bash
 python -m unittest discover tests
@@ -203,7 +203,7 @@ Entrypoint: `streamlit_app.py` (delegates cleanly to `app.py`). Configure Email 
 7. **Fake-Review Domain Shift**: The ExtraTrees spam classifier (`90.42%` test accuracy on Ott et al.) was trained on Chicago hotel reviews, so electronics spam relies additionally on heuristic checks.
 8. **Temporary Storage Without Supabase**: Accounts (`data/users.json`) and saved analyses (`data/saved_analyses.json`) persist across Streamlit Cloud restarts only when `SUPABASE_URL` and `SUPABASE_SERVICE_KEY` are configured (see [DEPLOY.md](DEPLOY.md)); otherwise free hosting resets container disk files on restart.
 9. **APK Requires Internet**: The Android APK is a Capacitor web wrapper pointing to the live Streamlit Cloud app and requires active internet connectivity.
-10. **Google Sign-In Restriction in APK**: Google OAuth blocks embedded Android WebViews (`disallowed_useragent`); use Email/Password, Email OTP, or Guest login inside the APK, or use the PWA/browser for Google Sign-In.
+10. **Google Sign-In Restriction in Installed App**: Google OAuth blocks embedded WebViews and iframes (`disallowed_useragent`). Inside the installed app use email or Guest; Google sign-in works in the browser version.
 
 ---
 

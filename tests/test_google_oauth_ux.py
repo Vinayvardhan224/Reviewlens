@@ -19,6 +19,21 @@ class TestGoogleOAuthUX(unittest.TestCase):
         os.environ["TESTING"] = "1"
         os.environ["REVIEWLENS_DEMO_MODE"] = "0"
 
+    def test_normal_browser_tab_keeps_google_signin_enabled(self):
+        at = AppTest.from_file(APP_PATH, default_timeout=45)
+        at.session_state["intro_done"] = True
+        fake_ctx = mock.MagicMock(is_embedded=False)
+        with mock.patch("modules.auth.st.context", fake_ctx), \
+             mock.patch("modules.auth._get_native_oidc_provider", return_value="google"), \
+             mock.patch("modules.auth.st.login", mock.MagicMock(), create=True):
+            at.run()
+
+        self.assertEqual(len(at.exception), 0)
+        labels = [b.label for b in at.button]
+        self.assertIn("Continue with Google", labels)
+        self.assertNotIn("Google (browser only)", labels)
+        self.assertIn("btn_login_google_native", [b.key for b in at.button])
+
     def test_embedded_app_replaces_google_button_with_browser_link(self):
         # Case 1: ?app=1 query parameter (PWA / Android APK WebView wrapper)
         with self.subTest(context="app=1"):
@@ -28,30 +43,46 @@ class TestGoogleOAuthUX(unittest.TestCase):
             at.run()
 
             self.assertEqual(len(at.exception), 0)
-            captions = " ".join(c.value for c in at.caption)
-            self.assertIn("Google sign-in opens in your browser", captions)
+            self.assertEqual(len(at.warning), 0)
+            self.assertEqual(len(at.error), 0)
+            labels = [b.label for b in at.button]
+            self.assertIn("Google (browser only)", labels)
             btn_keys = [b.key for b in at.button]
             self.assertNotIn("btn_login_google_native", btn_keys)
-            self.assertNotIn("btn_login_google", btn_keys)
             self.assertIn("btn_submit_signin", btn_keys)
             self.assertIn("btn_auth_guest_preview", btn_keys)
+            self.assertIn("btn_goto_signup", btn_keys)
 
-        # Case 2: ?embed=true (exposed by Streamlit via st.context.is_embedded)
+            # Tap Google (browser only) -> calm note without red/yellow alert box
+            at.button(key="btn_login_google_embedded").click().run()
+            self.assertEqual(len(at.warning), 0)
+            self.assertEqual(len(at.error), 0)
+            md_text = " ".join(m.value for m in at.markdown)
+            self.assertIn("Google doesn't allow sign-in inside installed apps.", md_text)
+            self.assertNotIn("Open in Browser for Google Sign-In", md_text)
+
+            # Sign-up screen remains accessible in app mode
+            at.button(key="btn_goto_signup").click().run()
+            self.assertIn("btn_submit_signup", [b.key for b in at.button])
+
+        # Case 2: ?embed=true only (exposed by Streamlit via st.context.is_embedded)
         with self.subTest(context="embed=true"):
             at = AppTest.from_file(APP_PATH, default_timeout=45)
             at.session_state["intro_done"] = True
             fake_ctx = mock.MagicMock(is_embedded=True)
             with mock.patch("modules.auth.st.context", fake_ctx):
                 at.run()
+                self.assertEqual(len(at.exception), 0)
+                labels = [b.label for b in at.button]
+                self.assertIn("Google (browser only)", labels)
+                at.button(key="btn_login_google_embedded").click().run()
 
-            self.assertEqual(len(at.exception), 0)
-            captions = " ".join(c.value for c in at.caption)
-            self.assertIn("Google sign-in opens in your browser", captions)
-            btn_keys = [b.key for b in at.button]
-            self.assertNotIn("btn_login_google_native", btn_keys)
-            self.assertNotIn("btn_login_google", btn_keys)
-            self.assertIn("btn_submit_signin", btn_keys)
-            self.assertIn("btn_auth_guest_preview", btn_keys)
+            self.assertEqual(len(at.warning), 0)
+            self.assertEqual(len(at.error), 0)
+            md_text = " ".join(m.value for m in at.markdown)
+            self.assertIn("Google doesn't allow sign-in inside installed apps.", md_text)
+            self.assertIn("btn_submit_signin", [b.key for b in at.button])
+            self.assertIn("btn_auth_guest_preview", [b.key for b in at.button])
 
     def test_unconfigured_or_missing_st_login_shows_friendly_unavailable_message(self):
         secret_leak = "GOCSPX-DO_NOT_LEAK_THIS_SECRET"

@@ -77,7 +77,7 @@ ReviewLens already implements native Streamlit OIDC (`st.login` / `st.user` / `s
    server_metadata_url = "https://accounts.google.com/.well-known/openid-configuration"
    client_kwargs = { prompt = "select_account" }
    ```
-   *(If the consent screen is in **Testing** mode, add allowed Gmail addresses under **Test users**, or publish the app. Inside the embedded PWA iframe / Android APK, Google Sign-In prompts users to open the direct browser link.)*
+   *(If the consent screen is in **Testing** mode, add allowed Gmail addresses under **Test users**, or publish the app. Inside the installed app use email or Guest; Google sign-in works in the browser version.)*
 
 ### Permanent Accounts & Saved Analyses (Optional Supabase)
 

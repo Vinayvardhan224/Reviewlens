@@ -637,7 +637,7 @@ def _is_embedded_google_blocked() -> bool:
             if raw_emb is not None and str(raw_emb).strip().lower() in ("1", "true", "yes"):
                 return True
         ctx = getattr(st, "context", None)
-        return bool(ctx is not None and getattr(ctx, "is_embedded", False))
+        return bool(ctx is not None and getattr(ctx, "is_embedded", False) is True)
     except Exception:
         return False
 
@@ -645,8 +645,7 @@ def _is_embedded_google_blocked() -> bool:
 def _trigger_native_google_login() -> bool:
     """Invoke st.login for Google OIDC safely, guarding embedded contexts and configuration errors."""
     if _is_embedded_google_blocked():
-        st.session_state["rl_google_embed_warning"] = True
-        st.session_state["auth_mode"] = "google"
+        st.session_state["rl_google_browser_note"] = True
         return False
     provider = _get_native_oidc_provider()
     if provider is None or not hasattr(st, "login"):
@@ -1401,10 +1400,17 @@ def render_auth_interface(on_navigate_home=None) -> None:
                 # "or" divider between Sign In and Google/Guest
                 _render_html('<div class="rl-divider"><span>or</span></div>')
 
-                # Ghost Continue with Google (in-browser OIDC, or external browser link inside PWA/APK)
+                # Google Sign-In (native OIDC in browser, calm secondary notice inside PWA/APK/embed)
                 if _is_embedded_google_blocked():
-                    st.caption("Google sign-in opens in your browser")
-                    st.link_button("Continue with Google ↗", get_app_url(), use_container_width=True)
+                    if st.button("Google (browser only)", key="btn_login_google_embedded", type="secondary", use_container_width=True):
+                        st.session_state["rl_google_browser_note"] = True
+                    if st.session_state.get("rl_google_browser_note"):
+                        _render_html(
+                            '<div style="font-size: 0.8rem; color: var(--muted); line-height: 1.45; margin: 0.35rem 0 0.45rem 0;">'
+                            "Google doesn't allow sign-in inside installed apps. Use email or Guest here, or open ReviewLens in your browser to use Google."
+                            "</div>"
+                        )
+                        st.link_button("Open in browser", get_app_url(), type="secondary")
                 elif hasattr(st, "login") and _get_native_oidc_provider() is not None:
                     if st.button("Continue with Google", key="btn_login_google_native", use_container_width=True):
                         _trigger_native_google_login()
@@ -1793,8 +1799,13 @@ def render_auth_interface(on_navigate_home=None) -> None:
                 """)
 
                 if _is_embedded_google_blocked():
-                    st.caption("Google sign-in opens in your browser")
-                    st.link_button("Continue with Google ↗", get_app_url(), type="primary", use_container_width=True)
+                    st.button("Google (browser only)", key="btn_google_embedded_mode", type="secondary", use_container_width=True)
+                    _render_html(
+                        '<div style="font-size: 0.85rem; color: var(--muted); line-height: 1.5; margin: 0.5rem 0 0.65rem 0; text-align: center;">'
+                        "Google doesn't allow sign-in inside installed apps. Use email or Guest here, or open ReviewLens in your browser to use Google."
+                        "</div>"
+                    )
+                    st.link_button("Open in browser", get_app_url(), type="secondary")
                 elif not hasattr(st, "login") or not is_google_oauth_configured() or _get_native_oidc_provider() is None:
                     st.warning("Google sign-in is not available on this server")
                     if is_demo_mode_enabled():
