@@ -147,9 +147,7 @@ export const CatalogView: React.FC<Props> = ({
         cur.count += 1;
       }
     }
-    return Array.from(map.values())
-      .sort((a, b) => b.maxRating - a.maxRating)
-      .slice(0, 10);
+    return Array.from(map.values()).sort((a, b) => a.brand.localeCompare(b.brand));
   }, [products]);
 
   const visibleProducts = useMemo(() => {
@@ -242,7 +240,7 @@ export const CatalogView: React.FC<Props> = ({
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search top brands (Bose, Apple, Samsung, Anker, Sony, Logitech...) or product..."
+              placeholder="Search companies (Sony, Bose, Apple, Samsung, Ring, Logitech, NETGEAR...) or product..."
               className="w-full pl-9 pr-3 py-1.5 text-xs rounded-md input-editorial focus:outline-none focus:ring-2 focus:ring-[#C2410C]"
             />
           </div>
@@ -276,7 +274,7 @@ export const CatalogView: React.FC<Props> = ({
         {topBrands.length > 1 && (
           <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-[var(--border)]">
             <span className="text-[11px] font-mono-tech text-[var(--text-muted)] mr-1">
-              Top Brands:
+              Companies ({topBrands.length}):
             </span>
             <button
               type="button"
