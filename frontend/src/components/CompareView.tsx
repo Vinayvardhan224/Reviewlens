@@ -1,0 +1,422 @@
+import React, { useEffect, useMemo, useState } from "react";
+import { motion } from "framer-motion";
+import {
+  AlertCircle,
+  BookmarkCheck,
+  BookmarkPlus,
+  CheckCircle2,
+  Package,
+  Plus,
+  Scale,
+  Trophy,
+  X,
+} from "lucide-react";
+import { compareProducts, fetchProducts } from "../api";
+import type { CompareResponse, ProductSummary, SavedInsightItem } from "../types";
+
+interface Props {
+  compareIds: string[];
+  onSetCompareIds: (ids: string[]) => void;
+  onSaveInsight?: (item: SavedInsightItem) => void;
+  onToast?: (msg: string) => void;
+}
+
+const CompareThumb: React.FC<{ src?: string; brand?: string }> = ({ src, brand }) => {
+  const [broken, setBroken] = useState(false);
+  if (!src || broken) {
+    return (
+      <div className="w-11 h-11 rounded-md border border-[var(--border)] surface-well flex items-center justify-center shrink-0">
+        <Package className="w-4 h-4 text-[#C2410C]" />
+      </div>
+    );
+  }
+  return (
+    <div className="w-11 h-11 rounded-md border border-[var(--border)] bg-white p-1 flex items-center justify-center shrink-0 overflow-hidden">
+      <img
+        src={src}
+        alt={brand || "Product"}
+        onError={() => setBroken(true)}
+        className="w-full h-full object-contain"
+      />
+    </div>
+  );
+};
+
+export const CompareView: React.FC<Props> = ({
+  compareIds,
+  onSetCompareIds,
+  onSaveInsight,
+  onToast,
+}) => {
+  const [allProducts, setAllProducts] = useState<ProductSummary[]>([]);
+  const [catFilter, setCatFilter] = useState("All");
+  const [showThird, setShowThird] = useState(false);
+  const [result, setResult] = useState<CompareResponse | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [savedNotice, setSavedNotice] = useState(false);
+
+  useEffect(() => {
+    fetchProducts({ sort_by: "reviews" }).then((res) => {
+      setAllProducts(res.items);
+      if (compareIds.length < 2 && res.items.length >= 2) {
+        const byCat: Record<string, ProductSummary[]> = {};
+        for (const p of res.items) {
+          byCat[p.category] = byCat[p.category] || [];
+          byCat[p.category].push(p);
+        }
+        const preferred = ["Audio & Headphones", "Tablets, E-Readers & TV", "Smart Home & Cameras"];
+        const pairGroup =
+          preferred.map((c) => byCat[c]).find((g) => g && g.length >= 2) ||
+          Object.values(byCat).find((g) => g.length >= 2);
+        if (pairGroup) {
+          onSetCompareIds([pairGroup[0].product_id, pairGroup[1].product_id]);
+        }
+      }
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    if (compareIds.length >= 3) setShowThird(true);
+  }, [compareIds.length]);
+
+  useEffect(() => {
+    if (compareIds.length < 2) {
+      setResult(null);
+      return;
+    }
+    setLoading(true);
+    setError(null);
+    setSavedNotice(false);
+    compareProducts(compareIds)
+      .then((res) => setResult(res))
+      .catch((e) => setError(e?.message || "Comparison failed."))
+      .finally(() => setLoading(false));
+  }, [compareIds]);
+
+  const categories = useMemo(
+    () => [
+      "All",
+      "Audio & Headphones",
+      "Tablets, E-Readers & TV",
+      "Smart Home & Cameras",
+      "Storage & Peripherals",
+      "Charging & Cables",
+    ],
+    []
+  );
+
+  const selectableProducts = useMemo(() => {
+    if (catFilter === "All") return allProducts;
+    return allProducts.filter((p) => p.category === catFilter);
+  }, [allProducts, catFilter]);
+
+  const handleCategoryAutoPair = (cat: string) => {
+    setCatFilter(cat);
+    if (cat !== "All") {
+      const matches = allProducts.filter((p) => p.category === cat);
+      if (matches.length >= 2) {
+        onSetCompareIds([matches[0].product_id, matches[1].product_id]);
+      }
+    }
+  };
+
+  const handleSelectChange = (slotIdx: number, newId: string) => {
+    const next = [...compareIds];
+    next[slotIdx] = newId;
+    onSetCompareIds(Array.from(new Set(next.filter(Boolean))));
+  };
+
+  const removeSlot = (slotIdx: number) => {
+    const next = compareIds.filter((_, idx) => idx !== slotIdx);
+    onSetCompareIds(next);
+    setShowThird(false);
+  };
+
+  const slotCount = showThird || compareIds.length >= 3 ? 3 : 2;
+  const maxBuyScore = Math.max(
+    ...(result?.leaderboard?.map((l) => Math.max(l.composite_score, 1)) || [100]),
+    100
+  );
+
+  return (
+    <div className="space-y-5">
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-3">
+        <div>
+          <div className="text-xs font-mono-tech uppercase tracking-wider text-[#C2410C] dark:text-[#F59E0B] font-semibold">
+            03 // Side-by-Side Product Comparison
+          </div>
+          <h1 className="font-serif-editorial text-2xl md:text-3xl tracking-tight mt-0.5">
+            Head-to-Head Product Showdown
+          </h1>
+          <p className="text-sm text-[var(--text-secondary)] mt-1">
+            Compare 2 or 3 products in the same category across verified buyer satisfaction, durability, and feature winners.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          {slotCount === 2 && (
+            <button
+              type="button"
+              onClick={() => setShowThird(true)}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold border border-[var(--border)] surface-well hover:border-[#C2410C] cursor-pointer"
+            >
+              <Plus className="w-3.5 h-3.5 text-[#C2410C]" />
+              Add 3rd Product
+            </button>
+          )}
+          {result && result.valid && onSaveInsight && (
+            <button
+              type="button"
+              onClick={() => {
+                onSaveInsight({
+                  id: `cmp_${Date.now()}`,
+                  kind: "compare",
+                  title: result.products.map((p) => p.brand || p.title.slice(0, 18)).join(" vs "),
+                  subtitle: result.verdict || "Saved product comparison",
+                  savedAt: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+                  payload: { productIds: compareIds },
+                });
+                setSavedNotice(true);
+                onToast?.("Saved comparison to bookmarks");
+              }}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold border border-[var(--border)] bg-[var(--surface)] hover:border-[#C2410C] cursor-pointer"
+            >
+              {savedNotice ? (
+                <>
+                  <BookmarkCheck className="w-3.5 h-3.5 text-emerald-600" />
+                  Saved
+                </>
+              ) : (
+                <>
+                  <BookmarkPlus className="w-3.5 h-3.5 text-[#C2410C]" />
+                  Save Matchup
+                </>
+              )}
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Category Quick Filter + 2-or-3 Product Selectors */}
+      <div className="card-editorial p-4 space-y-3">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="text-[11px] font-mono-tech text-[var(--text-muted)] mr-1">
+            Category:
+          </span>
+          {categories.map((c) => (
+            <button
+              key={c}
+              type="button"
+              onClick={() => handleCategoryAutoPair(c)}
+              className={`px-2.5 py-1 rounded-md text-[11px] font-medium border cursor-pointer transition-colors ${
+                catFilter === c
+                  ? "bg-[#C2410C] text-[#FAF8F3] border-[#C2410C]"
+                  : "border-[var(--border)] surface-well hover:border-[#C2410C]"
+              }`}
+            >
+              {c}
+            </button>
+          ))}
+        </div>
+
+        <div className={`grid grid-cols-1 ${slotCount === 3 ? "md:grid-cols-3" : "md:grid-cols-2"} gap-3`}>
+          {Array.from({ length: slotCount }).map((_, slot) => (
+            <div key={slot} className="text-xs font-medium space-y-1">
+              <div className="flex items-center justify-between text-[var(--text-muted)]">
+                <span>Product {slot + 1}</span>
+                {slot === 2 && (
+                  <button
+                    type="button"
+                    onClick={() => removeSlot(2)}
+                    className="inline-flex items-center gap-0.5 text-[11px] text-[#C2410C] hover:underline cursor-pointer"
+                  >
+                    <X className="w-3 h-3" />
+                    Remove
+                  </button>
+                )}
+              </div>
+              <select
+                value={compareIds[slot] || ""}
+                onChange={(e) => handleSelectChange(slot, e.target.value)}
+                className="w-full rounded-md input-editorial px-3 py-2 text-xs"
+              >
+                <option value="">Choose a product...</option>
+                {selectableProducts.map((p) => (
+                  <option key={p.product_id} value={p.product_id}>
+                    [{p.category}] {p.brand ? `${p.brand} — ` : ""}{p.title.slice(0, 56)} ({p.review_count} revs)
+                  </option>
+                ))}
+              </select>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {error && (
+        <div className="p-3 rounded-lg border border-red-200 bg-red-50 text-red-700 text-xs dark:bg-red-950/30 dark:border-red-900 dark:text-red-300">
+          {error}
+        </div>
+      )}
+
+      {loading && (
+        <div className="card-editorial p-6 h-40 animate-pulse surface-well" />
+      )}
+
+      {result && !result.valid && (
+        <div className="p-4 rounded-lg border border-amber-300 bg-amber-50 dark:bg-amber-950/30 dark:border-amber-800 flex gap-3 items-start text-xs text-amber-900 dark:text-amber-200">
+          <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+          <div>
+            <div className="font-semibold">Same-Category Rule</div>
+            <div>{result.reason}</div>
+          </div>
+        </div>
+      )}
+
+      {result && result.valid && (
+        <div className="space-y-4">
+          {/* Deep Carbon Winner Banner + 2/3-Column Leaderboard */}
+          <div className="card-carbon p-5 space-y-4">
+            <div className="flex items-start gap-3">
+              {result.winner_id ? (
+                <Trophy className="w-5 h-5 text-[#F59E0B] shrink-0 mt-0.5" />
+              ) : (
+                <Scale className="w-5 h-5 text-[#D6CEC0] shrink-0 mt-0.5" />
+              )}
+              <div>
+                <div className="text-[11px] font-mono-tech uppercase text-[#F59E0B] font-semibold">
+                  Comparison Verdict
+                </div>
+                <div className="text-sm sm:text-base font-bold text-[#FAF8F3] mt-0.5">
+                  {result.verdict}
+                </div>
+              </div>
+            </div>
+
+            {result.leaderboard && (
+              <div
+                className={`grid grid-cols-1 ${
+                  result.leaderboard.length >= 3 ? "md:grid-cols-3" : "md:grid-cols-2"
+                } gap-3 pt-2 border-t border-white/10`}
+              >
+                {result.leaderboard.map((lb, idx) => {
+                  const matchedProd = result.products.find((p) => p.product_id === lb.product_id);
+                  const isWinner = result.winner_id === lb.product_id;
+                  const pct = Math.min(Math.max((lb.composite_score / maxBuyScore) * 100, 8), 100);
+                  return (
+                    <div
+                      key={lb.product_id}
+                      className={`p-3 rounded-lg border ${
+                        isWinner
+                          ? "bg-white/10 border-[#C2410C]"
+                          : "bg-white/5 border-white/10"
+                      } space-y-2`}
+                    >
+                      <div className="flex items-center gap-3">
+                        <CompareThumb src={matchedProd?.image_url} brand={matchedProd?.brand} />
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-[11px] font-mono-tech text-[#F59E0B] uppercase truncate">
+                              {matchedProd?.brand || `Option ${idx + 1}`} {isWinner ? "· WINNER" : ""}
+                            </span>
+                            <span className="font-mono-tech text-xs font-bold text-[#FAF8F3] shrink-0">
+                              Buy Score {lb.composite_score}
+                            </span>
+                          </div>
+                          <div className="text-xs font-semibold text-[#FAF8F3] truncate mt-0.5">
+                            {lb.title}
+                          </div>
+                        </div>
+                      </div>
+                      <div className="h-2 rounded-full bg-white/10 overflow-hidden">
+                        <motion.div
+                          initial={{ width: 0 }}
+                          animate={{ width: `${pct}%` }}
+                          transition={{ duration: 0.45 }}
+                          className={`h-full rounded-full ${isWinner ? "bg-[#C2410C]" : "bg-[#B45309]"}`}
+                        />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          {/* Detailed Feature Matrix with Visual Mini Bars */}
+          <div className="card-editorial overflow-x-auto">
+            <table className="w-full text-left text-xs border-collapse">
+              <thead>
+                <tr className="border-b border-[var(--border)] surface-well">
+                  <th className="p-3 font-semibold">Feature</th>
+                  {result.products.map((p) => (
+                    <th key={p.product_id} className="p-3 font-semibold min-w-44">
+                      {p.brand ? `${p.brand} — ` : ""}{p.title.slice(0, 40)}
+                    </th>
+                  ))}
+                  <th className="p-3 font-semibold">Category Winner</th>
+                </tr>
+              </thead>
+              <tbody>
+                {result.aspect_matrix?.map((row) => (
+                  <tr
+                    key={row.aspect}
+                    className="border-b border-[var(--border)] last:border-0"
+                  >
+                    <td className="p-3 font-semibold">{row.aspect}</td>
+                    {result.products.map((p) => {
+                      const sc = row.scores[p.product_id];
+                      const isWin = row.winner_id === p.product_id;
+                      const barPct = sc && sc.nss !== null ? Math.min(Math.max(Math.abs(sc.nss), 6), 100) : 0;
+                      return (
+                        <td key={p.product_id} className="p-3 font-mono-tech">
+                          {sc && sc.nss !== null ? (
+                            <div className="space-y-1 max-w-44">
+                              <span
+                                className={`inline-flex items-center gap-1 ${
+                                  isWin ? "text-emerald-700 dark:text-emerald-400 font-bold" : ""
+                                }`}
+                              >
+                                {isWin && <CheckCircle2 className="w-3.5 h-3.5" />}
+                                {sc.nss >= 0 ? "+" : ""}
+                                {sc.nss} NSS ({sc.mentions})
+                              </span>
+                              <div className="h-1.5 rounded-full bg-stone-200 dark:bg-stone-800 overflow-hidden">
+                                <div
+                                  className={`h-full rounded-full ${
+                                    sc.nss >= 0 ? (isWin ? "bg-emerald-600" : "bg-[#C2410C]") : "bg-red-600"
+                                  }`}
+                                  style={{ width: `${barPct}%` }}
+                                />
+                              </div>
+                            </div>
+                          ) : (
+                            <span className="text-[var(--text-muted)]">No evidence (0)</span>
+                          )}
+                        </td>
+                      );
+                    })}
+                    <td className="p-3 text-xs">
+                      {row.insufficient_evidence ? (
+                        <span className="text-[var(--text-muted)]">Gated (&lt;3 mentions)</span>
+                      ) : row.winner_id ? (
+                        <span className="font-semibold text-[#C2410C] dark:text-[#F59E0B]">
+                          {result.products
+                            .find((x) => x.product_id === row.winner_id)
+                            ?.brand || result.products.find((x) => x.product_id === row.winner_id)?.title.slice(0, 24)}
+                        </span>
+                      ) : (
+                        <span className="text-[var(--text-muted)]">Tie</span>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};

@@ -1,0 +1,189 @@
+import unittest
+
+from unittest.mock import patch
+
+from fastapi.testclient import TestClient
+
+import api
+from modules.aspect_analysis import extract_aspects_from_sentence
+from reviewlens.v2_auth import (
+    v2_complete_forgot_password,
+    v2_guest_session,
+    v2_login,
+    v2_start_forgot_password,
+    v2_start_signup,
+    v2_verify_signup,
+)
+from reviewlens.v2_engine import analyze_deep, ask_product_semantic
+
+
+class TestReviewLensV2Engine(unittest.TestCase):
+    def test_analyze_deep_contrastive_and_perturbation(self):
+        text = "The battery life is great, but the camera autofocus is not good."
+        res = analyze_deep(text=text, rating=3.0, category="Smartphones")
+        self.assertIn("models", res)
+        self.assertGreaterEqual(len(res["models"]), 1)
+        self.assertGreaterEqual(len(res["clauses"]), 2)
+        self.assertGreater(len(res["dependency_graph"]["nodes"]), 0)
+        self.assertGreater(len(res["dependency_graph"]["arcs"]), 0)
+        self.assertIn("authenticity", res)
+        self.assertGreaterEqual(len(res["authenticity"]["stylometry"]), 5)
+
+        # Toggle word perturbation by disabling negative tokens
+        not_indices = [t["idx"] for t in res["tokens"] if t["text"].lower() in {"not", "good"}]
+        perturbed = analyze_deep(
+            text=text,
+            rating=3.0,
+            category="Smartphones",
+            disabled_indices=not_indices,
+        )
+        self.assertEqual(perturbed["disabled_count"], len(not_indices))
+
+    def test_sarcasm_rating_contradiction_alert(self):
+        res = analyze_deep(
+            text="Oh wonderful! Best purchase ever! Amazing product!",
+            rating=1.0,
+            category="Smartphones",
+        )
+        self.assertIsNotNone(res["rating_mismatch"])
+
+    def test_v2_api_health_and_analyze_endpoint(self):
+        client = TestClient(api.app)
+        ov = client.get("/api/v2/overview")
+        self.assertEqual(ov.status_code, 200)
+        resp = client.post(
+            "/api/v2/analyze-deep",
+            json={
+                "text": "Solid screen brightness, however speaker audio is muddy.",
+                "rating": 3.0,
+                "category": "Laptops",
+                "disabled_indices": [],
+            },
+        )
+        self.assertEqual(resp.status_code, 200)
+        body = resp.json()
+        self.assertIn("dependency_graph", body)
+        self.assertIn("authenticity", body)
+
+        guest = v2_guest_session()
+        self.assertTrue(guest["success"])
+        self.assertEqual(guest["user"]["auth_method"], "guest")
+
+    def test_v2_auth_otp_lifecycle_and_semantic_qa(self):
+        dispatched = []
+
+        def fake_send(email, code):
+            dispatched.append((email, code))
+            return True
+
+        res = v2_start_signup(
+            name="Test Member",
+            email="v2test_otp@example.com",
+            password="StrongPassword!123",
+            confirm_password="StrongPassword!123",
+            send_fn=fake_send,
+        )
+        if res.get("success"):
+            self.assertEqual(len(dispatched), 1)
+            wrong = v2_verify_signup("v2test_otp@example.com", "000000")
+            self.assertFalse(wrong["success"])
+        else:
+            # Already exists or cooldown from earlier run
+            self.assertIn("message", res)
+
+        # Verify MiniLM Semantic Q&A on top product if DB built
+        client = TestClient(api.app)
+        prods = client.get("/api/v2/products")
+        if prods.status_code == 200 and prods.json()["items"]:
+            pid = prods.json()["items"][0]["product_id"]
+            qa = ask_product_semantic(pid, "How is durability and charging speed?")
+            self.assertIn("matches", qa)
+            self.assertGreater(len(qa["matches"]), 0)
+
+    def test_v2_forgot_password_otp_flow(self):
+        self.assertFalse(v2_start_forgot_password("not-an-email")["success"])
+
+        fake_db = {
+            "reset.member@example.com": {
+                "name": "Reset Tester",
+                "salt": "00" * 16,
+                "password_hash": "00" * 32,
+                "iterations": 600000,
+                "tier": "Verified Member",
+                "email_verified": True,
+            }
+        }
+        sent = []
+
+        def fake_send(email, code):
+            sent.append((email, code))
+            return True
+
+        def fake_get(email):
+            return fake_db.get(email)
+
+        def fake_save(email, record):
+            fake_db[email] = dict(record)
+            return True
+
+        with (
+            patch("reviewlens.v2_auth._get_user_record", side_effect=fake_get),
+            patch("reviewlens.v2_auth._save_user_record", side_effect=fake_save),
+            patch("reviewlens.v2_auth.get_target_cooldown_remaining", return_value=0),
+            patch("reviewlens.v2_auth.check_and_record_dispatch", return_value=(True, "", 60)),
+            patch("reviewlens.v2_auth.clear_failed_attempts"),
+        ):
+            unknown = v2_start_forgot_password("missing.user@example.com", send_fn=fake_send)
+            self.assertTrue(unknown["success"])
+            self.assertEqual(len(sent), 0)
+
+            started = v2_start_forgot_password("reset.member@example.com", send_fn=fake_send)
+            self.assertTrue(started["success"])
+            self.assertEqual(len(sent), 1)
+            code = sent[0][1]
+
+            bad = v2_complete_forgot_password("reset.member@example.com", "000000", "NewPass!1234", "NewPass!1234")
+            self.assertFalse(bad["success"])
+
+            ok = v2_complete_forgot_password("reset.member@example.com", code, "NewPass!1234", "NewPass!1234")
+            self.assertTrue(ok["success"])
+
+            logged = v2_login("reset.member@example.com", "NewPass!1234")
+            self.assertTrue(logged["success"])
+
+        client = TestClient(api.app)
+        http_res = client.post("/api/v2/auth/forgot-password", json={"email": "nobody@example.com"})
+        self.assertEqual(http_res.status_code, 200)
+        self.assertTrue(http_res.json()["success"])
+
+    def test_auto_taxonomy_and_batch_endpoint(self):
+        # "Auto" should detect camera, keyboard, and ANC simultaneously without a Category picker
+        aspects = extract_aspects_from_sentence(
+            "Great camera and tactile keyboard, plus strong ANC!",
+            category="Auto",
+        )
+        self.assertIn("Camera", aspects)
+        self.assertIn("Keyboard", aspects)
+        self.assertIn("Noise cancellation", aspects)
+
+        client = TestClient(api.app)
+        batch_res = client.post(
+            "/api/v1/analyze-batch",
+            json={
+                "reviews": [
+                    {"rating": 5, "text": "Battery lasts all day and screen looks crisp."},
+                    {"rating": 2, "text": "Overheats badly while fast charging."},
+                    {"rating": 4, "text": "Comfortable fit and clear microphone for calls."},
+                ]
+            },
+        )
+        self.assertEqual(batch_res.status_code, 200)
+        body = batch_res.json()
+        self.assertEqual(body["total_reviews"], 3)
+        self.assertIn("executive_summary", body)
+        self.assertIn("strengths", body["executive_summary"])
+        self.assertIn("aspect_summaries", body)
+
+
+if __name__ == "__main__":
+    unittest.main()

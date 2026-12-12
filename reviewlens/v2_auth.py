@@ -1,0 +1,404 @@
+"""Stateless FastAPI Auth & Email OTP bridge reusing modules/auth and modules/otp_email helpers."""
+
+from __future__ import annotations
+
+import hashlib
+import hmac
+import re
+import secrets
+import smtplib
+import socket
+import threading
+import time
+from typing import Any, Dict, Optional
+
+from modules.audit_logger import log_auth_event
+from modules.auth import (
+    PBKDF2_ITERATIONS,
+    _build_member_profile,
+    _get_user_record,
+    _mask_email,
+    _save_user_record,
+    hash_password,
+)
+from modules.otp_email import _build_email_message, is_smtp_configured
+from modules.otp_manager import (
+    RESEND_COOLDOWN_SECONDS,
+    check_and_record_dispatch,
+    clear_failed_attempts,
+    get_failed_attempts,
+    get_target_cooldown_remaining,
+    record_failed_attempt,
+)
+from modules.secrets_util import get_secret, is_demo_mode_enabled
+
+EMAIL_REGEX = re.compile(r"^[a-zA-Z0-9_.+-]+@[a-zA-Z0-9-]+\.[a-zA-Z0-9-.]+$")
+OTP_TTL_SECONDS = 300
+MAX_OTP_ATTEMPTS = 3
+
+_AUTH_LOCK = threading.Lock()
+_PENDING_SIGNUPS: Dict[str, Dict[str, Any]] = {}
+_PENDING_RESETS: Dict[str, Dict[str, Any]] = {}
+
+
+def _hash_otp(salt: str, code: str) -> str:
+    return hashlib.sha256(f"{salt}:{code}".encode("utf-8")).hexdigest()
+
+
+def _send_smtp_email(to_email: str, raw_code: str, purpose: str = "signup") -> bool:
+    host = get_secret("SMTP_HOST", "smtp.gmail.com").strip()
+    port = int(get_secret("SMTP_PORT", "465"))
+    user = get_secret("SMTP_USER", "").strip()
+    password = get_secret("SMTP_APP_PASSWORD", "").replace(" ", "").strip()
+    if not (user and password):
+        return False
+
+    msg = _build_email_message(to_email, raw_code, purpose)
+    try:
+        if port == 465:
+            try:
+                with smtplib.SMTP_SSL(host, 465, timeout=10.0) as server:
+                    server.login(user, password)
+                    server.send_message(msg)
+                return True
+            except (smtplib.SMTPConnectError, socket.timeout, TimeoutError, OSError):
+                with smtplib.SMTP(host, 587, timeout=10.0) as server:
+                    server.starttls()
+                    server.login(user, password)
+                    server.send_message(msg)
+                return True
+        with smtplib.SMTP(host, port, timeout=10.0) as server:
+            server.starttls()
+            server.login(user, password)
+            server.send_message(msg)
+        return True
+    except Exception:
+        return False
+
+
+def get_auth_capabilities() -> Dict[str, Any]:
+    lan_ips = []
+    try:
+        hostname = socket.gethostname()
+        for info in socket.getaddrinfo(hostname, None, socket.AF_INET):
+            ip = info[4][0]
+            if ip and not ip.startswith("127.") and ip not in lan_ips:
+                lan_ips.append(ip)
+    except Exception:
+        pass
+    return {
+        "smtp_configured": is_smtp_configured(),
+        "demo_mode": is_demo_mode_enabled(),
+        "lan_urls": [f"http://{ip}:8000" for ip in lan_ips[:3]],
+    }
+
+
+def v2_login(email: str, password: str) -> Dict[str, Any]:
+    clean_email = (email or "").strip().lower()
+    if not clean_email or not password:
+        return {"success": False, "message": "Enter both email address and password."}
+
+    now = time.time()
+    fails, locked_until = get_failed_attempts(clean_email)
+    if locked_until > now:
+        remaining = int(locked_until - now)
+        rem_min = max(1, (remaining + 59) // 60)
+        return {
+            "success": False,
+            "message": f"Too many failed attempts. Try again in {rem_min} min ({remaining}s).",
+        }
+
+    record = _get_user_record(clean_email)
+    if not record:
+        fails, _ = record_failed_attempt(clean_email)
+        log_auth_event("v2_login_fail", "email_password", clean_email, success=False, details="Account not found")
+        if fails >= 5:
+            return {"success": False, "message": "Too many failed attempts. Account locked for 10 minutes."}
+        return {"success": False, "message": "Email or password is incorrect."}
+
+    salt = record.get("salt", "")
+    stored_hash = record.get("password_hash", "")
+    iterations = int(record.get("iterations", PBKDF2_ITERATIONS))
+    matched = hmac.compare_digest(stored_hash, hash_password(password, salt, iterations=iterations))
+
+    if not matched:
+        fails, _ = record_failed_attempt(clean_email)
+        log_auth_event("v2_login_fail", "email_password", clean_email, success=False, details=f"Attempt {fails}/5")
+        if fails >= 5:
+            return {"success": False, "message": "Too many failed attempts. Account locked for 10 minutes."}
+        return {"success": False, "message": "Email or password is incorrect."}
+
+    clear_failed_attempts(clean_email)
+    profile = _build_member_profile(clean_email, record, auth_method="email_password")
+    log_auth_event("v2_login_ok", "email_password", clean_email, success=True)
+    return {"success": True, "message": f"Welcome back, {profile['display_name']}.", "user": profile}
+
+
+def v2_start_signup(
+    name: str,
+    email: str,
+    password: str,
+    confirm_password: str,
+    send_fn: Optional[Any] = None,
+) -> Dict[str, Any]:
+    clean_name = (name or "").strip()
+    clean_email = (email or "").strip().lower()
+
+    if not clean_name:
+        return {"success": False, "message": "Please enter your full name."}
+    if not EMAIL_REGEX.match(clean_email):
+        return {"success": False, "message": "Enter a valid email address (e.g. name@example.com)."}
+    if len(password or "") < 8:
+        return {"success": False, "message": "Password must be at least 8 characters long."}
+    if password != confirm_password:
+        return {"success": False, "message": "Passwords do not match."}
+    if _get_user_record(clean_email):
+        return {"success": False, "message": "An account with this email already exists. Sign in instead."}
+
+    demo_on = is_demo_mode_enabled()
+    if send_fn is None and not is_smtp_configured() and not demo_on:
+        log_auth_event("v2_register_blocked", "email_otp", clean_email, success=False, details="SMTP unconfigured")
+        return {
+            "success": False,
+            "requires_verification": False,
+            "message": "Email OTP verification isn't configured on this server yet. Use Continue as Guest for instant access.",
+        }
+
+    cooldown = get_target_cooldown_remaining(clean_email)
+    if cooldown > 0:
+        return {
+            "success": False,
+            "message": f"Wait {cooldown}s before requesting another code.",
+            "cooldown_seconds": cooldown,
+        }
+
+    allowed, limit_msg, _ = check_and_record_dispatch(clean_email)
+    if not allowed:
+        return {"success": False, "message": limit_msg, "cooldown_seconds": 60}
+
+    pw_salt = secrets.token_hex(16)
+    pw_hash = hash_password(password, pw_salt, iterations=PBKDF2_ITERATIONS)
+
+    raw_code = f"{secrets.randbelow(1_000_000):06d}"
+    otp_salt = secrets.token_hex(8)
+    otp_hash = _hash_otp(otp_salt, raw_code)
+
+    if send_fn is not None:
+        sent = bool(send_fn(clean_email, raw_code))
+        demo_sandbox = False
+    elif is_smtp_configured():
+        sent = _send_smtp_email(clean_email, raw_code, purpose="signup")
+        demo_sandbox = False
+        if not sent and demo_on:
+            sent = True
+            demo_sandbox = True
+    else:
+        sent = demo_on
+        demo_sandbox = demo_on
+
+    if not sent:
+        return {"success": False, "message": "Could not dispatch verification email. Check network/SMTP settings or use Guest access."}
+
+    with _AUTH_LOCK:
+        _PENDING_SIGNUPS[clean_email] = {
+            "name": clean_name,
+            "email": clean_email,
+            "salt": pw_salt,
+            "password_hash": pw_hash,
+            "otp_salt": otp_salt,
+            "otp_hash": otp_hash,
+            "expires_at": time.time() + OTP_TTL_SECONDS,
+            "attempts": 0,
+        }
+
+    log_auth_event("v2_otp_sent", "email_otp", clean_email, success=True)
+    return {
+        "success": True,
+        "requires_verification": True,
+        "masked_email": _mask_email(clean_email),
+        "cooldown_seconds": int(RESEND_COOLDOWN_SECONDS),
+        "demo_sandbox": demo_sandbox,
+        "message": f"6-digit verification code sent to {_mask_email(clean_email)}.",
+    }
+
+
+def v2_verify_signup(email: str, code: str) -> Dict[str, Any]:
+    clean_email = (email or "").strip().lower()
+    entered = re.sub(r"\s+", "", code or "")
+    if not re.match(r"^\d{6}$", entered):
+        return {"success": False, "message": "Enter the full 6-digit numeric verification code."}
+
+    with _AUTH_LOCK:
+        pending = _PENDING_SIGNUPS.get(clean_email)
+        if not pending:
+            return {"success": False, "message": "No pending registration found or it expired. Submit the form again."}
+        if time.time() > pending["expires_at"]:
+            _PENDING_SIGNUPS.pop(clean_email, None)
+            return {"success": False, "message": "Verification code expired (5 min limit). Please sign up again."}
+        if pending["attempts"] >= MAX_OTP_ATTEMPTS:
+            _PENDING_SIGNUPS.pop(clean_email, None)
+            return {"success": False, "message": "Too many incorrect attempts (3 max). Request a fresh code."}
+
+        pending["attempts"] += 1
+        ok = hmac.compare_digest(pending["otp_hash"], _hash_otp(pending["otp_salt"], entered))
+        if not ok:
+            if is_demo_mode_enabled() and entered == "123456":
+                ok = True
+            else:
+                left = MAX_OTP_ATTEMPTS - pending["attempts"]
+                if left <= 0:
+                    _PENDING_SIGNUPS.pop(clean_email, None)
+                    return {"success": False, "message": "Too many incorrect attempts. Please request a new code."}
+                return {"success": False, "message": f"Incorrect verification code ({left} attempt{'s' if left != 1 else ''} left)."}
+
+        _PENDING_SIGNUPS.pop(clean_email, None)
+
+    if _get_user_record(clean_email):
+        return {"success": False, "message": "Account already exists. Please sign in."}
+
+    verified_at = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+    member_since = time.strftime("%b %Y")
+    new_record = {
+        "name": pending["name"],
+        "email": clean_email,
+        "salt": pending["salt"],
+        "password_hash": pending["password_hash"],
+        "created_at": member_since,
+        "member_since": member_since,
+        "tier": "Verified Member",
+        "auth_method": "email_password",
+        "email_verified": True,
+        "email_verified_at": verified_at,
+        "iterations": PBKDF2_ITERATIONS,
+    }
+    _save_user_record(clean_email, new_record)
+    profile = _build_member_profile(clean_email, new_record, auth_method="email_password")
+    log_auth_event("v2_register", "email_otp", clean_email, success=True)
+    return {"success": True, "message": f"Account verified & created. Welcome, {pending['name']}.", "user": profile}
+
+
+def v2_guest_session() -> Dict[str, Any]:
+    return {
+        "success": True,
+        "user": {
+            "display_name": "Guest Evaluator",
+            "identifier": "guest@reviewlens.local",
+            "tier": "Guest Session",
+            "auth_method": "guest",
+            "email_verified": False,
+        },
+    }
+
+
+def v2_start_forgot_password(email: str, send_fn: Optional[Any] = None) -> Dict[str, Any]:
+    """Send password-reset OTP without leaking account existence."""
+    clean_email = (email or "").strip().lower()
+    if not EMAIL_REGEX.match(clean_email):
+        return {"success": False, "message": "Enter a valid email address."}
+
+    uniform_msg = f"If an account exists for {_mask_email(clean_email)}, a 6-digit reset code has been dispatched."
+    record = _get_user_record(clean_email)
+    if not record:
+        log_auth_event("v2_forgot_unknown", "email_otp", clean_email, success=True, details="Skipped SMTP")
+        return {"success": True, "masked_email": _mask_email(clean_email), "cooldown_seconds": 60, "message": uniform_msg}
+
+    demo_on = is_demo_mode_enabled()
+    if send_fn is None and not is_smtp_configured() and not demo_on:
+        return {
+            "success": False,
+            "message": "Email OTP isn't configured on this server for password resets. Use Continue as Guest.",
+        }
+
+    cooldown = get_target_cooldown_remaining(clean_email)
+    if cooldown > 0:
+        return {"success": False, "message": f"Wait {cooldown}s before requesting another code.", "cooldown_seconds": cooldown}
+
+    allowed, limit_msg, _ = check_and_record_dispatch(clean_email)
+    if not allowed:
+        return {"success": False, "message": limit_msg, "cooldown_seconds": 60}
+
+    raw_code = f"{secrets.randbelow(1_000_000):06d}"
+    otp_salt = secrets.token_hex(8)
+    otp_hash = _hash_otp(otp_salt, raw_code)
+
+    if send_fn is not None:
+        sent = bool(send_fn(clean_email, raw_code))
+    elif is_smtp_configured():
+        sent = _send_smtp_email(clean_email, raw_code, purpose="forgot_password")
+        if not sent and demo_on:
+            sent = True
+    else:
+        sent = demo_on
+
+    if not sent:
+        return {"success": False, "message": "Could not dispatch reset email right now."}
+
+    with _AUTH_LOCK:
+        _PENDING_RESETS[clean_email] = {
+            "otp_salt": otp_salt,
+            "otp_hash": otp_hash,
+            "expires_at": time.time() + OTP_TTL_SECONDS,
+            "attempts": 0,
+        }
+
+    log_auth_event("v2_forgot_otp_sent", "email_otp", clean_email, success=True)
+    return {
+        "success": True,
+        "masked_email": _mask_email(clean_email),
+        "cooldown_seconds": int(RESEND_COOLDOWN_SECONDS),
+        "message": uniform_msg,
+    }
+
+
+def v2_complete_forgot_password(
+    email: str,
+    code: str,
+    new_password: str,
+    confirm_password: str,
+) -> Dict[str, Any]:
+    clean_email = (email or "").strip().lower()
+    entered = re.sub(r"\s+", "", code or "")
+    if not re.match(r"^\d{6}$", entered):
+        return {"success": False, "message": "Enter the full 6-digit verification code."}
+    if len(new_password or "") < 8:
+        return {"success": False, "message": "New password must be at least 8 characters."}
+    if new_password != confirm_password:
+        return {"success": False, "message": "Passwords do not match."}
+
+    with _AUTH_LOCK:
+        pending = _PENDING_RESETS.get(clean_email)
+        if not pending:
+            return {"success": False, "message": "No active reset request or code expired."}
+        if time.time() > pending["expires_at"]:
+            _PENDING_RESETS.pop(clean_email, None)
+            return {"success": False, "message": "Reset code expired. Request a fresh one."}
+        if pending["attempts"] >= MAX_OTP_ATTEMPTS:
+            _PENDING_RESETS.pop(clean_email, None)
+            return {"success": False, "message": "Too many incorrect attempts. Request a fresh code."}
+
+        pending["attempts"] += 1
+        ok = hmac.compare_digest(pending["otp_hash"], _hash_otp(pending["otp_salt"], entered))
+        if not ok:
+            if is_demo_mode_enabled() and entered == "123456":
+                ok = True
+            else:
+                left = MAX_OTP_ATTEMPTS - pending["attempts"]
+                if left <= 0:
+                    _PENDING_RESETS.pop(clean_email, None)
+                    return {"success": False, "message": "Too many incorrect attempts. Request a new code."}
+                return {"success": False, "message": f"Incorrect code ({left} attempt{'s' if left != 1 else ''} left)."}
+
+        _PENDING_RESETS.pop(clean_email, None)
+
+    record = _get_user_record(clean_email)
+    if not record:
+        return {"success": False, "message": "Account not found."}
+
+    new_salt = secrets.token_hex(16)
+    record["salt"] = new_salt
+    record["password_hash"] = hash_password(new_password, new_salt, iterations=PBKDF2_ITERATIONS)
+    record["iterations"] = PBKDF2_ITERATIONS
+    _save_user_record(clean_email, record)
+    clear_failed_attempts(clean_email)
+    log_auth_event("v2_password_reset", "email_otp", clean_email, success=True)
+    return {"success": True, "message": "Password updated cleanly. You can now sign in."}

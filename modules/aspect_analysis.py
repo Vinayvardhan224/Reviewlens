@@ -134,11 +134,21 @@ ASPECT_CAVEAT_DISCLOSURE = (
 
 
 def get_taxonomy_for_category(category: Optional[str]) -> Dict[str, Set[str]]:
-    """Retrieve category-specific aspect taxonomy per Section 4.1."""
+    """Retrieve category-specific aspect taxonomy per Section 4.1, or merged hardware aspects for 'auto'."""
     if not category:
         return GENERAL_TAXONOMY
 
     cat_norm = category.strip().capitalize()
+    if cat_norm.lower() in {"auto", "all"}:
+        merged: Dict[str, Set[str]] = {k: set(v) for k, v in GENERAL_TAXONOMY.items()}
+        for cat_tax in CATEGORY_TAXONOMY.values():
+            for asp, kws in cat_tax.items():
+                if asp in merged:
+                    merged[asp].update(kws)
+                else:
+                    merged[asp] = set(kws)
+        return merged
+
     for k, tax in CATEGORY_TAXONOMY.items():
         if k.lower() in cat_norm.lower() or cat_norm.lower() in k.lower():
             return tax

@@ -1,0 +1,117 @@
+{
+  "corpus_stats": {
+    "total_reviews": 115418,
+    "total_catalog_products": 42,
+    "by_source": {
+      "amazon_2023": 6761,
+      "amazon_mobile_electronics": 68133,
+      "fake_reviews_40k": 40524
+    }
+  },
+  "benchmarks": {
+    "amazon_3class_full_test": {
+      "train_samples": 67844,
+      "test_samples": 16961,
+      "dataset": "gyoungjr/amazon-electronics-reviews",
+      "tfidf_logreg": {
+        "accuracy": 0.7462,
+        "macro_f1": 0.7144,
+        "confusion_matrix": [
+          [
+            5070,
+            1251,
+            224
+          ],
+          [
+            820,
+            1996,
+            668
+          ],
+          [
+            249,
+            1093,
+            5590
+          ]
+        ],
+        "per_class_f1": [
+          0.7994,
+          0.5102,
+          0.8335
+        ]
+      },
+      "vader_lexicon": {
+        "accuracy": 0.5601,
+        "macro_f1": 0.4786,
+        "confusion_matrix": [
+          [
+            3143,
+            1321,
+            2081
+          ],
+          [
+            910,
+            529,
+            2045
+          ],
+          [
+            459,
+            645,
+            5828
+          ]
+        ],
+        "per_class_f1": [
+          0.5685,
+          0.177,
+          0.6903
+        ]
+      }
+    },
+    "amazon_3class_balanced_head_to_head": {
+      "sample_size": 450,
+      "per_class": 150,
+      "roberta_onnx": {
+        "accuracy": 0.6222,
+        "macro_f1": 0.5851,
+        "neutral_f1": 0.3
+      },
+      "tfidf_logreg": {
+        "accuracy": 0.7156,
+        "macro_f1": 0.7111,
+        "neutral_f1": 0.5623
+      },
+      "vader_lexicon": {
+        "accuracy": 0.5111,
+        "macro_f1": 0.4648,
+        "neutral_f1": 0.1869
+      }
+    },
+    "sst2_validation": {
+      "samples": 872,
+      "roberta_onnx_accuracy": 0.7993,
+      "tfidf_amazon_logreg_accuracy": 0.6617,
+      "vader_accuracy": 0.625
+    },
+    "fake_reviews_40k": {
+      "dataset": "theArijitDas/Fake-Reviews-Dataset",
+      "train_samples": 32419,
+      "test_samples": 8105,
+      "electronics_test_samples": 777,
+      "accuracy": 0.9476,
+      "precision": 0.9568,
+      "recall": 0.9377,
+      "f1": 0.9471,
+      "electronics_subset_accuracy": 0.9537,
+      "confusion_matrix": [
+        [
+          3874,
+          172
+        ],
+        [
+          253,
+          3806
+        ]
+      ]
+    }
+  },
+  "built_in_seconds": 343.6
+}

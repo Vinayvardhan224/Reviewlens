@@ -17,6 +17,7 @@ from fastapi import FastAPI, HTTPException, UploadFile, File, Request, Security,
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.security import APIKeyHeader
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 # Ensure package is on sys.path
@@ -26,18 +27,36 @@ sys.path.insert(0, str(BASE_DIR))
 from reviewlens.pipeline import ReviewLensPipeline
 from reviewlens.models import ReviewAnalysis, BatchAnalysisResult
 from reviewlens.config import DEFAULT_ASPECT_TAXONOMY
+from reviewlens.v2_engine import (
+    analyze_deep,
+    ask_product_semantic,
+    compare_v2_products,
+    get_v2_overview,
+    get_v2_product_detail,
+    list_v2_products,
+    search_v2_corpus,
+)
+from reviewlens.v2_auth import (
+    get_auth_capabilities,
+    v2_complete_forgot_password,
+    v2_guest_session,
+    v2_login,
+    v2_start_forgot_password,
+    v2_start_signup,
+    v2_verify_signup,
+)
 import pandas as pd
 
 app = FastAPI(
     title="ReviewLens API",
     description="NLP-Based Smart Product Review Analysis Microservice with Rate Limiting & Auth",
-    version="1.0.0"
+    version="2.0.0"
 )
 
 # Configurable origins for production security
 ALLOWED_ORIGINS = os.getenv(
     "REVIEWLENS_ALLOWED_ORIGINS",
-    "http://localhost:8501,http://127.0.0.1:8501,http://localhost:3000,http://127.0.0.1:3000"
+    "http://localhost:8501,http://127.0.0.1:8501,http://localhost:3000,http://127.0.0.1:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:8000,http://127.0.0.1:8000"
 ).split(",")
 
 app.add_middleware(
@@ -177,16 +196,36 @@ class BatchReviewRequest(BaseModel):
 
 @app.get("/", response_class=HTMLResponse)
 def serve_ui():
-    """Serve the modern frontend UI page directly at the root URL."""
+    """Serve the built React v2 SPA at root when present, falling back to legacy index.html."""
+    v2_index = BASE_DIR / "frontend" / "dist" / "index.html"
+    if v2_index.exists():
+        return FileResponse(v2_index)
     html_file = BASE_DIR / "index.html"
     if html_file.exists():
         return FileResponse(html_file)
     return {
         "service": "ReviewLens NLP Intelligence Service",
         "status": "operational",
-        "version": "1.0.0",
+        "version": "2.0.0",
         "documentation": "/docs"
     }
+
+
+FRONTEND_ASSETS = BASE_DIR / "frontend" / "dist" / "assets"
+if FRONTEND_ASSETS.exists():
+    app.mount("/assets", StaticFiles(directory=str(FRONTEND_ASSETS)), name="v2_assets")
+
+
+@app.get("/favicon.svg", include_in_schema=False)
+@app.get("/favicon.ico", include_in_schema=False)
+def serve_favicon():
+    for candidate in (
+        BASE_DIR / "frontend" / "dist" / "favicon.svg",
+        BASE_DIR / "frontend" / "public" / "favicon.svg",
+    ):
+        if candidate.exists():
+            return FileResponse(candidate, media_type="image/svg+xml")
+    raise HTTPException(status_code=404, detail="Favicon not found")
 
 
 @app.get("/about", response_class=HTMLResponse)
@@ -307,3 +346,177 @@ async def upload_csv_and_analyze(
 
     result = pipeline.analyze_dataset(df, text_column=text_column, rating_column=rating_column)
     return result
+
+
+# ==============================================================================
+# ReviewLens v2 Deep NLP, Corpus Search, Clustering & Multi-Model Endpoints
+# ==============================================================================
+
+
+class DeepAnalyzeRequest(BaseModel):
+    text: str = Field(..., min_length=1, max_length=15000)
+    rating: Optional[float] = Field(None, ge=1.0, le=5.0)
+    category: str = Field("Smartphones", max_length=64)
+    disabled_indices: List[int] = Field(default_factory=list)
+
+
+class CompareProductsRequest(BaseModel):
+    product_ids: List[str] = Field(..., min_length=2, max_length=3)
+
+
+@app.get("/api/v2/overview")
+def v2_overview():
+    return get_v2_overview()
+
+
+@app.post("/api/v2/analyze-deep", dependencies=[Depends(verify_api_access)])
+def v2_analyze_deep(req: DeepAnalyzeRequest):
+    try:
+        return analyze_deep(
+            text=req.text,
+            rating=req.rating,
+            category=req.category,
+            disabled_indices=req.disabled_indices,
+        )
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+
+@app.get("/api/v2/products")
+def v2_products(category: Optional[str] = None, search: str = "", sort_by: str = "reviews"):
+    try:
+        return {"items": list_v2_products(category=category, search=search, sort_by=sort_by)}
+    except FileNotFoundError as e:
+        raise HTTPException(status_code=503, detail=str(e))
+
+
+@app.get("/api/v2/products/{product_id}")
+def v2_product_detail(product_id: str):
+    try:
+        detail = get_v2_product_detail(product_id)
+    except FileNotFoundError as e:
+        raise HTTPException(status_code=503, detail=str(e))
+    if not detail:
+        raise HTTPException(status_code=404, detail="Product not found.")
+    return detail
+
+
+@app.get("/api/v2/corpus/search")
+def v2_corpus_search(
+    q: str = "",
+    source: str = "all",
+    rating: Optional[int] = None,
+    fake_filter: str = "all",
+    verified_only: bool = False,
+    page: int = 1,
+    page_size: int = 20,
+):
+    try:
+        return search_v2_corpus(
+            q=q,
+            source=source,
+            rating=rating,
+            fake_filter=fake_filter,
+            verified_only=verified_only,
+            page=page,
+            page_size=min(max(page_size, 5), 50),
+        )
+    except FileNotFoundError as e:
+        raise HTTPException(status_code=503, detail=str(e))
+
+
+@app.post("/api/v2/compare")
+def v2_compare(req: CompareProductsRequest):
+    try:
+        return compare_v2_products(req.product_ids)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except FileNotFoundError as e:
+        raise HTTPException(status_code=503, detail=str(e))
+
+
+class AskProductRequest(BaseModel):
+    question: str = Field(..., min_length=2, max_length=300)
+
+
+class V2LoginRequest(BaseModel):
+    email: str = Field(..., min_length=3, max_length=160)
+    password: str = Field(..., min_length=1, max_length=160)
+
+
+class V2SignupRequest(BaseModel):
+    name: str = Field(..., min_length=1, max_length=120)
+    email: str = Field(..., min_length=3, max_length=160)
+    password: str = Field(..., min_length=8, max_length=160)
+    confirm_password: str = Field(..., min_length=8, max_length=160)
+
+
+class V2VerifyOtpRequest(BaseModel):
+    email: str = Field(..., min_length=3, max_length=160)
+    code: str = Field(..., min_length=6, max_length=12)
+
+
+class V2ForgotRequest(BaseModel):
+    email: str = Field(..., min_length=3, max_length=160)
+
+
+class V2ResetPasswordRequest(BaseModel):
+    email: str = Field(..., min_length=3, max_length=160)
+    code: str = Field(..., min_length=6, max_length=12)
+    new_password: str = Field(..., min_length=8, max_length=160)
+    confirm_password: str = Field(..., min_length=8, max_length=160)
+
+
+@app.post("/api/v2/products/{product_id}/ask")
+def v2_ask_product(product_id: str, req: AskProductRequest):
+    try:
+        return ask_product_semantic(product_id=product_id, question=req.question)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except FileNotFoundError as e:
+        raise HTTPException(status_code=503, detail=str(e))
+
+
+@app.get("/api/v2/auth/status")
+def v2_auth_status():
+    return get_auth_capabilities()
+
+
+@app.post("/api/v2/auth/login")
+def v2_auth_login(req: V2LoginRequest):
+    return v2_login(email=req.email, password=req.password)
+
+
+@app.post("/api/v2/auth/register")
+def v2_auth_register(req: V2SignupRequest):
+    return v2_start_signup(
+        name=req.name,
+        email=req.email,
+        password=req.password,
+        confirm_password=req.confirm_password,
+    )
+
+
+@app.post("/api/v2/auth/verify-otp")
+def v2_auth_verify(req: V2VerifyOtpRequest):
+    return v2_verify_signup(email=req.email, code=req.code)
+
+
+@app.post("/api/v2/auth/guest")
+def v2_auth_guest():
+    return v2_guest_session()
+
+
+@app.post("/api/v2/auth/forgot-password")
+def v2_auth_forgot(req: V2ForgotRequest):
+    return v2_start_forgot_password(email=req.email)
+
+
+@app.post("/api/v2/auth/reset-password")
+def v2_auth_reset(req: V2ResetPasswordRequest):
+    return v2_complete_forgot_password(
+        email=req.email,
+        code=req.code,
+        new_password=req.new_password,
+        confirm_password=req.confirm_password,
+    )

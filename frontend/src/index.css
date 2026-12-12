@@ -1,0 +1,91 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root {
+    color-scheme: light;
+    --bg: #f4f0e8;
+    --surface: #faf8f3;
+    --surface-subtle: #eae3d5;
+    --border: #d6cec0;
+    --text-primary: #171614;
+    --text-secondary: #434039;
+    --text-muted: #6c665b;
+    --accent: #c2410c;
+    --accent-hover: #9a3412;
+    --amber-foil: #b45309;
+    --cobalt: #1e40af;
+  }
+
+  .dark {
+    color-scheme: dark;
+    --bg: #121110;
+    --surface: #1c1a17;
+    --surface-subtle: #27241f;
+    --border: #38332b;
+    --text-primary: #f4f0e8;
+    --text-secondary: #d6d0c4;
+    --text-muted: #9c9587;
+    --accent: #ea580c;
+    --accent-hover: #c2410c;
+    --amber-foil: #d97706;
+    --cobalt: #60a5fa;
+  }
+
+  body {
+    font-family: "DM Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    background-color: var(--bg);
+    color: var(--text-primary);
+    transition: background-color 180ms ease, color 180ms ease;
+    overflow-x: hidden;
+  }
+
+  .font-serif-editorial {
+    font-family: "DM Serif Display", Georgia, serif;
+  }
+
+  .font-mono-tech {
+    font-family: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+}
+
+.card-editorial {
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.card-carbon {
+  background-color: #171614;
+  color: #f4f0e8;
+  border: 1px solid #2e2b26;
+  border-radius: 14px;
+}
+
+.surface-chrome {
+  background-color: color-mix(in srgb, var(--surface) 95%, transparent);
+  border-color: var(--border);
+}
+
+.surface-well {
+  background-color: var(--surface-subtle);
+  border-color: var(--border);
+}
+
+.input-editorial {
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--text-primary);
+}
+
+.btn-tactile {
+  transition: transform 140ms ease-out, background-color 150ms ease, border-color 150ms ease;
+}
+
+.btn-tactile:active {
+  transform: scale(0.97);
+}
+
+.pb-safe {
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+}

@@ -32,3 +32,8 @@ android/build/
 android/.gradle/
 android/node_modules/
 android/app/release/
+data/reviewlens_v2.db*
+models/onnx/
+models/v2_*.joblib
+frontend/node_modules/
+frontend/dist/
