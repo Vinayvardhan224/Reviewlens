@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   Bookmark,
+  Download,
   FileSpreadsheet,
   Grid2x2,
   LogOut,
@@ -71,6 +72,7 @@ export function App() {
   } | null>(null);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [caps, setCaps] = useState<AuthCapabilities | null>(null);
+  const [installPrompt, setInstallPrompt] = useState<any>(null);
 
   const showToast = (msg: string) => {
     setToastMsg(msg);
@@ -86,7 +88,25 @@ export function App() {
     fetchAuthCapabilities()
       .then(setCaps)
       .catch(() => null);
+
+    const onBeforeInstall = (e: Event) => {
+      e.preventDefault();
+      setInstallPrompt(e);
+    };
+    window.addEventListener("beforeinstallprompt", onBeforeInstall);
+    return () => window.removeEventListener("beforeinstallprompt", onBeforeInstall);
   }, []);
+
+  const handleInstallPwa = async () => {
+    if (!installPrompt) return;
+    try {
+      await installPrompt.prompt();
+      setInstallPrompt(null);
+      showToast("ReviewLens install prompt opened");
+    } catch {
+      // ignore dismissed prompt
+    }
+  };
 
   useEffect(() => {
     document.documentElement.classList.toggle("dark", dark);
@@ -185,7 +205,7 @@ export function App() {
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       transition={{ duration: 0.25 }}
-      className="min-h-screen flex flex-col pb-20 md:pb-10"
+      className="min-h-screen flex flex-col pb-20 lg:pb-10"
     >
       {/* Top Sticky Swiss Editorial Header */}
       <header className="sticky top-0 z-40 h-14 border-b surface-chrome backdrop-blur-sm">
@@ -245,6 +265,17 @@ export function App() {
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-600" />
                 {totalReviews.toLocaleString()}+ reviews
               </span>
+            )}
+            {installPrompt && (
+              <button
+                type="button"
+                onClick={handleInstallPwa}
+                title="Install ReviewLens App"
+                className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-semibold bg-[#C2410C] text-[#FAF8F3] hover:bg-[#9A3412] cursor-pointer"
+              >
+                <Download className="w-3.5 h-3.5" />
+                Install App
+              </button>
             )}
             <button
               type="button"
@@ -421,13 +452,27 @@ export function App() {
               <div className="flex justify-center p-4 bg-white rounded-lg border border-[var(--border)]">
                 <QRCodeSVG value={mobileQrUrl} size={168} level="M" />
               </div>
-              <div className="text-xs text-[var(--text-secondary)] space-y-1.5 text-center">
+              <div className="text-xs text-[var(--text-secondary)] space-y-2 text-center">
                 <div className="font-mono-tech font-semibold text-[var(--text-primary)] break-all">
                   {mobileQrUrl}
                 </div>
                 <p className="text-[11px]">
                   Connect phone &amp; laptop on the same hotspot or Wi-Fi and scan with your phone camera.
                 </p>
+                {installPrompt ? (
+                  <button
+                    type="button"
+                    onClick={handleInstallPwa}
+                    className="w-full inline-flex items-center justify-center gap-1.5 py-2 rounded-lg text-xs font-semibold bg-[#C2410C] text-[#FAF8F3] hover:bg-[#9A3412] cursor-pointer"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    Install ReviewLens App Now
+                  </button>
+                ) : (
+                  <p className="text-[10.5px] text-[var(--text-muted)]">
+                    Tip: Use Chrome / Edge &rarr; <strong>Install App</strong> or Safari &rarr; <strong>Add to Home Screen</strong>.
+                  </p>
+                )}
               </div>
             </motion.div>
           </motion.div>

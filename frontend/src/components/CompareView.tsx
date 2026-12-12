@@ -7,6 +7,7 @@ import {
   CheckCircle2,
   Package,
   Plus,
+  Printer,
   Scale,
   Trophy,
   X,
@@ -38,6 +39,133 @@ const CompareThumb: React.FC<{ src?: string; brand?: string }> = ({ src, brand }
         onError={() => setBroken(true)}
         className="w-full h-full object-contain"
       />
+    </div>
+  );
+};
+
+const RADAR_PALETTE = [
+  { stroke: "#C2410C", fill: "rgba(194, 65, 12, 0.18)" },
+  { stroke: "#1E40AF", fill: "rgba(30, 64, 175, 0.16)" },
+  { stroke: "#B45309", fill: "rgba(180, 83, 9, 0.16)" },
+];
+
+function formatSelectOption(p: ProductSummary): string {
+  const prefix = p.brand ? `${p.brand} — ` : "";
+  const clean = p.title.trim();
+  const limit = 40;
+  const trimmed = clean.length > limit ? `${clean.slice(0, limit).replace(/\s+\S*$/, "")}...` : clean;
+  return `${prefix}${trimmed} (${p.review_count})`;
+}
+
+const CompareRadarChart: React.FC<{
+  products: CompareResponse["products"];
+  matrix: NonNullable<CompareResponse["aspect_matrix"]>;
+}> = ({ products, matrix }) => {
+  const axes = matrix
+    .filter(
+      (row) =>
+        products.filter((p) => row.scores[p.product_id]?.nss !== null && row.scores[p.product_id]?.nss !== undefined).length >= 2
+    )
+    .slice(0, 6);
+
+  if (axes.length < 3) return null;
+
+  const cx = 170;
+  const cy = 128;
+  const radius = 84;
+  const n = axes.length;
+
+  const polar = (idx: number, frac: number) => {
+    const angle = -Math.PI / 2 + (idx * 2 * Math.PI) / n;
+    return [cx + radius * frac * Math.cos(angle), cy + radius * frac * Math.sin(angle)] as const;
+  };
+
+  return (
+    <div className="card-editorial p-4 grid grid-cols-1 lg:grid-cols-12 gap-4 items-center">
+      <div className="lg:col-span-5 space-y-2.5">
+        <div className="text-[11px] font-mono-tech uppercase tracking-wider text-[#C2410C] dark:text-[#F59E0B] font-semibold">
+          Feature Strength Radar
+        </div>
+        <h2 className="text-sm font-bold">Visual Polarity Overlay Across Shared Aspects</h2>
+        <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
+          Outer ring represents +100 Net Sentiment; inner ring represents negative feedback. Larger area shows broader buyer satisfaction.
+        </p>
+        <div className="space-y-1.5 pt-1">
+          {products.map((p, idx) => {
+            const col = RADAR_PALETTE[idx % RADAR_PALETTE.length];
+            return (
+              <div key={p.product_id} className="flex items-center gap-2 text-xs">
+                <span
+                  className="w-3 h-3 rounded-xs shrink-0"
+                  style={{ backgroundColor: col.stroke }}
+                />
+                <span className="font-medium truncate">
+                  {p.brand ? `${p.brand} — ` : ""}{p.title.slice(0, 42)}
+                </span>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      <div className="lg:col-span-7 flex justify-center">
+        <svg viewBox="0 0 340 256" className="w-full max-w-sm h-60 select-none">
+          {[0.33, 0.66, 1.0].map((ring) => {
+            const pts = Array.from({ length: n })
+              .map((_, i) => polar(i, ring).join(","))
+              .join(" ");
+            return (
+              <polygon
+                key={ring}
+                points={pts}
+                fill="none"
+                stroke="var(--border)"
+                strokeDasharray={ring < 1 ? "3 3" : undefined}
+                strokeWidth={ring === 1 ? 1.2 : 0.8}
+              />
+            );
+          })}
+          {axes.map((row, i) => {
+            const [xEnd, yEnd] = polar(i, 1.0);
+            const [lx, ly] = polar(i, 1.18);
+            const anchor = Math.abs(lx - cx) < 12 ? "middle" : lx > cx ? "start" : "end";
+            return (
+              <g key={row.aspect}>
+                <line x1={cx} y1={cy} x2={xEnd} y2={yEnd} stroke="var(--border)" strokeWidth={0.8} />
+                <text
+                  x={lx}
+                  y={ly + 3}
+                  textAnchor={anchor}
+                  fontSize="9.5"
+                  fontWeight={600}
+                  fill="var(--text-secondary)"
+                >
+                  {row.aspect.length > 14 ? `${row.aspect.slice(0, 13)}..` : row.aspect}
+                </text>
+              </g>
+            );
+          })}
+          {products.map((p, pIdx) => {
+            const col = RADAR_PALETTE[pIdx % RADAR_PALETTE.length];
+            const pts = axes
+              .map((row, i) => {
+                const raw = row.scores[p.product_id]?.nss;
+                const norm = raw === null || raw === undefined ? 0.25 : Math.min(Math.max((raw + 100) / 200, 0.12), 1);
+                return polar(i, norm).join(",");
+              })
+              .join(" ");
+            return (
+              <polygon
+                key={p.product_id}
+                points={pts}
+                fill={col.fill}
+                stroke={col.stroke}
+                strokeWidth={2}
+              />
+            );
+          })}
+        </svg>
+      </div>
     </div>
   );
 };
@@ -155,7 +283,7 @@ export const CompareView: React.FC<Props> = ({
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
+        <div className="flex flex-wrap items-center gap-2 shrink-0 no-print">
           {slotCount === 2 && (
             <button
               type="button"
@@ -196,11 +324,21 @@ export const CompareView: React.FC<Props> = ({
               )}
             </button>
           )}
+          {result && result.valid && (
+            <button
+              type="button"
+              onClick={() => window.print()}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold border border-transparent bg-[#171614] text-[#FAF8F3] hover:bg-[#C2410C] dark:bg-[#C2410C] cursor-pointer"
+            >
+              <Printer className="w-3.5 h-3.5" />
+              Save PDF / Print
+            </button>
+          )}
         </div>
       </div>
 
       {/* Category Quick Filter + 2-or-3 Product Selectors */}
-      <div className="card-editorial p-4 space-y-3">
+      <div className="card-editorial p-4 space-y-3 no-print">
         <div className="flex flex-wrap items-center gap-1.5">
           <span className="text-[11px] font-mono-tech text-[var(--text-muted)] mr-1">
             Category:
@@ -245,7 +383,7 @@ export const CompareView: React.FC<Props> = ({
                 <option value="">Choose a product...</option>
                 {selectableProducts.map((p) => (
                   <option key={p.product_id} value={p.product_id}>
-                    [{p.category}] {p.brand ? `${p.brand} — ` : ""}{p.title.slice(0, 56)} ({p.review_count} revs)
+                    {formatSelectOption(p)}
                   </option>
                 ))}
               </select>
@@ -343,6 +481,11 @@ export const CompareView: React.FC<Props> = ({
               </div>
             )}
           </div>
+
+          {/* Optional Feature Strength Radar Chart (>=3 shared aspects) */}
+          {result.aspect_matrix && result.aspect_matrix.length >= 3 && (
+            <CompareRadarChart products={result.products} matrix={result.aspect_matrix} />
+          )}
 
           {/* Detailed Feature Matrix with Visual Mini Bars */}
           <div className="card-editorial overflow-x-auto">

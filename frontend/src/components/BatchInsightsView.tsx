@@ -8,6 +8,7 @@ import {
   Download,
   FileSpreadsheet,
   Layers,
+  Printer,
   ShieldAlert,
   Sparkles,
   ThumbsDown,
@@ -300,7 +301,7 @@ export const BatchInsightsView: React.FC<{
       </div>
 
       {/* Input Panel */}
-      <div className="card-editorial p-4 md:p-5 space-y-4">
+      <div className="card-editorial p-4 md:p-5 space-y-4 no-print">
         <div className="flex flex-wrap items-center gap-2 border-b border-[var(--border)] pb-3">
           <button
             type="button"
@@ -429,7 +430,7 @@ export const BatchInsightsView: React.FC<{
                 <button
                   type="button"
                   onClick={handleSaveBatch}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold border border-[var(--border)] bg-[var(--surface)] hover:border-[#C2410C] cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold border border-[var(--border)] bg-[var(--surface)] hover:border-[#C2410C] cursor-pointer no-print"
                 >
                   {savedNotice ? (
                     <>
@@ -447,10 +448,18 @@ export const BatchInsightsView: React.FC<{
               <button
                 type="button"
                 onClick={downloadMarkdownSummary}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold border border-[var(--border)] bg-[var(--surface)] hover:border-[#C2410C] cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold border border-[var(--border)] bg-[var(--surface)] hover:border-[#C2410C] cursor-pointer no-print"
               >
                 <Download className="w-3.5 h-3.5 text-[#C2410C]" />
                 Download Report (.md)
+              </button>
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold border border-transparent bg-[#171614] text-[#FAF8F3] hover:bg-[#C2410C] dark:bg-[#C2410C] cursor-pointer no-print"
+              >
+                <Printer className="w-3.5 h-3.5" />
+                Save PDF / Print
               </button>
             </div>
           </div>
@@ -540,7 +549,15 @@ export const BatchInsightsView: React.FC<{
                 <div className="text-[11px] font-mono-tech uppercase tracking-wider text-[var(--text-muted)]">
                   Customer Tone &amp; Emotion Mix
                 </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                <div
+                  className={`grid grid-cols-1 sm:grid-cols-2 ${
+                    emotionBreakdown.length === 4
+                      ? "lg:grid-cols-4"
+                      : emotionBreakdown.length === 2
+                      ? "lg:grid-cols-2"
+                      : "lg:grid-cols-3"
+                  } gap-2.5`}
+                >
                   {emotionBreakdown.map((em) => (
                     <div key={em.emotion} className="space-y-1">
                       <div className="flex items-center justify-between text-xs">

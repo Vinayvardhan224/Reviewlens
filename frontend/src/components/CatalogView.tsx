@@ -435,6 +435,21 @@ export const CatalogView: React.FC<Props> = ({
         </div>
       )}
 
+      {/* Floating Compare Tray when scrolled down */}
+      {!selected && compareIds.length >= 2 && (
+        <div className="fixed bottom-16 lg:bottom-6 left-1/2 -translate-x-1/2 z-30 no-print">
+          <button
+            type="button"
+            onClick={onGoCompare}
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full text-xs font-semibold bg-[#171614] text-[#FAF8F3] border border-[#C2410C] shadow-lg hover:bg-[#C2410C] transition-colors cursor-pointer whitespace-nowrap"
+          >
+            <Scale className="w-3.5 h-3.5 text-[#F59E0B]" />
+            <span>{compareIds.length} products selected — Compare Now</span>
+            <ArrowUpRight className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
+
       {/* Product Deep-Dive & Interactive Buyer Insights Drawer */}
       {selected && (
         <div className="fixed inset-0 z-50 bg-stone-950/60 backdrop-blur-xs flex items-end md:items-center justify-center p-0 md:p-6">

@@ -184,6 +184,10 @@ class TestReviewLensV2Engine(unittest.TestCase):
         self.assertIn("strengths", body["executive_summary"])
         self.assertIn("aspect_summaries", body)
 
+        for asset_path in ("/manifest.webmanifest", "/sw.js", "/favicon.svg", "/icons/icon-192.png"):
+            asset_res = client.get(asset_path)
+            self.assertEqual(asset_res.status_code, 200, f"Expected 200 for {asset_path}")
+
 
 if __name__ == "__main__":
     unittest.main()

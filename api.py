@@ -228,6 +228,39 @@ def serve_favicon():
     raise HTTPException(status_code=404, detail="Favicon not found")
 
 
+@app.get("/manifest.webmanifest", include_in_schema=False)
+def serve_v2_manifest():
+    for candidate in (
+        BASE_DIR / "frontend" / "dist" / "manifest.webmanifest",
+        BASE_DIR / "frontend" / "public" / "manifest.webmanifest",
+    ):
+        if candidate.exists():
+            return FileResponse(candidate, media_type="application/manifest+json")
+    raise HTTPException(status_code=404, detail="Manifest not found")
+
+
+@app.get("/sw.js", include_in_schema=False)
+def serve_v2_sw():
+    for candidate in (
+        BASE_DIR / "frontend" / "dist" / "sw.js",
+        BASE_DIR / "frontend" / "public" / "sw.js",
+    ):
+        if candidate.exists():
+            return FileResponse(candidate, media_type="application/javascript")
+    raise HTTPException(status_code=404, detail="Service worker not found")
+
+
+@app.get("/icons/{filename}", include_in_schema=False)
+def serve_v2_icon(filename: str):
+    if "/" in filename or "\\" in filename or ".." in filename:
+        raise HTTPException(status_code=400, detail="Invalid icon name")
+    for base in (BASE_DIR / "frontend" / "dist" / "icons", BASE_DIR / "frontend" / "public" / "icons"):
+        candidate = base / filename
+        if candidate.exists():
+            return FileResponse(candidate)
+    raise HTTPException(status_code=404, detail="Icon not found")
+
+
 @app.get("/about", response_class=HTMLResponse)
 def serve_landing():
     """Serve the animated scrolling landing page that explains ReviewLens."""
