@@ -197,6 +197,7 @@ export interface AuthUser {
   tier: string;
   auth_method: string;
   email_verified?: boolean;
+  member_since?: string;
 }
 
 export interface AuthCapabilities {

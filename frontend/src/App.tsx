@@ -2,22 +2,31 @@ import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   Bookmark,
+  CheckCircle2,
   Download,
   FileSpreadsheet,
   Grid2x2,
   LogOut,
+  MailCheck,
   Moon,
   QrCode,
   Scale,
   Search,
+  ShieldAlert,
   ShieldCheck,
   Smartphone,
   Sun,
   Trash2,
+  User,
   X,
 } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
-import { fetchAuthCapabilities, fetchOverview } from "./api";
+import {
+  confirmVerifyExistingEmail,
+  fetchAuthCapabilities,
+  fetchOverview,
+  startVerifyExistingEmail,
+} from "./api";
 import type { AuthCapabilities, AuthUser, OverviewResponse, SavedInsightItem, ViewTab } from "./types";
 import { AuthGateView } from "./components/AuthGateView";
 import { NlpLabView } from "./components/NlpLabView";
@@ -36,6 +45,8 @@ const TABS: { id: ViewTab; label: string; shortLabel: string; icon: typeof Shiel
 
 const USER_STORAGE_KEY = "reviewlens_v2_user";
 const SAVED_STORAGE_KEY = "reviewlens_v2_saved";
+const THEME_STORAGE_KEY = "reviewlens_v2_theme";
+const TAB_STORAGE_KEY = "reviewlens_v2_tab";
 
 export function App() {
   const [user, setUser] = useState<AuthUser | null>(() => {
@@ -46,12 +57,31 @@ export function App() {
       return null;
     }
   });
-  const [tab, setTab] = useState<ViewTab>("lab");
-  const [dark, setDark] = useState(false);
+  const [tab, setTab] = useState<ViewTab>(() => {
+    try {
+      const savedTab = sessionStorage.getItem(TAB_STORAGE_KEY) as ViewTab | null;
+      if (savedTab && TABS.some((t) => t.id === savedTab)) return savedTab;
+    } catch {
+      // ignore
+    }
+    return "lab";
+  });
+  const [dark, setDark] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem(THEME_STORAGE_KEY) === "dark";
+    } catch {
+      return false;
+    }
+  });
   const [overview, setOverview] = useState<OverviewResponse | null>(null);
   const [compareIds, setCompareIds] = useState<string[]>([]);
   const [showQr, setShowQr] = useState(false);
   const [showSaved, setShowSaved] = useState(false);
+  const [showAccount, setShowAccount] = useState(false);
+  const [verifyOtpSent, setVerifyOtpSent] = useState(false);
+  const [verifyCode, setVerifyCode] = useState("");
+  const [verifyBusy, setVerifyBusy] = useState(false);
+  const [verifyMsg, setVerifyMsg] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
   const [savedItems, setSavedItems] = useState<SavedInsightItem[]>(() => {
     try {
       const raw = localStorage.getItem(SAVED_STORAGE_KEY);
@@ -110,7 +140,32 @@ export function App() {
 
   useEffect(() => {
     document.documentElement.classList.toggle("dark", dark);
+    try {
+      localStorage.setItem(THEME_STORAGE_KEY, dark ? "dark" : "light");
+    } catch {
+      // ignore
+    }
   }, [dark]);
+
+  useEffect(() => {
+    try {
+      sessionStorage.setItem(TAB_STORAGE_KEY, tab);
+    } catch {
+      // ignore
+    }
+  }, [tab]);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setShowQr(false);
+        setShowSaved(false);
+        setShowAccount(false);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
 
   const handleAuthenticated = (u: AuthUser) => {
     setUser(u);
@@ -122,11 +177,61 @@ export function App() {
   };
 
   const handleLogout = () => {
+    setShowAccount(false);
+    setVerifyOtpSent(false);
+    setVerifyCode("");
+    setVerifyMsg(null);
     setUser(null);
     try {
       localStorage.removeItem(USER_STORAGE_KEY);
     } catch {
       // ignore
+    }
+  };
+
+  const handleStartVerifyAccount = async () => {
+    if (!user?.identifier) return;
+    setVerifyBusy(true);
+    setVerifyMsg(null);
+    try {
+      const res = await startVerifyExistingEmail(user.identifier);
+      if (res.success && res.already_verified && res.user) {
+        handleAuthenticated(res.user);
+        setVerifyMsg({ kind: "ok", text: res.message });
+      } else if (res.success) {
+        setVerifyOtpSent(true);
+        setVerifyCode("");
+        setVerifyMsg({ kind: "ok", text: res.message });
+      } else {
+        setVerifyMsg({ kind: "err", text: res.message });
+      }
+    } catch (e: any) {
+      setVerifyMsg({ kind: "err", text: e?.message || "Could not send verification code." });
+    } finally {
+      setVerifyBusy(false);
+    }
+  };
+
+  const handleConfirmVerifyAccount = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!user?.identifier) return;
+    setVerifyBusy(true);
+    setVerifyMsg(null);
+    try {
+      const res = await confirmVerifyExistingEmail({ email: user.identifier, code: verifyCode });
+      if (res.success && res.user) {
+        handleAuthenticated(res.user);
+        setVerifyOtpSent(false);
+        setVerifyCode("");
+        setVerifyMsg({ kind: "ok", text: res.message });
+        showToast("Email verified — upgraded to Verified Member");
+      } else {
+        setVerifyMsg({ kind: "err", text: res.message });
+      }
+    } catch (err: any) {
+      setVerifyMsg({ kind: "err", text: err?.message || "Verification failed." });
+    } finally {
+      setVerifyBusy(false);
     }
   };
 
@@ -310,12 +415,16 @@ export function App() {
             </button>
             <button
               type="button"
-              onClick={handleLogout}
-              title={`Signed in as ${user.display_name} (${user.tier}) — Click to switch account / show login`}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md border border-[var(--border)] bg-[var(--surface)] hover:bg-[var(--surface-subtle)] text-xs font-medium cursor-pointer"
+              onClick={() => {
+                setVerifyMsg(null);
+                setShowAccount(true);
+              }}
+              aria-label="Account Profile"
+              title={`${user.display_name} (${user.tier}) — Account & Session`}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md border border-[var(--border)] bg-[var(--surface)] hover:bg-[var(--surface-subtle)] hover:border-[#C2410C] text-xs font-medium cursor-pointer"
             >
+              <User className="w-3.5 h-3.5 text-[#C2410C]" />
               <span className="max-w-24 truncate hidden sm:inline">{user.display_name}</span>
-              <LogOut className="w-3.5 h-3.5 text-[var(--text-muted)]" />
             </button>
           </div>
         </div>
@@ -549,6 +658,141 @@ export function App() {
                   ))}
                 </div>
               )}
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Account Profile & Session Modal */}
+      <AnimatePresence>
+        {showAccount && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-50 bg-stone-950/60 backdrop-blur-xs flex items-center justify-center p-4"
+          >
+            <motion.div
+              initial={{ scale: 0.95, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0.95, opacity: 0 }}
+              className="card-editorial w-full max-w-sm p-5 space-y-4"
+            >
+              <div className="flex items-center justify-between border-b border-[var(--border)] pb-2.5">
+                <div className="flex items-center gap-2 shrink-0">
+                  <User className="w-4 h-4 text-[#C2410C]" />
+                  <h2 className="text-sm font-bold">Account &amp; Session</h2>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowAccount(false)}
+                  className="p-1 rounded border border-[var(--border)] cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="p-3.5 rounded-lg surface-well border border-[var(--border)] space-y-2 text-xs">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-bold text-sm text-[var(--text-primary)] truncate">
+                    {user.display_name}
+                  </span>
+                  <span
+                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-mono-tech font-semibold border ${
+                      user.email_verified
+                        ? "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800"
+                        : "bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800"
+                    }`}
+                  >
+                    {user.email_verified ? (
+                      <>
+                        <CheckCircle2 className="w-3 h-3" />
+                        Email Verified
+                      </>
+                    ) : (
+                      <>
+                        <ShieldAlert className="w-3 h-3" />
+                        {user.tier}
+                      </>
+                    )}
+                  </span>
+                </div>
+                <div className="text-[11px] font-mono-tech text-[var(--text-muted)] break-all">
+                  {user.identifier}
+                </div>
+                <div className="flex items-center justify-between text-[11px] text-[var(--text-secondary)] pt-1 border-t border-[var(--border)]">
+                  <span>Saved Checks</span>
+                  <span className="font-mono-tech font-semibold">{savedItems.length}</span>
+                </div>
+                {user.member_since && (
+                  <div className="flex items-center justify-between text-[11px] text-[var(--text-secondary)]">
+                    <span>Member Since</span>
+                    <span className="font-mono-tech font-semibold">{user.member_since}</span>
+                  </div>
+                )}
+              </div>
+
+              {verifyMsg && (
+                <div
+                  className={`p-2.5 rounded-md text-xs border ${
+                    verifyMsg.kind === "ok"
+                      ? "bg-emerald-50 text-emerald-800 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-900"
+                      : "bg-red-50 text-red-700 border-red-200 dark:bg-red-950/40 dark:text-red-300 dark:border-red-900"
+                  }`}
+                >
+                  {verifyMsg.text}
+                </div>
+              )}
+
+              {!user.email_verified && user.auth_method === "email_password" && (
+                <div className="space-y-2.5">
+                  {!verifyOtpSent ? (
+                    <button
+                      type="button"
+                      disabled={verifyBusy}
+                      onClick={handleStartVerifyAccount}
+                      className="w-full py-2 rounded-lg text-xs font-semibold bg-[#C2410C] hover:bg-[#9A3412] text-[#FAF8F3] inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+                    >
+                      <MailCheck className="w-3.5 h-3.5" />
+                      {verifyBusy ? "Sending OTP..." : "Verify Your Email (6-Digit OTP)"}
+                    </button>
+                  ) : (
+                    <form onSubmit={handleConfirmVerifyAccount} className="space-y-2">
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        maxLength={6}
+                        value={verifyCode}
+                        onChange={(e) => setVerifyCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                        placeholder="Enter 6-digit OTP code"
+                        className="w-full px-3 py-2 text-center font-mono-tech text-sm font-bold tracking-widest rounded-md input-editorial"
+                      />
+                      <button
+                        type="submit"
+                        disabled={verifyBusy || verifyCode.length < 6}
+                        className="w-full py-2 rounded-lg text-xs font-semibold bg-[#171614] hover:bg-[#C2410C] text-[#FAF8F3] cursor-pointer disabled:opacity-50"
+                      >
+                        {verifyBusy ? "Verifying..." : "Confirm & Upgrade Account"}
+                      </button>
+                    </form>
+                  )}
+                </div>
+              )}
+
+              {user.auth_method === "guest" && (
+                <p className="text-[11px] text-[var(--text-muted)] leading-relaxed">
+                  Guest sessions keep your saved checks locally on this device. Sign out below to create a verified email account anytime.
+                </p>
+              )}
+
+              <button
+                type="button"
+                onClick={handleLogout}
+                className="w-full py-2 rounded-lg text-xs font-semibold border border-[var(--border)] bg-[var(--surface-subtle)] hover:border-red-500 hover:text-red-600 inline-flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <LogOut className="w-3.5 h-3.5" />
+                {user.auth_method === "guest" ? "Switch to Verified Account / Sign In" : "Sign Out"}
+              </button>
             </motion.div>
           </motion.div>
         )}

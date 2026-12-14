@@ -188,6 +188,58 @@ class TestReviewLensV2Engine(unittest.TestCase):
             asset_res = client.get(asset_path)
             self.assertEqual(asset_res.status_code, 200, f"Expected 200 for {asset_path}")
 
+    def test_email_deliverability_guard_and_existing_upgrade(self):
+        from modules.otp_email import _build_email_message, validate_deliverable_email
+        from reviewlens.v2_auth import v2_complete_verify_existing, v2_start_verify_existing
+
+        # Typo suggestion before any SMTP send
+        ok_typo, msg_typo = validate_deliverable_email("vinay@gmial.com", check_dns=False)
+        self.assertFalse(ok_typo)
+        self.assertIn("vinay@gmail.com", msg_typo or "")
+
+        # Disposable domain block
+        ok_disp, _ = validate_deliverable_email("bot@mailinator.com", check_dns=False)
+        self.assertFalse(ok_disp)
+
+        # Branded Sandstone + Copper OTP email template
+        mime = _build_email_message("buyer@gmail.com", "482910", purpose="signup")
+        html_part = next(p for p in mime.walk() if p.get_content_type() == "text/html").get_payload(decode=True).decode("utf-8")
+        self.assertIn("#F4F0E8", html_part)
+        self.assertIn("#C2410C", html_part)
+        self.assertIn("482910", html_part)
+
+        # Upgrade older unverified account cleanly via OTP
+        sent_upgrades = []
+        legacy_db = {
+            "legacy.buyer@example.com": {
+                "name": "Legacy Buyer",
+                "email": "legacy.buyer@example.com",
+                "salt": "s1",
+                "password_hash": "h1",
+                "tier": "Member (unverified)",
+                "email_verified": False,
+            }
+        }
+
+        with (
+            patch("reviewlens.v2_auth._get_user_record", side_effect=lambda em: legacy_db.get(em)),
+            patch("reviewlens.v2_auth._save_user_record", side_effect=lambda em, rec: legacy_db.__setitem__(em, dict(rec)) or True),
+            patch("reviewlens.v2_auth.get_target_cooldown_remaining", return_value=0),
+            patch("reviewlens.v2_auth.check_and_record_dispatch", return_value=(True, "", 60)),
+        ):
+            started = v2_start_verify_existing(
+                "legacy.buyer@example.com",
+                send_fn=lambda to, code: sent_upgrades.append((to, code)) or True,
+            )
+            self.assertTrue(started["success"])
+            self.assertEqual(len(sent_upgrades), 1)
+
+            upgraded = v2_complete_verify_existing("legacy.buyer@example.com", sent_upgrades[0][1])
+            self.assertTrue(upgraded["success"])
+            self.assertTrue(upgraded["user"]["email_verified"])
+            self.assertEqual(upgraded["user"]["tier"], "Verified Member")
+            self.assertTrue(bool(legacy_db["legacy.buyer@example.com"].get("email_verified_at")))
+
 
 if __name__ == "__main__":
     unittest.main()

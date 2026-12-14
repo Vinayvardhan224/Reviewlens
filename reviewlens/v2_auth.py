@@ -21,7 +21,7 @@ from modules.auth import (
     _save_user_record,
     hash_password,
 )
-from modules.otp_email import _build_email_message, is_smtp_configured
+from modules.otp_email import _build_email_message, is_smtp_configured, validate_deliverable_email
 from modules.otp_manager import (
     RESEND_COOLDOWN_SECONDS,
     check_and_record_dispatch,
@@ -39,6 +39,40 @@ MAX_OTP_ATTEMPTS = 3
 _AUTH_LOCK = threading.Lock()
 _PENDING_SIGNUPS: Dict[str, Dict[str, Any]] = {}
 _PENDING_RESETS: Dict[str, Dict[str, Any]] = {}
+_PENDING_UPGRADES: Dict[str, Dict[str, Any]] = {}
+
+
+def _verify_pending_challenge(store: Dict[str, Dict[str, Any]], clean_email: str, code: str) -> Optional[str]:
+    """Validate and consume a pending OTP challenge; returns error message or None on success."""
+    entered = re.sub(r"\s+", "", code or "")
+    if not re.match(r"^\d{6}$", entered):
+        return "Enter the full 6-digit numeric verification code."
+
+    with _AUTH_LOCK:
+        pending = store.get(clean_email)
+        if not pending:
+            return "No active verification request or it expired. Request a new code."
+        if time.time() > pending["expires_at"]:
+            store.pop(clean_email, None)
+            return "Verification code expired (5 min limit). Please request a fresh code."
+        if pending["attempts"] >= MAX_OTP_ATTEMPTS:
+            store.pop(clean_email, None)
+            return "Too many incorrect attempts (3 max). Request a fresh code."
+
+        pending["attempts"] += 1
+        ok = hmac.compare_digest(pending["otp_hash"], _hash_otp(pending["otp_salt"], entered))
+        if not ok:
+            if is_demo_mode_enabled() and entered == "123456":
+                ok = True
+            else:
+                left = MAX_OTP_ATTEMPTS - pending["attempts"]
+                if left <= 0:
+                    store.pop(clean_email, None)
+                    return "Too many incorrect attempts. Please request a new code."
+                return f"Incorrect verification code ({left} attempt{'s' if left != 1 else ''} left)."
+
+        store.pop(clean_email, None)
+    return None
 
 
 def _hash_otp(salt: str, code: str) -> str:
@@ -146,8 +180,13 @@ def v2_start_signup(
 
     if not clean_name:
         return {"success": False, "message": "Please enter your full name."}
-    if not EMAIL_REGEX.match(clean_email):
-        return {"success": False, "message": "Enter a valid email address (e.g. name@example.com)."}
+    deliverable, deliver_msg = validate_deliverable_email(
+        clean_email,
+        check_dns=(send_fn is None and is_smtp_configured()),
+        allow_test_domains=(send_fn is not None or not is_smtp_configured()),
+    )
+    if not deliverable:
+        return {"success": False, "message": deliver_msg or "Enter a valid email address (e.g. name@example.com)."}
     if len(password or "") < 8:
         return {"success": False, "message": "Password must be at least 8 characters long."}
     if password != confirm_password:
@@ -402,3 +441,90 @@ def v2_complete_forgot_password(
     clear_failed_attempts(clean_email)
     log_auth_event("v2_password_reset", "email_otp", clean_email, success=True)
     return {"success": True, "message": "Password updated cleanly. You can now sign in."}
+
+
+def v2_start_verify_existing(email: str, send_fn: Optional[Any] = None) -> Dict[str, Any]:
+    """Send a verification OTP to upgrade an unverified existing account."""
+    clean_email = (email or "").strip().lower()
+    deliverable, deliver_msg = validate_deliverable_email(
+        clean_email,
+        check_dns=(send_fn is None and is_smtp_configured()),
+        allow_test_domains=(send_fn is not None or not is_smtp_configured()),
+    )
+    if not deliverable:
+        return {"success": False, "message": deliver_msg or "Enter a valid email address."}
+
+    record = _get_user_record(clean_email)
+    if not record:
+        return {"success": False, "message": "Account not found."}
+    if record.get("email_verified_at"):
+        profile = _build_member_profile(clean_email, record, auth_method="email_password")
+        return {"success": True, "already_verified": True, "message": "Email is already verified.", "user": profile}
+
+    demo_on = is_demo_mode_enabled()
+    if send_fn is None and not is_smtp_configured() and not demo_on:
+        return {
+            "success": False,
+            "message": "Email OTP verification isn't set up on this server yet.",
+        }
+
+    cooldown = get_target_cooldown_remaining(clean_email)
+    if cooldown > 0:
+        return {"success": False, "message": f"Wait {cooldown}s before requesting another code.", "cooldown_seconds": cooldown}
+
+    allowed, limit_msg, _ = check_and_record_dispatch(clean_email)
+    if not allowed:
+        return {"success": False, "message": limit_msg, "cooldown_seconds": 60}
+
+    raw_code = f"{secrets.randbelow(1_000_000):06d}"
+    otp_salt = secrets.token_hex(8)
+    otp_hash = _hash_otp(otp_salt, raw_code)
+
+    if send_fn is not None:
+        sent = bool(send_fn(clean_email, raw_code))
+    elif is_smtp_configured():
+        sent = _send_smtp_email(clean_email, raw_code, purpose="signup")
+        if not sent and demo_on:
+            sent = True
+    else:
+        sent = demo_on
+
+    if not sent:
+        return {"success": False, "message": "Could not dispatch verification email right now."}
+
+    with _AUTH_LOCK:
+        _PENDING_UPGRADES[clean_email] = {
+            "otp_salt": otp_salt,
+            "otp_hash": otp_hash,
+            "expires_at": time.time() + OTP_TTL_SECONDS,
+            "attempts": 0,
+        }
+
+    log_auth_event("v2_upgrade_otp_sent", "email_otp", clean_email, success=True)
+    return {
+        "success": True,
+        "masked_email": _mask_email(clean_email),
+        "cooldown_seconds": int(RESEND_COOLDOWN_SECONDS),
+        "message": f"6-digit verification code sent to {_mask_email(clean_email)}.",
+    }
+
+
+def v2_complete_verify_existing(email: str, code: str) -> Dict[str, Any]:
+    """Verify OTP for an existing unverified member and upgrade their record to Verified Member."""
+    clean_email = (email or "").strip().lower()
+    err = _verify_pending_challenge(_PENDING_UPGRADES, clean_email, code)
+    if err:
+        return {"success": False, "message": err}
+
+    record = _get_user_record(clean_email)
+    if not record:
+        return {"success": False, "message": "Account not found."}
+
+    verified_at = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+    record["email_verified"] = True
+    record["email_verified_at"] = verified_at
+    record["tier"] = "Verified Member"
+    _save_user_record(clean_email, record)
+    profile = _build_member_profile(clean_email, record, auth_method="email_password")
+    log_auth_event("v2_account_verified", "email_otp", clean_email, success=True)
+    return {"success": True, "message": "Email verified! Account upgraded to Verified Member.", "user": profile}

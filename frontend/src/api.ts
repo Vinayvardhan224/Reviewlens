@@ -174,6 +174,32 @@ export function completePasswordReset(payload: {
   });
 }
 
+export function startVerifyExistingEmail(email: string): Promise<{
+  success: boolean;
+  already_verified?: boolean;
+  masked_email?: string;
+  cooldown_seconds?: number;
+  message: string;
+  user?: AuthUser;
+}> {
+  return reqJson("/api/v2/auth/verify-existing/start", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email }),
+  });
+}
+
+export function confirmVerifyExistingEmail(payload: {
+  email: string;
+  code: string;
+}): Promise<{ success: boolean; message: string; user?: AuthUser }> {
+  return reqJson("/api/v2/auth/verify-existing/confirm", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+}
+
 export function analyzeBatchReviews(
   reviews: { text: string; rating?: number | null; title?: string | null }[]
 ): Promise<BatchAnalysisResult> {

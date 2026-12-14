@@ -39,10 +39,12 @@ from reviewlens.v2_engine import (
 from reviewlens.v2_auth import (
     get_auth_capabilities,
     v2_complete_forgot_password,
+    v2_complete_verify_existing,
     v2_guest_session,
     v2_login,
     v2_start_forgot_password,
     v2_start_signup,
+    v2_start_verify_existing,
     v2_verify_signup,
 )
 import pandas as pd
@@ -553,3 +555,13 @@ def v2_auth_reset(req: V2ResetPasswordRequest):
         new_password=req.new_password,
         confirm_password=req.confirm_password,
     )
+
+
+@app.post("/api/v2/auth/verify-existing/start")
+def v2_auth_verify_existing_start(req: V2ForgotRequest):
+    return v2_start_verify_existing(email=req.email)
+
+
+@app.post("/api/v2/auth/verify-existing/confirm")
+def v2_auth_verify_existing_confirm(req: V2VerifyOtpRequest):
+    return v2_complete_verify_existing(email=req.email, code=req.code)

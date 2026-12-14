@@ -1055,7 +1055,7 @@ export const AuthGateView: React.FC<Props> = ({
                         className="inline-flex items-center gap-1 text-xs text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
                       >
                         <ArrowLeft className="w-3.5 h-3.5" />
-                        Back
+                        Wrong email? Go back
                       </button>
                       <div className="inline-flex items-center gap-1.5 text-[11px] font-mono-tech text-[var(--text-muted)]">
                         {cooldown > 0 ? (
@@ -1112,6 +1112,9 @@ export const AuthGateView: React.FC<Props> = ({
                         />
                       ))}
                     </div>
+                    <p className="text-[11px] text-[var(--text-muted)]">
+                      Check Spam/Junk if it doesn&apos;t arrive within 30s, or confirm there are no typos in your address.
+                    </p>
                     {mode === "reset" && (
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                         <div className="relative">

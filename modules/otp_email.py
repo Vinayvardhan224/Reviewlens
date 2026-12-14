@@ -8,7 +8,7 @@ Handles secure 6-digit email verification code dispatch and validation:
   - Multi-part MIME (plain text + branded dark-themed HTML)
 """
 
-from typing import Dict, Any, Optional, Callable
+from typing import Dict, Any, Optional, Callable, Tuple
 import os
 import re
 import smtplib
@@ -36,11 +36,94 @@ def is_smtp_configured() -> bool:
     return bool(user and password and "@" in user)
 
 
+_COMMON_DOMAIN_TYPOS = {
+    "gmial.com": "gmail.com",
+    "gmal.com": "gmail.com",
+    "gamil.com": "gmail.com",
+    "gnail.com": "gmail.com",
+    "gmaill.com": "gmail.com",
+    "gmail.con": "gmail.com",
+    "gmail.co": "gmail.com",
+    "gmail.cm": "gmail.com",
+    "yaho.com": "yahoo.com",
+    "yahooo.com": "yahoo.com",
+    "yahoo.con": "yahoo.com",
+    "hotmal.com": "hotmail.com",
+    "hotmai.com": "hotmail.com",
+    "hotmail.con": "hotmail.com",
+    "outlok.com": "outlook.com",
+    "outllok.com": "outlook.com",
+    "outlook.con": "outlook.com",
+    "iclod.com": "icloud.com",
+    "icloud.con": "icloud.com",
+    "protonmal.com": "protonmail.com",
+}
+
+_DISPOSABLE_DOMAINS = {
+    "mailinator.com",
+    "tempmail.com",
+    "temp-mail.org",
+    "10minutemail.com",
+    "guerrillamail.com",
+    "yopmail.com",
+    "trashmail.com",
+    "sharklasers.com",
+    "getnada.com",
+    "dispostable.com",
+    "maildrop.cc",
+}
+
+_PLACEHOLDER_DOMAINS = {
+    "example.com",
+    "example.org",
+    "example.net",
+    "test.com",
+    "fake.com",
+    "invalid",
+}
+
+
 def _validate_email(email: str) -> bool:
     """Strict syntactic validation of email address."""
     if not email or not isinstance(email, str):
         return False
     return bool(re.match(EMAIL_REGEX, email.strip()))
+
+
+def validate_deliverable_email(
+    email: str,
+    check_dns: bool = False,
+    allow_test_domains: bool = True,
+) -> Tuple[bool, Optional[str]]:
+    """Pre-SMTP deliverability guard: catches typos, disposable domains, and dead hosts."""
+    clean = (email or "").strip().lower()
+    if not _validate_email(clean):
+        return False, "Please enter a valid email address."
+
+    local, _, domain = clean.partition("@")
+    if not local or not domain:
+        return False, "Please enter a valid email address."
+
+    if domain in _COMMON_DOMAIN_TYPOS:
+        suggested = _COMMON_DOMAIN_TYPOS[domain]
+        return False, f"Did you mean {local}@{suggested}? Please check your email spelling."
+
+    if domain in _DISPOSABLE_DOMAINS or (not allow_test_domains and domain in _PLACEHOLDER_DOMAINS):
+        return False, "Please use a real, active email address rather than a disposable or placeholder domain."
+
+    if check_dns:
+        try:
+            socket.getaddrinfo(domain, None)
+        except socket.gaierror:
+            try:
+                socket.getaddrinfo("gmail.com", None)
+                return False, f"Email domain '{domain}' could not be found. Check your email spelling."
+            except socket.gaierror:
+                pass
+        except Exception:
+            pass
+
+    return True, None
 
 
 def _build_email_message(to_email: str, otp_code: str, purpose: str) -> MIMEMultipart:
@@ -68,7 +151,7 @@ def _build_email_message(to_email: str, otp_code: str, purpose: str) -> MIMEMult
         "— The ReviewLens Security Team\n"
     )
 
-    # HTML version matching dark purple theme
+    # HTML version matching ReviewLens Sandstone & Burnt Copper editorial palette
     html_content = f"""
     <!DOCTYPE html>
     <html>
@@ -76,37 +159,46 @@ def _build_email_message(to_email: str, otp_code: str, purpose: str) -> MIMEMult
       <meta charset="utf-8">
       <title>{subject}</title>
     </head>
-    <body style="margin: 0; padding: 24px; background-color: #07051A; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; color: #FFFFFF;">
-      <table align="center" border="0" cellpadding="0" cellspacing="0" width="100%" style="max-width: 520px; background: #120E26; border: 1px solid rgba(155, 92, 255, 0.4); border-radius: 16px; padding: 32px; box-shadow: 0 10px 30px rgba(0,0,0,0.5);">
+    <body style="margin: 0; padding: 28px 16px; background-color: #F4F0E8; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; color: #171614;">
+      <table align="center" border="0" cellpadding="0" cellspacing="0" width="100%" style="max-width: 520px; background: #FAF8F3; border: 1px solid #DFD9CE; border-radius: 14px; padding: 32px; box-shadow: 0 8px 24px rgba(23,22,20,0.06);">
         <tr>
-          <td align="center" style="padding-bottom: 20px;">
-            <div style="display: inline-block; width: 44px; height: 44px; border-radius: 12px; background: linear-gradient(135deg, #7138F5 0%, #9B5CFF 100%); line-height: 44px; text-align: center; font-size: 20px; color: #FFFFFF;">★</div>
-            <div style="font-size: 22px; font-weight: 800; color: #FFFFFF; margin-top: 8px;">Review<span style="color: #9B5CFF;">Lens</span></div>
+          <td style="padding-bottom: 18px; border-bottom: 1px solid #DFD9CE;">
+            <table border="0" cellpadding="0" cellspacing="0" width="100%">
+              <tr>
+                <td style="width: 36px;">
+                  <div style="width: 32px; height: 32px; border-radius: 7px; background: #C2410C; line-height: 32px; text-align: center; font-family: monospace; font-size: 13px; font-weight: 800; color: #FAF8F3;">RL</div>
+                </td>
+                <td style="padding-left: 10px;">
+                  <div style="font-size: 19px; font-weight: 700; color: #171614; letter-spacing: -0.02em;">ReviewLens</div>
+                  <div style="font-size: 11px; color: #78716C; font-family: monospace;">CONSUMER REVIEW INTELLIGENCE</div>
+                </td>
+              </tr>
+            </table>
           </td>
         </tr>
         <tr>
-          <td style="color: #E2E8F0; font-size: 15px; line-height: 1.6; padding-bottom: 20px;">
+          <td style="color: #44403C; font-size: 15px; line-height: 1.6; padding: 22px 0 16px 0;">
             Hello,<br><br>
-            Please use the following 6-digit verification code to complete your security verification on <b>ReviewLens</b>:
+            Use this 6-digit verification code to confirm your email on <b>ReviewLens</b>:
           </td>
         </tr>
         <tr>
-          <td align="center" style="padding: 16px 0 24px 0;">
-            <div style="display: inline-block; background: rgba(113, 56, 245, 0.2); border: 2px solid #9B5CFF; border-radius: 12px; padding: 14px 28px; font-size: 32px; font-weight: 800; letter-spacing: 8px; color: #22D3EE;">
+          <td align="center" style="padding: 12px 0 22px 0;">
+            <div style="display: inline-block; background: #171614; border: 1px solid #C2410C; border-radius: 10px; padding: 14px 30px; font-family: monospace; font-size: 30px; font-weight: 800; letter-spacing: 8px; color: #FAF8F3;">
               {otp_code}
             </div>
           </td>
         </tr>
         <tr>
-          <td style="color: #94A3B8; font-size: 13px; line-height: 1.5; padding-bottom: 24px; border-bottom: 1px solid rgba(255, 255, 255, 0.1);">
-            ⏱️ <b>This code is valid for 5 minutes</b> (max 3 verification attempts).<br>
-            🔒 For security reasons, never share this code with anyone.
+          <td style="color: #57534E; font-size: 13px; line-height: 1.55; padding-bottom: 20px; border-bottom: 1px solid #DFD9CE;">
+            This code expires in <b>5 minutes</b> (up to 3 verification attempts).<br>
+            For your security, never share this code with anyone.
           </td>
         </tr>
         <tr>
-          <td style="color: #64748B; font-size: 12px; line-height: 1.5; padding-top: 20px; text-align: center;">
-            If you did not request this verification, please safely ignore this message.<br>
-            &copy; 2026 ReviewLens Product Intelligence Platform.
+          <td style="color: #78716C; font-size: 12px; line-height: 1.5; padding-top: 18px;">
+            If you didn&apos;t request this code, you can safely ignore this message.<br>
+            &copy; 2026 ReviewLens
           </td>
         </tr>
       </table>
@@ -137,8 +229,13 @@ def send_email_otp(
     """
     clean_email = email.strip().lower() if email else ""
 
-    if not _validate_email(clean_email):
-        return {"success": False, "message": "Please enter a valid email address."}
+    deliverable, err_msg = validate_deliverable_email(
+        clean_email,
+        check_dns=(send_fn is None and is_smtp_configured()),
+        allow_test_domains=(send_fn is not None or not is_smtp_configured()),
+    )
+    if not deliverable:
+        return {"success": False, "message": err_msg or "Please enter a valid email address."}
 
     # Check resend cooldown across session and persistent disk
     cooldown = max(

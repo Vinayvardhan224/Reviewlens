@@ -5,8 +5,10 @@ import {
   AlertTriangle,
   BookmarkCheck,
   BookmarkPlus,
+  Check,
   ChevronDown,
   ChevronUp,
+  Copy,
   Cpu,
   GitBranch,
   Play,
@@ -78,6 +80,7 @@ export const NlpLabView: React.FC<Props> = ({ handoffReview, onSaveInsight, onTo
   const [error, setError] = useState<string | null>(null);
   const [showGrammar, setShowGrammar] = useState(false);
   const [savedNotice, setSavedNotice] = useState(false);
+  const [copiedNotice, setCopiedNotice] = useState(false);
 
   const runAnalysis = async (
     nextText = text,
@@ -141,6 +144,32 @@ export const NlpLabView: React.FC<Props> = ({ handoffReview, onSaveInsight, onTo
     });
     setSavedNotice(true);
     onToast?.("Review check saved to bookmarks");
+  };
+
+  const handleCopySummary = async () => {
+    if (!result) return;
+    const riskPct = Math.round(result.authenticity.fake_probability * 100);
+    const clauses = result.clauses
+      .slice(0, 4)
+      .map((c) => `- [${c.label}] ${c.clause}`)
+      .join("\n");
+    const summary = [
+      `ReviewLens Check: ${result.primary_verdict}`,
+      `Fake / Bot Risk: ${riskPct}% (${result.authenticity.verdict})`,
+      rating !== null ? `Star Rating: ${rating}/5` : null,
+      result.rating_mismatch ? `Alert: ${result.rating_mismatch}` : null,
+      clauses ? `Key Clauses:\n${clauses}` : null,
+    ]
+      .filter(Boolean)
+      .join("\n");
+    try {
+      await navigator.clipboard.writeText(summary);
+      setCopiedNotice(true);
+      onToast?.("Summary copied to clipboard");
+      setTimeout(() => setCopiedNotice(false), 1800);
+    } catch {
+      onToast?.("Clipboard unavailable in this browser context");
+    }
   };
 
   return (
@@ -217,6 +246,25 @@ export const NlpLabView: React.FC<Props> = ({ handoffReview, onSaveInsight, onTo
               >
                 <RotateCcw className="w-3.5 h-3.5" />
                 Reset {disabledIndices.length} muted
+              </button>
+            )}
+            {result && (
+              <button
+                type="button"
+                onClick={handleCopySummary}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium border border-[var(--border)] bg-[var(--surface)] hover:border-[#C2410C] cursor-pointer"
+              >
+                {copiedNotice ? (
+                  <>
+                    <Check className="w-3.5 h-3.5 text-emerald-600" />
+                    Copied
+                  </>
+                ) : (
+                  <>
+                    <Copy className="w-3.5 h-3.5" />
+                    Copy
+                  </>
+                )}
               </button>
             )}
             {result && onSaveInsight && (
