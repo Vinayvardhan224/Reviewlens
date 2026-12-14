@@ -11,6 +11,9 @@ import socket
 import threading
 import time
 from typing import Any, Dict, Optional
+from urllib.parse import urlencode
+
+import httpx
 
 from modules.audit_logger import log_auth_event
 from modules.auth import (
@@ -40,6 +43,8 @@ _AUTH_LOCK = threading.Lock()
 _PENDING_SIGNUPS: Dict[str, Dict[str, Any]] = {}
 _PENDING_RESETS: Dict[str, Dict[str, Any]] = {}
 _PENDING_UPGRADES: Dict[str, Dict[str, Any]] = {}
+_PENDING_GOOGLE_STATES: Dict[str, float] = {}
+_PENDING_GOOGLE_TOKENS: Dict[str, Dict[str, Any]] = {}
 
 
 def _verify_pending_challenge(store: Dict[str, Dict[str, Any]], clean_email: str, code: str) -> Optional[str]:
@@ -110,6 +115,12 @@ def _send_smtp_email(to_email: str, raw_code: str, purpose: str = "signup") -> b
         return False
 
 
+def is_google_oauth_configured() -> bool:
+    cid = get_secret("GOOGLE_CLIENT_ID", "").strip()
+    csec = get_secret("GOOGLE_CLIENT_SECRET", "").strip()
+    return bool(cid and csec)
+
+
 def get_auth_capabilities() -> Dict[str, Any]:
     lan_ips = []
     try:
@@ -123,6 +134,7 @@ def get_auth_capabilities() -> Dict[str, Any]:
     return {
         "smtp_configured": is_smtp_configured(),
         "demo_mode": is_demo_mode_enabled(),
+        "google_oauth_configured": is_google_oauth_configured(),
         "lan_urls": [f"http://{ip}:8000" for ip in lan_ips[:3]],
     }
 
@@ -528,3 +540,113 @@ def v2_complete_verify_existing(email: str, code: str) -> Dict[str, Any]:
     profile = _build_member_profile(clean_email, record, auth_method="email_password")
     log_auth_event("v2_account_verified", "email_otp", clean_email, success=True)
     return {"success": True, "message": "Email verified! Account upgraded to Verified Member.", "user": profile}
+
+
+def v2_google_auth_url(redirect_uri: str) -> Optional[str]:
+    """Build Google OAuth 2.0 consent URL with CSRF state token."""
+    client_id = get_secret("GOOGLE_CLIENT_ID", "").strip()
+    client_secret = get_secret("GOOGLE_CLIENT_SECRET", "").strip()
+    if not (client_id and client_secret):
+        return None
+    cb = get_secret("GOOGLE_REDIRECT_URI", "").strip() or redirect_uri
+    state = secrets.token_urlsafe(24)
+    now = time.time()
+    with _AUTH_LOCK:
+        for k, exp in list(_PENDING_GOOGLE_STATES.items()):
+            if exp < now:
+                _PENDING_GOOGLE_STATES.pop(k, None)
+        _PENDING_GOOGLE_STATES[state] = now + 600.0
+    params = urlencode(
+        {
+            "client_id": client_id,
+            "redirect_uri": cb,
+            "response_type": "code",
+            "scope": "openid email profile",
+            "state": state,
+            "prompt": "select_account",
+        }
+    )
+    return f"https://accounts.google.com/o/oauth2/v2/auth?{params}"
+
+
+def v2_google_callback(code: str, state: str, redirect_uri: str) -> Dict[str, Any]:
+    """Exchange Google authorization code for verified user info and mint one-time exchange token."""
+    client_id = get_secret("GOOGLE_CLIENT_ID", "").strip()
+    client_secret = get_secret("GOOGLE_CLIENT_SECRET", "").strip()
+    cb = get_secret("GOOGLE_REDIRECT_URI", "").strip() or redirect_uri
+    if not (client_id and client_secret):
+        return {"success": False, "message": "Google OAuth is not configured on this server."}
+
+    with _AUTH_LOCK:
+        exp = _PENDING_GOOGLE_STATES.pop(state or "", None)
+    if not exp or exp < time.time():
+        return {"success": False, "message": "Google login session expired. Please try again."}
+
+    try:
+        tok_resp = httpx.post(
+            "https://oauth2.googleapis.com/token",
+            data={
+                "code": code,
+                "client_id": client_id,
+                "client_secret": client_secret,
+                "redirect_uri": cb,
+                "grant_type": "authorization_code",
+            },
+            timeout=10.0,
+        )
+        if tok_resp.status_code != 200:
+            return {"success": False, "message": "Google token exchange failed."}
+        access_token = tok_resp.json().get("access_token")
+        if not access_token:
+            return {"success": False, "message": "Google did not return an access token."}
+
+        user_resp = httpx.get(
+            "https://openidconnect.googleapis.com/v1/userinfo",
+            headers={"Authorization": f"Bearer {access_token}"},
+            timeout=10.0,
+        )
+        if user_resp.status_code != 200:
+            return {"success": False, "message": "Failed to fetch Google profile."}
+        info = user_resp.json()
+    except Exception:
+        return {"success": False, "message": "Network error communicating with Google."}
+
+    email = (info.get("email") or "").strip().lower()
+    if not email or not info.get("email_verified", False):
+        return {"success": False, "message": "Google email address must be verified."}
+
+    name = (info.get("name") or email.split("@")[0]).strip()
+    existing = _get_user_record(email) or {}
+    verified_at = existing.get("email_verified_at") or time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+    member_since = existing.get("member_since") or time.strftime("%b %Y")
+    record = {
+        **existing,
+        "name": name,
+        "email": email,
+        "member_since": member_since,
+        "tier": "Verified Member",
+        "auth_method": "google",
+        "email_verified": True,
+        "email_verified_at": verified_at,
+    }
+    _save_user_record(email, record)
+    profile = _build_member_profile(email, record, auth_method="google")
+    log_auth_event("v2_google_login", "google", email, success=True)
+
+    one_time = secrets.token_urlsafe(24)
+    now = time.time()
+    with _AUTH_LOCK:
+        for k, item in list(_PENDING_GOOGLE_TOKENS.items()):
+            if item["expires_at"] < now:
+                _PENDING_GOOGLE_TOKENS.pop(k, None)
+        _PENDING_GOOGLE_TOKENS[one_time] = {"user": profile, "expires_at": now + 120.0}
+    return {"success": True, "exchange_token": one_time}
+
+
+def v2_google_exchange(token: str) -> Dict[str, Any]:
+    """Consume one-time Google OAuth token and return AuthUser profile."""
+    with _AUTH_LOCK:
+        entry = _PENDING_GOOGLE_TOKENS.pop((token or "").strip(), None)
+    if not entry or entry["expires_at"] < time.time():
+        return {"success": False, "message": "Google sign-in token expired. Please try again."}
+    return {"success": True, "user": entry["user"]}

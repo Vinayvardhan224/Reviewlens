@@ -13,12 +13,15 @@ import {
   X,
 } from "lucide-react";
 import { compareProducts, fetchProducts } from "../api";
-import type { CompareResponse, ProductSummary, SavedInsightItem } from "../types";
+import type { CompareResponse, DealbreakerRules, ProductSummary, SavedInsightItem } from "../types";
 
 interface Props {
   compareIds: string[];
   onSetCompareIds: (ids: string[]) => void;
   onSaveInsight?: (item: SavedInsightItem) => void;
+  shortlist?: string[];
+  onToggleShortlist?: (id: string) => void;
+  dealbreakers?: DealbreakerRules;
   onToast?: (msg: string) => void;
 }
 
@@ -174,6 +177,9 @@ export const CompareView: React.FC<Props> = ({
   compareIds,
   onSetCompareIds,
   onSaveInsight,
+  shortlist = [],
+  onToggleShortlist,
+  dealbreakers,
   onToast,
 }) => {
   const [allProducts, setAllProducts] = useState<ProductSummary[]>([]);
@@ -441,7 +447,13 @@ export const CompareView: React.FC<Props> = ({
                 {result.leaderboard.map((lb, idx) => {
                   const matchedProd = result.products.find((p) => p.product_id === lb.product_id);
                   const isWinner = result.winner_id === lb.product_id;
+                  const isShortlisted = shortlist.includes(lb.product_id);
                   const pct = Math.min(Math.max((lb.composite_score / maxBuyScore) * 100, 8), 100);
+                  const failsRule =
+                    dealbreakers &&
+                    matchedProd &&
+                    ((dealbreakers.min_rating > 0 && matchedProd.avg_rating < dealbreakers.min_rating) ||
+                      (dealbreakers.min_overall_nss > -100 && lb.overall_nss < dealbreakers.min_overall_nss));
                   return (
                     <div
                       key={lb.product_id}
@@ -464,6 +476,28 @@ export const CompareView: React.FC<Props> = ({
                           </div>
                           <div className="text-xs font-semibold text-[#FAF8F3] truncate mt-0.5">
                             {lb.title}
+                          </div>
+                          <div className="flex items-center justify-between gap-2 mt-1">
+                            {dealbreakers ? (
+                              <span className={`text-[10px] font-mono-tech ${failsRule ? "text-amber-300" : "text-emerald-300"}`}>
+                                {failsRule ? "Below dealbreaker threshold" : "Passes dealbreakers"}
+                              </span>
+                            ) : (
+                              <span />
+                            )}
+                            {onToggleShortlist && (
+                              <button
+                                type="button"
+                                onClick={() => onToggleShortlist(lb.product_id)}
+                                className={`text-[10px] font-mono-tech px-1.5 py-0.5 rounded border cursor-pointer ${
+                                  isShortlisted
+                                    ? "border-[#C2410C] bg-[#C2410C] text-[#FAF8F3]"
+                                    : "border-white/20 text-[#D6CEC0] hover:border-[#C2410C]"
+                                }`}
+                              >
+                                {isShortlisted ? "Shortlisted" : "+ Shortlist"}
+                              </button>
+                            )}
                           </div>
                         </div>
                       </div>

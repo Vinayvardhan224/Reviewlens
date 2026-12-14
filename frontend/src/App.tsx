@@ -3,12 +3,14 @@ import { AnimatePresence, motion } from "framer-motion";
 import {
   Bookmark,
   CheckCircle2,
+  Copy,
   Download,
   FileSpreadsheet,
   Grid2x2,
   LogOut,
   MailCheck,
   Moon,
+  Puzzle,
   QrCode,
   Scale,
   Search,
@@ -25,9 +27,19 @@ import {
   confirmVerifyExistingEmail,
   fetchAuthCapabilities,
   fetchOverview,
+  fetchWorkspace,
+  saveWorkspace,
+  startGuestSession,
   startVerifyExistingEmail,
 } from "./api";
-import type { AuthCapabilities, AuthUser, OverviewResponse, SavedInsightItem, ViewTab } from "./types";
+import type {
+  AuthCapabilities,
+  AuthUser,
+  DealbreakerRules,
+  OverviewResponse,
+  SavedInsightItem,
+  ViewTab,
+} from "./types";
 import { AuthGateView } from "./components/AuthGateView";
 import { NlpLabView } from "./components/NlpLabView";
 import { CatalogView } from "./components/CatalogView";
@@ -45,8 +57,17 @@ const TABS: { id: ViewTab; label: string; shortLabel: string; icon: typeof Shiel
 
 const USER_STORAGE_KEY = "reviewlens_v2_user";
 const SAVED_STORAGE_KEY = "reviewlens_v2_saved";
+const SHORTLIST_STORAGE_KEY = "reviewlens_v2_shortlist";
+const DEALBREAKERS_STORAGE_KEY = "reviewlens_v2_dealbreakers";
 const THEME_STORAGE_KEY = "reviewlens_v2_theme";
 const TAB_STORAGE_KEY = "reviewlens_v2_tab";
+
+const DEFAULT_DEALBREAKERS: DealbreakerRules = {
+  min_rating: 0,
+  max_fake_pct: 40,
+  min_overall_nss: -100,
+  banned_keywords: [],
+};
 
 export function App() {
   const [user, setUser] = useState<AuthUser | null>(() => {
@@ -76,12 +97,30 @@ export function App() {
   const [overview, setOverview] = useState<OverviewResponse | null>(null);
   const [compareIds, setCompareIds] = useState<string[]>([]);
   const [showQr, setShowQr] = useState(false);
+  const [showExt, setShowExt] = useState(false);
   const [showSaved, setShowSaved] = useState(false);
   const [showAccount, setShowAccount] = useState(false);
   const [verifyOtpSent, setVerifyOtpSent] = useState(false);
   const [verifyCode, setVerifyCode] = useState("");
   const [verifyBusy, setVerifyBusy] = useState(false);
   const [verifyMsg, setVerifyMsg] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
+  const [shortlist, setShortlist] = useState<string[]>(() => {
+    try {
+      const raw = localStorage.getItem(SHORTLIST_STORAGE_KEY);
+      return raw ? (JSON.parse(raw) as string[]) : [];
+    } catch {
+      return [];
+    }
+  });
+  const [dealbreakers, setDealbreakers] = useState<DealbreakerRules>(() => {
+    try {
+      const raw = localStorage.getItem(DEALBREAKERS_STORAGE_KEY);
+      return raw ? { ...DEFAULT_DEALBREAKERS, ...(JSON.parse(raw) as Partial<DealbreakerRules>) } : DEFAULT_DEALBREAKERS;
+    } catch {
+      return DEFAULT_DEALBREAKERS;
+    }
+  });
+  const [syncReady, setSyncReady] = useState(false);
   const [savedItems, setSavedItems] = useState<SavedInsightItem[]>(() => {
     try {
       const raw = localStorage.getItem(SAVED_STORAGE_KEY);
@@ -124,6 +163,49 @@ export function App() {
       setInstallPrompt(e);
     };
     window.addEventListener("beforeinstallprompt", onBeforeInstall);
+
+    // Extension / Bookmarklet deep-link import (?check=... or ?batch=...)
+    try {
+      const sp = new URLSearchParams(window.location.search);
+      const extCheck = sp.get("check");
+      const extBatch = sp.get("batch");
+      if (extCheck && extCheck.trim()) {
+        setHandoffReview({ text: extCheck.trim(), rating: null, nonce: Date.now() });
+        setTab("lab");
+        if (!localStorage.getItem(USER_STORAGE_KEY)) {
+          startGuestSession()
+            .then((res) => {
+              if (res.success && res.user) handleAuthenticated(res.user);
+            })
+            .catch(() => null);
+        }
+        sp.delete("check");
+        window.history.replaceState({}, "", `${window.location.pathname}${sp.toString() ? `?${sp.toString()}` : ""}`);
+      } else if (extBatch && extBatch.trim()) {
+        const lines = extBatch
+          .split(/\r?\n---\r?\n|\r?\n/)
+          .map((s) => s.trim())
+          .filter((s) => s.length >= 12)
+          .slice(0, 40)
+          .map((text) => ({ text, rating: null }));
+        if (lines.length > 0) {
+          setHandoffBatch({ label: "Browser Page Import", reviews: lines, nonce: Date.now() });
+          setTab("batch");
+          if (!localStorage.getItem(USER_STORAGE_KEY)) {
+            startGuestSession()
+              .then((res) => {
+                if (res.success && res.user) handleAuthenticated(res.user);
+              })
+              .catch(() => null);
+          }
+        }
+        sp.delete("batch");
+        window.history.replaceState({}, "", `${window.location.pathname}${sp.toString() ? `?${sp.toString()}` : ""}`);
+      }
+    } catch {
+      // ignore invalid URL search params
+    }
+
     return () => window.removeEventListener("beforeinstallprompt", onBeforeInstall);
   }, []);
 
@@ -159,6 +241,7 @@ export function App() {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         setShowQr(false);
+        setShowExt(false);
         setShowSaved(false);
         setShowAccount(false);
       }
@@ -166,6 +249,57 @@ export function App() {
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
+
+  // Load workspace (saved checks, shortlist & dealbreakers) for authenticated accounts
+  useEffect(() => {
+    if (!user?.identifier || user.auth_method === "guest") {
+      setSyncReady(false);
+      return;
+    }
+    let active = true;
+    fetchWorkspace(user.identifier)
+      .then((ws) => {
+        if (!active) return;
+        if (ws.saved_items?.length) setSavedItems(ws.saved_items);
+        if (ws.shortlist?.length) setShortlist(ws.shortlist);
+        if (ws.dealbreakers && Object.keys(ws.dealbreakers).length > 0) {
+          setDealbreakers({ ...DEFAULT_DEALBREAKERS, ...ws.dealbreakers });
+        }
+        setSyncReady(true);
+      })
+      .catch(() => {
+        if (active) setSyncReady(true);
+      });
+    return () => {
+      active = false;
+    };
+  }, [user?.identifier, user?.auth_method]);
+
+  // Debounced server sync when authenticated workspace state updates
+  useEffect(() => {
+    try {
+      localStorage.setItem(SHORTLIST_STORAGE_KEY, JSON.stringify(shortlist));
+      localStorage.setItem(DEALBREAKERS_STORAGE_KEY, JSON.stringify(dealbreakers));
+    } catch {
+      // ignore storage errors
+    }
+    if (!syncReady || !user?.identifier || user.auth_method === "guest") return;
+    const tid = setTimeout(() => {
+      saveWorkspace({
+        user_key: user.identifier,
+        saved_items: savedItems,
+        shortlist,
+        dealbreakers,
+      }).catch(() => null);
+    }, 650);
+    return () => clearTimeout(tid);
+  }, [syncReady, user?.identifier, user?.auth_method, savedItems, shortlist, dealbreakers]);
+
+  const toggleShortlist = (pid: string) => {
+    setShortlist((prev) =>
+      prev.includes(pid) ? prev.filter((x) => x !== pid) : [...prev, pid]
+    );
+  };
 
   const handleAuthenticated = (u: AuthUser) => {
     setUser(u);
@@ -398,6 +532,15 @@ export function App() {
             </button>
             <button
               type="button"
+              onClick={() => setShowExt(true)}
+              aria-label="Chrome and Edge Extension"
+              title="Browser Extension & Bookmarklet"
+              className="p-2 rounded-md border border-[var(--border)] bg-[var(--surface)] hover:bg-[var(--surface-subtle)] cursor-pointer"
+            >
+              <Puzzle className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
               onClick={() => setShowQr(true)}
               aria-label="Open on Phone QR"
               title="Open on Mobile Phone (QR)"
@@ -450,6 +593,10 @@ export function App() {
               compareIds={compareIds}
               onToggleCompare={toggleCompare}
               onGoCompare={() => setTab("compare")}
+              shortlist={shortlist}
+              onToggleShortlist={toggleShortlist}
+              dealbreakers={dealbreakers}
+              onUpdateDealbreakers={setDealbreakers}
               onToast={showToast}
             />
           )}
@@ -458,6 +605,9 @@ export function App() {
               compareIds={compareIds}
               onSetCompareIds={setCompareIds}
               onSaveInsight={saveInsight}
+              shortlist={shortlist}
+              onToggleShortlist={toggleShortlist}
+              dealbreakers={dealbreakers}
               onToast={showToast}
             />
           )}
@@ -663,6 +813,91 @@ export function App() {
         )}
       </AnimatePresence>
 
+      {/* Browser Extension & Bookmarklet Modal */}
+      <AnimatePresence>
+        {showExt && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-50 bg-stone-950/60 backdrop-blur-xs flex items-center justify-center p-4"
+          >
+            <motion.div
+              initial={{ scale: 0.95, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0.95, opacity: 0 }}
+              className="card-editorial w-full max-w-md p-5 space-y-4"
+            >
+              <div className="flex items-center justify-between border-b border-[var(--border)] pb-2.5">
+                <div className="flex items-center gap-2">
+                  <Puzzle className="w-4 h-4 text-[#C2410C]" />
+                  <h2 className="text-sm font-bold">Chrome &amp; Edge Extension</h2>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowExt(false)}
+                  className="p-1 rounded border border-[var(--border)] cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="space-y-2.5 text-xs text-[var(--text-secondary)]">
+                <p>
+                  Highlight any customer review on Amazon, Flipkart, Best Buy, or any store and send it directly into ReviewLens — or send all visible page reviews to Batch analysis.
+                </p>
+                <a
+                  href="/api/v2/extension.zip"
+                  download="reviewlens-extension.zip"
+                  className="w-full py-2.5 rounded-lg text-xs font-semibold bg-[#C2410C] hover:bg-[#9A3412] text-[#FAF8F3] inline-flex items-center justify-center gap-2"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  Download Extension (.zip)
+                </a>
+                <ol className="list-decimal list-inside space-y-1 text-[11px] p-3 rounded-lg surface-well border border-[var(--border)]">
+                  <li>Unzip <strong>reviewlens-extension.zip</strong> anywhere on your laptop.</li>
+                  <li>Open <strong>chrome://extensions</strong> or <strong>edge://extensions</strong> and toggle <strong>Developer mode</strong> on.</li>
+                  <li>Click <strong>Load unpacked</strong> and select the unzipped folder.</li>
+                </ol>
+              </div>
+
+              <div className="pt-2 border-t border-[var(--border)] space-y-2">
+                <div className="text-[11px] font-mono-tech uppercase text-[var(--text-muted)]">
+                  Instant Zero-Install Bookmarklet
+                </div>
+                <p className="text-[11px] text-[var(--text-secondary)]">
+                  Drag this button to your Bookmarks Bar, or copy it as a bookmark URL:
+                </p>
+                <div className="flex items-center gap-2">
+                  <a
+                    href={`javascript:(function(){var s=(window.getSelection&&window.getSelection().toString().trim())||"";if(!s){alert("Highlight a customer review first, then click Check on ReviewLens.");return;}window.open("${window.location.origin}/?check="+encodeURIComponent(s.slice(0,4000)),"_blank");})();`}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      showToast("Drag this pill onto your browser Bookmarks Bar!");
+                    }}
+                    className="flex-1 py-2 px-3 rounded-lg text-xs font-semibold bg-[#171614] text-[#FAF8F3] text-center border border-[#C2410C] cursor-grab"
+                  >
+                    Check on ReviewLens
+                  </a>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const code = `javascript:(function(){var s=(window.getSelection&&window.getSelection().toString().trim())||"";if(!s){alert("Highlight a customer review first, then click Check on ReviewLens.");return;}window.open("${window.location.origin}/?check="+encodeURIComponent(s.slice(0,4000)),"_blank");})();`;
+                      navigator.clipboard?.writeText(code);
+                      showToast("Bookmarklet code copied");
+                    }}
+                    className="px-3 py-2 rounded-lg text-xs font-medium border border-[var(--border)] surface-well hover:border-[#C2410C] inline-flex items-center gap-1 cursor-pointer"
+                  >
+                    <Copy className="w-3.5 h-3.5" />
+                    Copy
+                  </button>
+                </div>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
       {/* Account Profile & Session Modal */}
       <AnimatePresence>
         {showAccount && (
@@ -721,9 +956,19 @@ export function App() {
                   {user.identifier}
                 </div>
                 <div className="flex items-center justify-between text-[11px] text-[var(--text-secondary)] pt-1 border-t border-[var(--border)]">
-                  <span>Saved Checks</span>
-                  <span className="font-mono-tech font-semibold">{savedItems.length}</span>
+                  <span>Saved Checks &amp; Shortlist</span>
+                  <span className="font-mono-tech font-semibold">
+                    {savedItems.length} saved &middot; {shortlist.length} pinned
+                  </span>
                 </div>
+                {user.auth_method !== "guest" && (
+                  <div className="flex items-center justify-between text-[11px] text-[var(--text-secondary)]">
+                    <span>Cloud / Server Sync</span>
+                    <span className="font-mono-tech font-semibold text-emerald-600">
+                      {syncReady ? "Active (Synced)" : "Connected"}
+                    </span>
+                  </div>
+                )}
                 {user.member_since && (
                   <div className="flex items-center justify-between text-[11px] text-[var(--text-secondary)]">
                     <span>Member Since</span>

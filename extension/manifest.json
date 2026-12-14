@@ -1,0 +1,14 @@
+{
+  "manifest_version": 3,
+  "name": "ReviewLens — Fake Review & Buyer Check",
+  "version": "2.0.0",
+  "description": "Check highlighted reviews or visible shopping-page reviews directly in ReviewLens.",
+  "permissions": ["activeTab", "scripting", "storage"],
+  "icons": {
+    "128": "icon-192.png"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Check with ReviewLens"
+  }
+}

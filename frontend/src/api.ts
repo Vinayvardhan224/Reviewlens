@@ -4,11 +4,14 @@ import type {
   BatchAnalysisResult,
   CompareResponse,
   CorpusSearchResult,
+  DealbreakerRules,
   DeepAnalyzeResponse,
   OverviewResponse,
   ProductDetail,
   ProductSummary,
+  ProductVerdict,
   SemanticAskResponse,
+  WorkspacePayload,
 } from "./types";
 
 async function reqJson<T>(url: string, init?: RequestInit): Promise<T> {
@@ -223,5 +226,43 @@ export function uploadCsvReviews(
   return reqJson(`/api/v1/upload-csv?${sp.toString()}`, {
     method: "POST",
     body: form,
+  });
+}
+
+export function exchangeGoogleToken(
+  token: string
+): Promise<{ success: boolean; message?: string; user?: AuthUser }> {
+  return reqJson("/api/v2/auth/google/exchange", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ token }),
+  });
+}
+
+export function fetchProductVerdict(
+  productId: string,
+  dealbreakers?: Partial<DealbreakerRules>
+): Promise<ProductVerdict> {
+  return reqJson(`/api/v2/products/${encodeURIComponent(productId)}/verdict`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ dealbreakers: dealbreakers ?? null }),
+  });
+}
+
+export function fetchWorkspace(userKey: string): Promise<WorkspacePayload> {
+  return reqJson(`/api/v2/workspace?user_key=${encodeURIComponent(userKey)}`);
+}
+
+export function saveWorkspace(payload: {
+  user_key: string;
+  saved_items: WorkspacePayload["saved_items"];
+  shortlist: string[];
+  dealbreakers: DealbreakerRules;
+}): Promise<WorkspacePayload> {
+  return reqJson("/api/v2/workspace", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
   });
 }

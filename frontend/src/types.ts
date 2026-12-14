@@ -203,7 +203,51 @@ export interface AuthUser {
 export interface AuthCapabilities {
   smtp_configured: boolean;
   demo_mode: boolean;
+  google_oauth_configured?: boolean;
   lan_urls: string[];
+}
+
+export interface DealbreakerRules {
+  min_rating: number;
+  max_fake_pct: number;
+  min_overall_nss: number;
+  banned_keywords: string[];
+}
+
+export interface ProductVerdict {
+  product_id: string;
+  action: "BUY" | "WAIT & CHECK" | "SKIP";
+  headline: string;
+  summary: string;
+  synthesis_mode: string;
+  verified_pct: number;
+  overall_nss: number;
+  avg_fake_pct: number;
+  flagged_fake_pct: number;
+  strengths: { aspect: string; mentions: number; nss: number }[];
+  weaknesses: { aspect: string; mentions: number; nss: number }[];
+  reasons: string[];
+  dealbreaker_hits: string[];
+  passes_rules: boolean;
+  positive_quote?: string | null;
+  warning_quote?: string | null;
+  alternative?: {
+    product_id: string;
+    title: string;
+    brand: string;
+    avg_rating: number;
+    overall_nss: number;
+    review_count: number;
+    price?: number | null;
+  } | null;
+}
+
+export interface WorkspacePayload {
+  saved_items: SavedInsightItem[];
+  shortlist: string[];
+  dealbreakers: DealbreakerRules;
+  updated_at?: number;
+  backend?: string;
 }
 
 export interface SemanticAskMatch {

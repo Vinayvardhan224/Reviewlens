@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import {
   completePasswordReset,
+  exchangeGoogleToken,
   fetchAuthCapabilities,
   loginWithEmail,
   registerWithEmailOtp,
@@ -168,7 +169,38 @@ export const AuthGateView: React.FC<Props> = ({
     fetchAuthCapabilities()
       .then(setCaps)
       .catch(() => null);
-  }, []);
+
+    try {
+      const sp = new URLSearchParams(window.location.search);
+      const gToken = sp.get("google_token");
+      const gError = sp.get("google_error");
+      if (gError) {
+        setNotice({ kind: "err", text: gError });
+        sp.delete("google_error");
+        const cleanUrl = `${window.location.pathname}${sp.toString() ? `?${sp.toString()}` : ""}${window.location.hash}`;
+        window.history.replaceState({}, "", cleanUrl);
+      } else if (gToken) {
+        setBusy(true);
+        exchangeGoogleToken(gToken)
+          .then((res) => {
+            if (res.success && res.user) {
+              onAuthenticated(res.user);
+            } else {
+              setNotice({ kind: "err", text: res.message || "Google sign-in expired." });
+            }
+          })
+          .catch((e: any) => setNotice({ kind: "err", text: e?.message || "Google sign-in failed." }))
+          .finally(() => {
+            setBusy(false);
+            sp.delete("google_token");
+            const cleanUrl = `${window.location.pathname}${sp.toString() ? `?${sp.toString()}` : ""}${window.location.hash}`;
+            window.history.replaceState({}, "", cleanUrl);
+          });
+      }
+    } catch {
+      // ignore URL parsing errors
+    }
+  }, [onAuthenticated]);
 
   useEffect(() => {
     if (cooldown <= 0) return;
@@ -1162,8 +1194,35 @@ export const AuthGateView: React.FC<Props> = ({
                 )}
               </AnimatePresence>
 
-              {/* Instant Guest Evaluator Divider */}
-              <div className="pt-3 border-t border-[var(--border)] space-y-2.5">
+              {/* Google OAuth & Instant Guest Evaluator Divider */}
+              <div className="pt-3 border-t border-[var(--border)] space-y-2">
+                {caps?.google_oauth_configured ? (
+                  <a
+                    href="/api/v2/auth/google/start"
+                    className="w-full py-2.5 rounded-lg text-xs font-semibold border border-[var(--border)] bg-[var(--surface)] hover:border-[#C2410C] btn-tactile inline-flex items-center justify-center gap-2 cursor-pointer text-[var(--text-primary)]"
+                  >
+                    <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+                      <path fill="#EA4335" d="M12 10.2v3.9h5.5c-.24 1.25-.96 2.31-2.05 3.02l3.31 2.57c1.93-1.78 3.04-4.4 3.04-7.5 0-.72-.06-1.41-.19-2.09H12z"/>
+                      <path fill="#34A853" d="M12 22c2.7 0 4.96-.89 6.61-2.41l-3.31-2.57c-.92.62-2.1.99-3.3.99-2.54 0-4.69-1.71-5.46-4.01H3.12v2.65C4.76 19.91 8.12 22 12 22z"/>
+                      <path fill="#4A90E2" d="M6.54 14c-.2-.6-.31-1.24-.31-1.9s.11-1.3.31-1.9V7.55H3.12C2.41 8.96 2 10.44 2 12s.41 3.04 1.12 4.45L6.54 14z"/>
+                      <path fill="#FBBC05" d="M12 5.99c1.47 0 2.79.51 3.83 1.5l2.87-2.87C16.95 2.99 14.7 2 12 2 8.12 2 4.76 4.09 3.12 7.55l3.42 2.65C7.31 7.7 9.46 5.99 12 5.99z"/>
+                    </svg>
+                    Continue with Google
+                  </a>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setNotice({
+                        kind: "ok",
+                        text: "Google Sign-In activates automatically once GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET are set in .env or host secrets.",
+                      })
+                    }
+                    className="w-full py-2 rounded-lg text-[11px] font-medium border border-dashed border-[var(--border)] text-[var(--text-muted)] hover:border-[#C2410C] hover:text-[var(--text-primary)] inline-flex items-center justify-center gap-2 cursor-pointer"
+                  >
+                    Continue with Google (Browser OAuth)
+                  </button>
+                )}
                 <button
                   type="button"
                   disabled={busy}

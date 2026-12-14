@@ -3,24 +3,40 @@ import { motion } from "framer-motion";
 import {
   AlertTriangle,
   ArrowUpRight,
+  BookmarkCheck,
+  BookmarkPlus,
   CheckCircle2,
   Layers,
   MessageSquare,
   Package,
   Scale,
   Search,
+  ShieldAlert,
+  ShieldCheck,
+  SlidersHorizontal,
   Sparkles,
   Star,
   ThumbsUp,
   X,
 } from "lucide-react";
-import { askProductSemantic, fetchProductDetail, fetchProducts } from "../api";
-import type { ClusterPoint, ProductDetail, ProductSummary, SemanticAskResponse } from "../types";
+import { askProductSemantic, fetchProductDetail, fetchProducts, fetchProductVerdict } from "../api";
+import type {
+  ClusterPoint,
+  DealbreakerRules,
+  ProductDetail,
+  ProductSummary,
+  ProductVerdict,
+  SemanticAskResponse,
+} from "../types";
 
 interface Props {
   compareIds: string[];
   onToggleCompare: (id: string) => void;
   onGoCompare: () => void;
+  shortlist: string[];
+  onToggleShortlist: (id: string) => void;
+  dealbreakers: DealbreakerRules;
+  onUpdateDealbreakers: (rules: DealbreakerRules) => void;
   onToast?: (msg: string) => void;
 }
 
@@ -91,15 +107,24 @@ export const CatalogView: React.FC<Props> = ({
   compareIds,
   onToggleCompare,
   onGoCompare,
+  shortlist,
+  onToggleShortlist,
+  dealbreakers,
+  onUpdateDealbreakers,
   onToast,
 }) => {
   const [products, setProducts] = useState<ProductSummary[]>([]);
   const [category, setCategory] = useState("All");
   const [brandFilter, setBrandFilter] = useState("All");
+  const [shortlistOnly, setShortlistOnly] = useState(false);
+  const [showRules, setShowRules] = useState(false);
+  const [kwInput, setKwInput] = useState(dealbreakers.banned_keywords.join(", "));
   const [sortBy, setSortBy] = useState<"reviews" | "rating">("reviews");
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
   const [selected, setSelected] = useState<ProductDetail | null>(null);
+  const [verdict, setVerdict] = useState<ProductVerdict | null>(null);
+  const [verdictLoading, setVerdictLoading] = useState(false);
   const [hoverPoint, setHoverPoint] = useState<ClusterPoint | null>(null);
   const [activeTopic, setActiveTopic] = useState<number | null>(null);
   const [askQuery, setAskQuery] = useState("");
@@ -150,21 +175,49 @@ export const CatalogView: React.FC<Props> = ({
     return Array.from(map.values()).sort((a, b) => a.brand.localeCompare(b.brand));
   }, [products]);
 
+  useEffect(() => {
+    setKwInput(dealbreakers.banned_keywords.join(", "));
+  }, [dealbreakers.banned_keywords]);
+
   const visibleProducts = useMemo(() => {
-    if (brandFilter === "All") return products;
-    return products.filter((p) => p.brand === brandFilter);
-  }, [products, brandFilter]);
+    return products.filter((p) => {
+      if (brandFilter !== "All" && p.brand !== brandFilter) return false;
+      if (shortlistOnly && !shortlist.includes(p.product_id)) return false;
+      return true;
+    });
+  }, [products, brandFilter, shortlistOnly, shortlist]);
+
+  const getRuleStatus = (p: ProductSummary): { ok: boolean; reasons: string[] } => {
+    const fails: string[] = [];
+    if (dealbreakers.min_rating > 0 && p.avg_rating < dealbreakers.min_rating) {
+      fails.push(`< ${dealbreakers.min_rating.toFixed(1)}★`);
+    }
+    if (
+      dealbreakers.min_overall_nss > -100 &&
+      p.overall_nss !== null &&
+      p.overall_nss < dealbreakers.min_overall_nss
+    ) {
+      fails.push(`NSS < ${dealbreakers.min_overall_nss}`);
+    }
+    return { ok: fails.length === 0, reasons: fails };
+  };
 
   const openDetail = async (pid: string) => {
     setHoverPoint(null);
     setActiveTopic(null);
     setAskQuery("");
     setAskResult(null);
+    setVerdict(null);
+    setVerdictLoading(true);
     const d = await fetchProductDetail(pid);
     setSelected(d);
     if (d.clusters?.points?.length) {
       setHoverPoint(d.clusters.points[0]);
     }
+    fetchProductVerdict(pid, dealbreakers)
+      .then(setVerdict)
+      .catch(() => null)
+      .finally(() => setVerdictLoading(false));
   };
 
   const runSemanticAsk = async (question: string) => {
@@ -244,15 +297,115 @@ export const CatalogView: React.FC<Props> = ({
               className="w-full pl-9 pr-3 py-1.5 text-xs rounded-md input-editorial focus:outline-none focus:ring-2 focus:ring-[#C2410C]"
             />
           </div>
-          <select
-            value={sortBy}
-            onChange={(e) => setSortBy(e.target.value as "reviews" | "rating")}
-            className="rounded-md input-editorial px-2.5 py-1.5 text-xs font-medium shrink-0"
-          >
-            <option value="reviews">Sort: Most Reviewed</option>
-            <option value="rating">Sort: Highest Rated</option>
-          </select>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => setShortlistOnly((v) => !v)}
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-medium border cursor-pointer transition-colors ${
+                shortlistOnly
+                  ? "bg-[#C2410C] text-[#FAF8F3] border-[#C2410C]"
+                  : "border-[var(--border)] surface-well hover:border-[#C2410C]"
+              }`}
+            >
+              <BookmarkCheck className="w-3.5 h-3.5" />
+              Shortlist ({shortlist.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowRules((v) => !v)}
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-medium border cursor-pointer transition-colors ${
+                showRules
+                  ? "bg-[#171614] text-[#FAF8F3] border-[#171614] dark:bg-[#F59E0B] dark:text-[#171614]"
+                  : "border-[var(--border)] surface-well hover:border-[#C2410C]"
+              }`}
+            >
+              <SlidersHorizontal className="w-3.5 h-3.5" />
+              Dealbreakers
+            </button>
+            <select
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value as "reviews" | "rating")}
+              className="rounded-md input-editorial px-2.5 py-1.5 text-xs font-medium shrink-0"
+            >
+              <option value="reviews">Sort: Most Reviewed</option>
+              <option value="rating">Sort: Highest Rated</option>
+            </select>
+          </div>
         </div>
+
+        {showRules && (
+          <div className="p-3 rounded-lg surface-well border border-[var(--border)] grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+            <label className="space-y-1">
+              <span className="text-[11px] font-mono-tech text-[var(--text-muted)] block">
+                Min Avg Stars ({dealbreakers.min_rating.toFixed(1)}&#9733;)
+              </span>
+              <input
+                type="range"
+                min={0}
+                max={4.6}
+                step={0.1}
+                value={dealbreakers.min_rating}
+                onChange={(e) =>
+                  onUpdateDealbreakers({ ...dealbreakers, min_rating: Number(e.target.value) })
+                }
+                className="w-full accent-[#C2410C]"
+              />
+            </label>
+            <label className="space-y-1">
+              <span className="text-[11px] font-mono-tech text-[var(--text-muted)] block">
+                Max Bot Risk ({dealbreakers.max_fake_pct}%)
+              </span>
+              <input
+                type="range"
+                min={10}
+                max={60}
+                step={5}
+                value={dealbreakers.max_fake_pct}
+                onChange={(e) =>
+                  onUpdateDealbreakers({ ...dealbreakers, max_fake_pct: Number(e.target.value) })
+                }
+                className="w-full accent-[#C2410C]"
+              />
+            </label>
+            <label className="space-y-1">
+              <span className="text-[11px] font-mono-tech text-[var(--text-muted)] block">
+                Min Feature Score ({dealbreakers.min_overall_nss >= 0 ? `+${dealbreakers.min_overall_nss}` : dealbreakers.min_overall_nss})
+              </span>
+              <input
+                type="range"
+                min={-20}
+                max={60}
+                step={5}
+                value={dealbreakers.min_overall_nss}
+                onChange={(e) =>
+                  onUpdateDealbreakers({ ...dealbreakers, min_overall_nss: Number(e.target.value) })
+                }
+                className="w-full accent-[#C2410C]"
+              />
+            </label>
+            <label className="space-y-1">
+              <span className="text-[11px] font-mono-tech text-[var(--text-muted)] block">
+                Blocked Complaints (comma-separated)
+              </span>
+              <input
+                type="text"
+                value={kwInput}
+                onChange={(e) => setKwInput(e.target.value)}
+                onBlur={() =>
+                  onUpdateDealbreakers({
+                    ...dealbreakers,
+                    banned_keywords: kwInput
+                      .split(",")
+                      .map((s) => s.trim())
+                      .filter(Boolean),
+                  })
+                }
+                placeholder="overheating, hinge, disconnect"
+                className="w-full px-2.5 py-1 text-xs rounded input-editorial"
+              />
+            </label>
+          </div>
+        )}
 
         <div className="flex flex-wrap gap-1.5">
           {categories.map((c) => (
@@ -319,6 +472,8 @@ export const CatalogView: React.FC<Props> = ({
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {visibleProducts.map((p) => {
             const inCompare = compareIds.includes(p.product_id);
+            const inShortlist = shortlist.includes(p.product_id);
+            const ruleCheck = getRuleStatus(p);
             const topAspect = Object.entries(p.aspects).sort(
               (a, b) => b[1].mentions - a[1].mentions
             )[0];
@@ -347,9 +502,27 @@ export const CatalogView: React.FC<Props> = ({
                         {p.category}
                       </span>
                     </div>
-                    <span className="text-[11px] font-mono-tech text-[var(--text-muted)] shrink-0">
-                      {p.review_count.toLocaleString()} revs
-                    </span>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <span className="text-[11px] font-mono-tech text-[var(--text-muted)]">
+                        {p.review_count.toLocaleString()} revs
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onToggleShortlist(p.product_id);
+                          onToast?.(inShortlist ? `Removed ${p.brand || "item"} from Shortlist` : `Pinned ${p.brand || "item"} to Shortlist`);
+                        }}
+                        aria-label="Pin to Shortlist"
+                        title={inShortlist ? "Pinned to Buying Shortlist" : "Save to Buying Shortlist"}
+                        className={`p-1 rounded border cursor-pointer transition-colors ${
+                          inShortlist
+                            ? "border-[#C2410C] bg-[#C2410C]/15 text-[#C2410C]"
+                            : "border-[var(--border)] text-[var(--text-muted)] hover:border-[#C2410C]"
+                        }`}
+                      >
+                        {inShortlist ? <BookmarkCheck className="w-3.5 h-3.5" /> : <BookmarkPlus className="w-3.5 h-3.5" />}
+                      </button>
+                    </div>
                   </div>
 
                   <div className="flex items-start gap-3">
@@ -372,6 +545,17 @@ export const CatalogView: React.FC<Props> = ({
                           <CheckCircle2 className="w-3 h-3 text-emerald-600" />
                           {p.verified_count} verified
                         </span>
+                        {(dealbreakers.min_rating > 0 || dealbreakers.min_overall_nss > 0) && (
+                          <span
+                            className={`inline-flex items-center gap-1 text-[10.5px] font-mono-tech px-1.5 py-0.5 rounded border ${
+                              ruleCheck.ok
+                                ? "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/35 dark:text-emerald-300 dark:border-emerald-900"
+                                : "bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/35 dark:text-amber-300 dark:border-amber-900"
+                            }`}
+                          >
+                            {ruleCheck.ok ? "Passes Rules" : `Flagged: ${ruleCheck.reasons[0]}`}
+                          </span>
+                        )}
                       </div>
                     </div>
                   </div>
@@ -491,6 +675,66 @@ export const CatalogView: React.FC<Props> = ({
                 <X className="w-4 h-4" />
               </button>
             </div>
+
+            {/* "Should I Buy This?" Verdict Synthesizer Card */}
+            {verdictLoading ? (
+              <div className="p-4 rounded-lg surface-well border border-[var(--border)] h-20 animate-pulse" />
+            ) : verdict && (
+              <div className="card-carbon p-4 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <span
+                      className={`px-2.5 py-0.5 rounded font-mono-tech text-[11px] font-bold tracking-wider ${
+                        verdict.action === "BUY"
+                          ? "bg-emerald-600 text-white"
+                          : verdict.action === "SKIP"
+                          ? "bg-red-600 text-white"
+                          : "bg-[#D97706] text-[#171614]"
+                      }`}
+                    >
+                      {verdict.action}
+                    </span>
+                    <h3 className="text-sm font-bold text-[#FAF8F3]">{verdict.headline}</h3>
+                  </div>
+                  <div className="flex items-center gap-3 text-[11px] font-mono-tech text-[#D6CEC0]">
+                    <span>Verified: <strong className="text-[#FAF8F3]">{verdict.verified_pct}%</strong></span>
+                    <span>Bot Risk: <strong className="text-[#F59E0B]">{verdict.avg_fake_pct}%</strong></span>
+                  </div>
+                </div>
+                <p className="text-xs text-[#E7E1D6] leading-relaxed">{verdict.summary}</p>
+                {verdict.dealbreaker_hits.length > 0 && (
+                  <div className="p-2.5 rounded bg-red-950/50 border border-red-700/60 text-[11px] text-red-200 flex items-start gap-2">
+                    <ShieldAlert className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
+                    <div>
+                      <strong>Dealbreaker Alert:</strong> {verdict.dealbreaker_hits.join(" ")}
+                    </div>
+                  </div>
+                )}
+                {verdict.passes_rules && (
+                  <div className="inline-flex items-center gap-1.5 text-[11px] text-emerald-400 font-mono-tech">
+                    <ShieldCheck className="w-3.5 h-3.5" />
+                    Passes your Buying Shortlist rules
+                  </div>
+                )}
+                {verdict.alternative && (
+                  <div className="pt-2 border-t border-white/10 flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <span className="text-[#D6CEC0]">
+                      Higher-rated in {selected.category}:{" "}
+                      <strong className="text-[#FAF8F3]">
+                        {verdict.alternative.brand} ({verdict.alternative.avg_rating.toFixed(2)}&#9733;, {verdict.alternative.overall_nss >= 0 ? "+" : ""}{verdict.alternative.overall_nss} NSS)
+                      </strong>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => openDetail(verdict.alternative!.product_id)}
+                      className="px-2.5 py-1 rounded bg-[#C2410C] text-[#FAF8F3] text-[11px] font-semibold hover:bg-[#9A3412] cursor-pointer"
+                    >
+                      Inspect Alternative
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
 
             {/* Top Praise vs Top Warning Summary */}
             {(highlightQuotes.pos || highlightQuotes.neg) && (
@@ -759,7 +1003,31 @@ export const CatalogView: React.FC<Props> = ({
               </div>
             </div>
 
-            <div className="flex justify-end gap-2 pt-2 border-t border-[var(--border)]">
+            <div className="flex justify-between items-center gap-2 pt-2 border-t border-[var(--border)]">
+              <button
+                type="button"
+                onClick={() => {
+                  onToggleShortlist(selected.product_id);
+                  onToast?.(
+                    shortlist.includes(selected.product_id)
+                      ? "Removed from Buying Shortlist"
+                      : "Pinned to Buying Shortlist"
+                  );
+                }}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold border border-[var(--border)] surface-well hover:border-[#C2410C] cursor-pointer"
+              >
+                {shortlist.includes(selected.product_id) ? (
+                  <>
+                    <BookmarkCheck className="w-3.5 h-3.5 text-[#C2410C]" />
+                    Shortlisted
+                  </>
+                ) : (
+                  <>
+                    <BookmarkPlus className="w-3.5 h-3.5 text-[#C2410C]" />
+                    Pin to Shortlist
+                  </>
+                )}
+              </button>
               <button
                 type="button"
                 onClick={() => handleCompareToggle(selected)}

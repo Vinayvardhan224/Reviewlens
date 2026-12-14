@@ -12,10 +12,12 @@ import time
 import os
 import io
 import secrets
+import zipfile
+from urllib.parse import urlencode
 
 from fastapi import FastAPI, HTTPException, UploadFile, File, Request, Security, Depends
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response
 from fastapi.security import APIKeyHeader
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
@@ -33,13 +35,19 @@ from reviewlens.v2_engine import (
     compare_v2_products,
     get_v2_overview,
     get_v2_product_detail,
+    get_v2_workspace,
     list_v2_products,
+    save_v2_workspace,
     search_v2_corpus,
+    synthesize_buy_verdict,
 )
 from reviewlens.v2_auth import (
     get_auth_capabilities,
     v2_complete_forgot_password,
     v2_complete_verify_existing,
+    v2_google_auth_url,
+    v2_google_callback,
+    v2_google_exchange,
     v2_guest_session,
     v2_login,
     v2_start_forgot_password,
@@ -65,7 +73,7 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=ALLOWED_ORIGINS,
     allow_credentials=True,
-    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_methods=["GET", "POST", "PUT", "OPTIONS"],
     allow_headers=["*"],
 )
 
@@ -566,3 +574,85 @@ def v2_auth_verify_existing_start(req: V2ForgotRequest):
 @app.post("/api/v2/auth/verify-existing/confirm")
 def v2_auth_verify_existing_confirm(req: V2VerifyOtpRequest):
     return v2_complete_verify_existing(email=req.email, code=req.code)
+
+
+class V2GoogleExchangeRequest(BaseModel):
+    token: str = Field(..., min_length=8, max_length=256)
+
+
+class VerdictRequest(BaseModel):
+    dealbreakers: Optional[Dict[str, Any]] = None
+
+
+class WorkspaceSyncRequest(BaseModel):
+    user_key: str = Field(..., min_length=1, max_length=160)
+    saved_items: List[Any] = Field(default_factory=list)
+    shortlist: List[str] = Field(default_factory=list)
+    dealbreakers: Dict[str, Any] = Field(default_factory=dict)
+
+
+@app.get("/api/v2/auth/google/start")
+def v2_auth_google_start(request: Request):
+    cb_url = f"{str(request.base_url).rstrip('/')}/api/v2/auth/google/callback"
+    url = v2_google_auth_url(cb_url)
+    if not url:
+        return RedirectResponse(f"/?{urlencode({'google_error': 'Google Sign-In is not configured on this server.'})}")
+    return RedirectResponse(url)
+
+
+@app.get("/api/v2/auth/google/callback")
+def v2_auth_google_cb(request: Request, code: str = "", state: str = "", error: str = ""):
+    if error:
+        return RedirectResponse(f"/?{urlencode({'google_error': f'Google sign-in cancelled: {error}'})}")
+    cb_url = f"{str(request.base_url).rstrip('/')}/api/v2/auth/google/callback"
+    res = v2_google_callback(code=code, state=state, redirect_uri=cb_url)
+    if not res.get("success"):
+        return RedirectResponse(f"/?{urlencode({'google_error': res.get('message', 'Google sign-in failed.')})}")
+    return RedirectResponse(f"/?{urlencode({'google_token': res['exchange_token']})}")
+
+
+@app.post("/api/v2/auth/google/exchange")
+def v2_auth_google_exchange_ep(req: V2GoogleExchangeRequest):
+    return v2_google_exchange(req.token)
+
+
+@app.post("/api/v2/products/{product_id}/verdict")
+def v2_product_verdict(product_id: str, req: Optional[VerdictRequest] = None):
+    try:
+        return synthesize_buy_verdict(product_id=product_id, dealbreakers=(req.dealbreakers if req else None))
+    except ValueError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+    except FileNotFoundError as e:
+        raise HTTPException(status_code=503, detail=str(e))
+
+
+@app.get("/api/v2/workspace")
+def v2_get_ws(user_key: str):
+    return get_v2_workspace(user_key=user_key)
+
+
+@app.put("/api/v2/workspace")
+def v2_put_ws(req: WorkspaceSyncRequest):
+    return save_v2_workspace(
+        user_key=req.user_key,
+        saved_items=req.saved_items,
+        shortlist=req.shortlist,
+        dealbreakers=req.dealbreakers,
+    )
+
+
+@app.get("/api/v2/extension.zip")
+def v2_download_extension():
+    ext_dir = BASE_DIR / "extension"
+    if not ext_dir.is_dir():
+        raise HTTPException(status_code=404, detail="Browser extension directory not found.")
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+        for file_path in sorted(ext_dir.rglob("*")):
+            if file_path.is_file():
+                zf.write(file_path, arcname=f"reviewlens-extension/{file_path.relative_to(ext_dir).as_posix()}")
+    return Response(
+        content=buf.getvalue(),
+        media_type="application/zip",
+        headers={"Content-Disposition": 'attachment; filename="reviewlens-extension.zip"'},
+    )

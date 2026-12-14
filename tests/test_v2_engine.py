@@ -240,6 +240,100 @@ class TestReviewLensV2Engine(unittest.TestCase):
             self.assertEqual(upgraded["user"]["tier"], "Verified Member")
             self.assertTrue(bool(legacy_db["legacy.buyer@example.com"].get("email_verified_at")))
 
+    def test_verdict_dealbreakers_workspace_google_and_extension(self):
+        import io
+        import zipfile
+        from urllib.parse import parse_qs, urlparse
+        from reviewlens.v2_auth import v2_google_auth_url, v2_google_callback, v2_google_exchange
+        from reviewlens.v2_engine import get_v2_workspace, save_v2_workspace, synthesize_buy_verdict
+
+        mock_product = {
+            "product_id": "P1",
+            "title": "Test Headphones Pro",
+            "category": "Audio & Headphones",
+            "brand": "Sony",
+            "price": 199.0,
+            "source_corpus": "test",
+            "image_url": "",
+            "review_count": 120,
+            "avg_rating": 4.5,
+            "verified_count": 100,
+            "rating_hist": {"5": 80, "4": 25, "3": 5, "2": 5, "1": 5},
+            "aspects": {
+                "Battery": {"mentions": 30, "positive": 25, "negative": 3, "neutral": 2, "nss": 73.3},
+                "Comfort": {"mentions": 15, "positive": 12, "negative": 2, "neutral": 1, "nss": 66.7},
+            },
+            "sample_reviews": [
+                {"rating": 5.0, "verified_purchase": True, "review_text": "Battery lasts all week cleanly."},
+                {"rating": 2.0, "verified_purchase": True, "review_text": "Ear cup feels tight and overheating happens."},
+            ],
+        }
+        with (
+            patch("reviewlens.v2_engine.get_v2_product_detail", return_value=mock_product),
+            patch("reviewlens.v2_engine.list_v2_products", return_value=[]),
+        ):
+            clean_v = synthesize_buy_verdict("P1")
+            self.assertIn(clean_v["action"], ("BUY", "WAIT & CHECK"))
+            self.assertTrue(clean_v["passes_rules"])
+
+            flagged_v = synthesize_buy_verdict(
+                "P1",
+                dealbreakers={"min_rating": 4.8, "banned_keywords": ["overheating"]},
+            )
+            self.assertEqual(flagged_v["action"], "SKIP")
+            self.assertFalse(flagged_v["passes_rules"])
+            self.assertGreaterEqual(len(flagged_v["dealbreaker_hits"]), 1)
+
+        # Workspace persistence save & load
+        saved = save_v2_workspace(
+            user_key="test_ws@example.com",
+            saved_items=[{"id": "1", "kind": "review", "title": "Good", "subtitle": "x", "savedAt": "now", "payload": {}}],
+            shortlist=["P1"],
+            dealbreakers={"min_rating": 4.2, "max_fake_pct": 25, "min_overall_nss": 15, "banned_keywords": ["broken"]},
+        )
+        loaded = get_v2_workspace("test_ws@example.com")
+        self.assertEqual(loaded["shortlist"], ["P1"])
+        self.assertEqual(loaded["dealbreakers"]["min_rating"], 4.2)
+        self.assertEqual(len(saved["saved_items"]), 1)
+
+        # Google OAuth URL + callback + one-time exchange mock
+        with patch("reviewlens.v2_auth.get_secret", side_effect=lambda k, d="": "cid" if "CLIENT" in k else d):
+            auth_url = v2_google_auth_url("http://localhost:8000/api/v2/auth/google/callback")
+            self.assertIsNotNone(auth_url)
+            state_val = parse_qs(urlparse(auth_url or "").query)["state"][0]
+
+            class _FakeResp:
+                def __init__(self, code, data):
+                    self.status_code = code
+                    self._data = data
+                def json(self):
+                    return self._data
+
+            with (
+                patch("reviewlens.v2_auth.httpx.post", return_value=_FakeResp(200, {"access_token": "tok"})),
+                patch(
+                    "reviewlens.v2_auth.httpx.get",
+                    return_value=_FakeResp(200, {"email": "guser@example.com", "email_verified": True, "name": "Google Shopper"}),
+                ),
+                patch("reviewlens.v2_auth._get_user_record", return_value=None),
+                patch("reviewlens.v2_auth._save_user_record", return_value=True),
+            ):
+                cb = v2_google_callback("authcode", state_val, "http://localhost:8000/api/v2/auth/google/callback")
+                self.assertTrue(cb["success"])
+                ex = v2_google_exchange(cb["exchange_token"])
+                self.assertTrue(ex["success"])
+                self.assertEqual(ex["user"]["auth_method"], "google")
+                self.assertTrue(ex["user"]["email_verified"])
+
+        # Chrome/Edge Extension zip download
+        client = TestClient(api.app)
+        zip_res = client.get("/api/v2/extension.zip")
+        self.assertEqual(zip_res.status_code, 200)
+        with zipfile.ZipFile(io.BytesIO(zip_res.content), "r") as zf:
+            names = zf.namelist()
+            self.assertIn("reviewlens-extension/manifest.json", names)
+            self.assertIn("reviewlens-extension/popup.js", names)
+
 
 if __name__ == "__main__":
     unittest.main()

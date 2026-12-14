@@ -33,6 +33,7 @@ from tokenizers import Tokenizer
 
 from modules.aspect_analysis import extract_aspects_from_sentence
 from modules.preprocessing import clean_text, split_into_aspect_clauses, split_into_sentences
+from modules.secrets_util import get_secret
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 DB_PATH = BASE_DIR / "data" / "reviewlens_v2.db"
@@ -793,3 +794,283 @@ def compare_v2_products(product_ids: List[str]) -> Dict[str, Any]:
         "aspect_matrix": aspect_matrix,
         "products": prods,
     }
+
+
+def _estimate_fake_share(reviews: List[Dict[str, Any]], cache: Dict[str, Any]) -> Tuple[float, float]:
+    """Estimate average fake probability (%) and flagged review share (%) across sample reviews."""
+    if not reviews:
+        return 0.0, 0.0
+    fake_bundle = cache.get("fake_bundle")
+    probs: List[float] = []
+    for rv in reviews[:25]:
+        txt = clean_text(str(rv.get("review_text") or ""))
+        if not txt:
+            continue
+        p = 0.12
+        if fake_bundle is not None:
+            sty_vec, _ = _extract_stylometry_vector(txt)
+            X_fk = hstack([fake_bundle["vectorizer"].transform([txt]), csr_matrix(sty_vec)])
+            p = float(fake_bundle["classifier"].predict_proba(X_fk)[0][1])
+        probs.append(p)
+    if not probs:
+        return 0.0, 0.0
+    avg_pct = round((sum(probs) / len(probs)) * 100.0, 1)
+    flagged_pct = round((sum(1 for p in probs if p >= 0.55) / len(probs)) * 100.0, 1)
+    return avg_pct, flagged_pct
+
+
+def synthesize_buy_verdict(
+    product_id: str,
+    dealbreakers: Optional[Dict[str, Any]] = None,
+) -> Dict[str, Any]:
+    """Generate a plain-English Buy / Wait / Skip verdict grounded in corpus reviews & user rules."""
+    detail = get_v2_product_detail(product_id)
+    if not detail:
+        raise ValueError("Product not found.")
+
+    cache = _ensure_models()
+    aspects = detail.get("aspects") or {}
+    samples = detail.get("sample_reviews") or []
+
+    tot_m = sum(v.get("mentions", 0) for v in aspects.values())
+    pos_m = sum(v.get("positive", 0) for v in aspects.values())
+    neg_m = sum(v.get("negative", 0) for v in aspects.values())
+    overall_nss = round(((pos_m - neg_m) / tot_m) * 100.0, 1) if tot_m > 0 else 0.0
+    verified_pct = round((detail["verified_count"] / max(detail["review_count"], 1)) * 100.0, 1)
+    avg_fake_pct, flagged_fake_pct = _estimate_fake_share(samples, cache)
+
+    ranked_aspects = [
+        {"aspect": name, "mentions": int(st.get("mentions", 0)), "nss": float(st.get("nss", 0.0))}
+        for name, st in aspects.items()
+        if int(st.get("mentions", 0)) >= 2
+    ]
+    strengths = sorted([a for a in ranked_aspects if a["nss"] >= 15], key=lambda x: (x["nss"], x["mentions"]), reverse=True)[:3]
+    weaknesses = sorted([a for a in ranked_aspects if a["nss"] < 20], key=lambda x: (x["nss"], -x["mentions"]))[:3]
+
+    # Check user-configured dealbreaker rules
+    rules = dealbreakers or {}
+    dealbreaker_hits: List[str] = []
+    min_rating = float(rules.get("min_rating") or 0.0)
+    if min_rating > 0 and detail["avg_rating"] < min_rating:
+        dealbreaker_hits.append(f"Average rating {detail['avg_rating']:.2f} is below your {min_rating:.1f} minimum.")
+
+    max_fake = rules.get("max_fake_pct")
+    if max_fake is not None and float(max_fake) > 0 and avg_fake_pct > float(max_fake):
+        dealbreaker_hits.append(f"Estimated bot/hype risk ({avg_fake_pct:.0f}%) exceeds your {float(max_fake):.0f}% limit.")
+
+    min_nss = rules.get("min_overall_nss")
+    if min_nss is not None and overall_nss < float(min_nss):
+        dealbreaker_hits.append(f"Net feature sentiment ({overall_nss:+.0f}) is below your {float(min_nss):+.0f} rule.")
+
+    banned_kws = [str(k).strip().lower() for k in (rules.get("banned_keywords") or []) if str(k).strip()]
+    if banned_kws and samples:
+        combined_neg = " ".join(
+            str(rv.get("review_text") or "").lower()
+            for rv in samples
+            if float(rv.get("rating") or 5) <= 3.0
+        )
+        for kw in banned_kws[:12]:
+            hits = combined_neg.count(kw)
+            if hits >= 2 or (hits >= 1 and detail["avg_rating"] < 4.2):
+                dealbreaker_hits.append(f"Negative buyer reviews mention dealbreaker keyword '{kw}' ({hits} match{'es' if hits != 1 else ''}).")
+
+    # Find better same-category alternative from local DB
+    peers = list_v2_products(category=detail["category"], sort_by="rating")
+    alternative = None
+    for peer in peers:
+        if peer["product_id"] == product_id or peer["review_count"] < 15:
+            continue
+        p_nss = peer.get("overall_nss")
+        if p_nss is not None and (p_nss > overall_nss + 4.0 or peer["avg_rating"] > detail["avg_rating"] + 0.15):
+            alternative = {
+                "product_id": peer["product_id"],
+                "title": peer["title"],
+                "brand": peer["brand"],
+                "avg_rating": peer["avg_rating"],
+                "overall_nss": p_nss,
+                "review_count": peer["review_count"],
+                "price": peer.get("price"),
+            }
+            break
+
+    # Core Buy / Wait / Skip decision
+    if dealbreaker_hits or detail["avg_rating"] < 3.6 or overall_nss < 5.0 or avg_fake_pct >= 40.0:
+        action = "SKIP"
+        headline = "Skip or check alternatives before buying"
+    elif detail["avg_rating"] >= 4.25 and overall_nss >= 22.0 and verified_pct >= 60.0 and avg_fake_pct < 28.0:
+        action = "BUY"
+        headline = f"Strong buy in {detail['category']} backed by verified owners"
+    else:
+        action = "WAIT & CHECK"
+        headline = "Solid option with trade-offs — read the flagged complaints first"
+
+    reasons: List[str] = [
+        f"{verified_pct:.0f}% verified buyers across {detail['review_count']:,} reviews (avg {detail['avg_rating']:.2f} stars, net sentiment {overall_nss:+.1f}).",
+        f"Estimated fake/hype probability averages {avg_fake_pct:.1f}% ({flagged_fake_pct:.0f}% of sampled reviews look template-heavy).",
+    ]
+    if strengths:
+        top_s = ", ".join(f"{s['aspect']} ({s['nss']:+.0f})" for s in strengths[:2])
+        reasons.append(f"Buyers praise {top_s}.")
+    if weaknesses:
+        top_w = ", ".join(f"{w['aspect']} ({w['nss']:+.0f})" for w in weaknesses[:2])
+        reasons.append(f"Watch out for recurring issues in {top_w}.")
+    if dealbreaker_hits:
+        reasons.append(dealbreaker_hits[0])
+
+    # Pick concise positive & warning quotes
+    pos_quote = next(
+        (rv["review_text"] for rv in samples if rv.get("verified_purchase") and float(rv.get("rating") or 0) >= 4.0 and len(rv.get("review_text", "")) >= 40),
+        None,
+    )
+    warn_quote = next(
+        (rv["review_text"] for rv in samples if float(rv.get("rating") or 5) <= 2.5 and len(rv.get("review_text", "")) >= 40),
+        None,
+    )
+
+    summary_text = " ".join(reasons[:3])
+    synthesis_mode = "corpus-grounded"
+
+    # Optional LLM polish only if user explicitly configured OPENAI_API_KEY
+    openai_key = get_secret("OPENAI_API_KEY", "").strip()
+    if openai_key:
+        try:
+            import httpx
+            prompt = (
+                f"Write a crisp 2-sentence buyer recommendation for '{detail['title']}' "
+                f"Verdict={action}. Facts: {' '.join(reasons)}"
+            )
+            r = httpx.post(
+                "https://api.openai.com/v1/chat/completions",
+                headers={"Authorization": f"Bearer {openai_key}"},
+                json={
+                    "model": "gpt-4o-mini",
+                    "messages": [{"role": "user", "content": prompt}],
+                    "max_tokens": 110,
+                    "temperature": 0.2,
+                },
+                timeout=3.0,
+            )
+            if r.status_code == 200:
+                ai_txt = (r.json().get("choices") or [{}])[0].get("message", {}).get("content", "").strip()
+                if ai_txt:
+                    summary_text = ai_txt
+                    synthesis_mode = "ai-synthesized"
+        except Exception:
+            pass
+
+    return {
+        "product_id": product_id,
+        "action": action,
+        "headline": headline,
+        "summary": summary_text,
+        "synthesis_mode": synthesis_mode,
+        "verified_pct": verified_pct,
+        "overall_nss": overall_nss,
+        "avg_fake_pct": avg_fake_pct,
+        "flagged_fake_pct": flagged_fake_pct,
+        "strengths": strengths,
+        "weaknesses": weaknesses,
+        "reasons": reasons,
+        "dealbreaker_hits": dealbreaker_hits,
+        "passes_rules": len(dealbreaker_hits) == 0,
+        "positive_quote": pos_quote,
+        "warning_quote": warn_quote,
+        "alternative": alternative,
+    }
+
+
+def _workspace_fallback_path() -> Path:
+    return BASE_DIR / "data" / "v2_workspace.json"
+
+
+def _ensure_workspace_table(conn: sqlite3.Connection) -> None:
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS user_workspace (
+            user_key TEXT PRIMARY KEY,
+            saved_items_json TEXT NOT NULL DEFAULT '[]',
+            shortlist_json TEXT NOT NULL DEFAULT '[]',
+            dealbreakers_json TEXT NOT NULL DEFAULT '{}',
+            updated_at REAL NOT NULL DEFAULT 0
+        )
+        """
+    )
+    conn.commit()
+
+
+def get_v2_workspace(user_key: str) -> Dict[str, Any]:
+    clean_key = (user_key or "").strip().lower() or "guest"
+    if DB_PATH.exists():
+        conn = _db_conn()
+        try:
+            _ensure_workspace_table(conn)
+            row = conn.execute(
+                "SELECT saved_items_json, shortlist_json, dealbreakers_json, updated_at FROM user_workspace WHERE user_key = ?",
+                (clean_key,),
+            ).fetchone()
+            if row:
+                return {
+                    "saved_items": json.loads(row["saved_items_json"]),
+                    "shortlist": json.loads(row["shortlist_json"]),
+                    "dealbreakers": json.loads(row["dealbreakers_json"]),
+                    "updated_at": row["updated_at"],
+                    "backend": "sqlite",
+                }
+        finally:
+            conn.close()
+
+    fb = _workspace_fallback_path()
+    if fb.exists():
+        try:
+            all_ws = json.loads(fb.read_text(encoding="utf-8"))
+            if clean_key in all_ws:
+                return {**all_ws[clean_key], "backend": "json"}
+        except Exception:
+            pass
+    return {"saved_items": [], "shortlist": [], "dealbreakers": {}, "updated_at": 0, "backend": "empty"}
+
+
+def save_v2_workspace(
+    user_key: str,
+    saved_items: List[Any],
+    shortlist: List[str],
+    dealbreakers: Dict[str, Any],
+) -> Dict[str, Any]:
+    clean_key = (user_key or "").strip().lower() or "guest"
+    now = time.time()
+    s_items = saved_items[:30]
+    s_list = list(dict.fromkeys(str(x) for x in shortlist if x))[:40]
+    rules = dict(dealbreakers or {})
+
+    if DB_PATH.exists():
+        conn = _db_conn()
+        try:
+            _ensure_workspace_table(conn)
+            conn.execute(
+                """
+                INSERT INTO user_workspace (user_key, saved_items_json, shortlist_json, dealbreakers_json, updated_at)
+                VALUES (?, ?, ?, ?, ?)
+                ON CONFLICT(user_key) DO UPDATE SET
+                    saved_items_json=excluded.saved_items_json,
+                    shortlist_json=excluded.shortlist_json,
+                    dealbreakers_json=excluded.dealbreakers_json,
+                    updated_at=excluded.updated_at
+                """,
+                (clean_key, json.dumps(s_items), json.dumps(s_list), json.dumps(rules), now),
+            )
+            conn.commit()
+            return {"saved_items": s_items, "shortlist": s_list, "dealbreakers": rules, "updated_at": now, "backend": "sqlite"}
+        finally:
+            conn.close()
+
+    fb = _workspace_fallback_path()
+    fb.parent.mkdir(parents=True, exist_ok=True)
+    all_ws: Dict[str, Any] = {}
+    if fb.exists():
+        try:
+            all_ws = json.loads(fb.read_text(encoding="utf-8"))
+        except Exception:
+            all_ws = {}
+    all_ws[clean_key] = {"saved_items": s_items, "shortlist": s_list, "dealbreakers": rules, "updated_at": now}
+    fb.write_text(json.dumps(all_ws, indent=2), encoding="utf-8")
+    return {**all_ws[clean_key], "backend": "json"}

@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>ReviewLens Clipper</title>
+  <style>
+    body {
+      margin: 0;
+      padding: 14px;
+      width: 310px;
+      background: #F4F0E8;
+      color: #171614;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    .hdr { display: flex; align-items: center; gap: 8px; padding-bottom: 10px; border-bottom: 1px solid #DFD9CE; }
+    .logo { width: 26px; height: 26px; border-radius: 6px; background: #C2410C; color: #FAF8F3; font-weight: 800; font-family: monospace; font-size: 11px; display: flex; align-items: center; justify-content: center; }
+    .title { font-weight: 700; font-size: 14px; }
+    .card { background: #FAF8F3; border: 1px solid #DFD9CE; border-radius: 10px; padding: 12px; margin-top: 10px; }
+    label { display: block; font-size: 11px; color: #57534E; font-weight: 600; margin-bottom: 4px; }
+    input, textarea { width: 100%; box-sizing: border-box; padding: 7px 9px; font-size: 12px; border: 1px solid #DFD9CE; border-radius: 6px; background: #FFFFFF; color: #171614; }
+    textarea { min-height: 74px; resize: vertical; margin-top: 4px; }
+    .btn { width: 100%; margin-top: 8px; padding: 9px 12px; border-radius: 7px; border: none; font-size: 12px; font-weight: 600; cursor: pointer; }
+    .btn-primary { background: #C2410C; color: #FAF8F3; }
+    .btn-primary:hover { background: #9A3412; }
+    .btn-dark { background: #171614; color: #FAF8F3; }
+    .btn-dark:hover { background: #292524; }
+    .status { font-size: 11px; color: #57534E; margin-top: 8px; min-height: 16px; }
+  </style>
+</head>
+<body>
+  <div class="hdr">
+    <div class="logo">RL</div>
+    <div>
+      <div class="title">ReviewLens</div>
+      <div style="font-size:10px;color:#78716C;font-family:monospace;">SHOPPING COMPANION</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <label for="hostUrl">ReviewLens App URL</label>
+    <input id="hostUrl" type="url" value="http://localhost:8000" placeholder="http://localhost:8000" />
+  </div>
+
+  <div class="card">
+    <label for="reviewText">Highlighted / Custom Review</label>
+    <textarea id="reviewText" placeholder="Highlight text on a page before opening, or paste a review here..."></textarea>
+    <button id="btnCheck" class="btn btn-primary" type="button">Check Single Review</button>
+    <button id="btnBatch" class="btn btn-dark" type="button">Grab Visible Page Reviews (&rarr; Batch)</button>
+    <div id="status" class="status"></div>
+  </div>
+
+  <script src="popup.js"></script>
+</body>
+</html>
