@@ -75,7 +75,7 @@ export const IntroCurtain: React.FC<Props> = ({ onDone }) => {
           transition={{ delay: 0.45 }}
           className="flex items-center justify-between text-xs font-mono-tech text-[#6C665B]"
         >
-          <span>Transformer · Syntax Parse · Stylometry</span>
+          <span>Verify Reviews &middot; Compare Top Brands &middot; Spot Fake Hype</span>
           <button
             type="button"
             onClick={onDone}

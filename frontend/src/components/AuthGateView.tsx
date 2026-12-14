@@ -7,12 +7,12 @@ import {
   Cpu,
   Eye,
   EyeOff,
-  GitBranch,
   Lock,
   Mail,
   Moon,
   RotateCcw,
   ShieldCheck,
+  Sparkles,
   Sun,
   UserCheck,
 } from "lucide-react";
@@ -35,40 +35,98 @@ interface Props {
   onAuthenticated: (user: AuthUser) => void;
 }
 
-const SANDBOX_TOKENS = [
-  { id: 0, text: "OLED display", role: "target", base: 0.0 },
-  { id: 1, text: "is", role: "neutral", base: 0.0 },
-  { id: 2, text: "crisp", role: "pos", base: 0.48 },
-  { id: 3, text: ", but", role: "pivot", base: 0.0 },
-  { id: 4, text: "autofocus", role: "target", base: 0.0 },
-  { id: 5, text: "is", role: "neutral", base: 0.0 },
-  { id: 6, text: "not", role: "negator", base: -0.35 },
-  { id: 7, text: "reliable", role: "neg", base: -0.36 },
-];
+type SandboxScenarioId = "mixed" | "sarcasm" | "hype";
 
-const LENSES = [
-  { id: "clauses", label: "Clauses", icon: Cpu },
-  { id: "syntax", label: "Syntax Links", icon: GitBranch },
-  { id: "models", label: "3 Models", icon: ShieldCheck },
-] as const;
+interface SandboxToken {
+  id: number;
+  text: string;
+  role: "target" | "neutral" | "pos" | "pivot" | "negator" | "neg" | "hype";
+}
+
+const SCENARIOS: Record<
+  SandboxScenarioId,
+  {
+    label: string;
+    ratingShown: string;
+    tokens: SandboxToken[];
+  }
+> = {
+  mixed: {
+    label: "Mixed Review",
+    ratingShown: "3.0★ given",
+    tokens: [
+      { id: 0, text: "OLED display", role: "target" },
+      { id: 1, text: "is", role: "neutral" },
+      { id: 2, text: "crisp", role: "pos" },
+      { id: 3, text: ", but", role: "pivot" },
+      { id: 4, text: "autofocus", role: "target" },
+      { id: 5, text: "is", role: "neutral" },
+      { id: 6, text: "not", role: "negator" },
+      { id: 7, text: "reliable", role: "neg" },
+    ],
+  },
+  sarcasm: {
+    label: "Hidden Sarcasm",
+    ratingShown: "1.0★ given",
+    tokens: [
+      { id: 0, text: "Oh", role: "neutral" },
+      { id: 1, text: "wonderful", role: "pos" },
+      { id: 2, text: "!", role: "pivot" },
+      { id: 3, text: "Battery", role: "target" },
+      { id: 4, text: "died", role: "neg" },
+      { id: 5, text: "in 2 hours", role: "neutral" },
+      { id: 6, text: ". Best buy", role: "pos" },
+      { id: 7, text: "ever!", role: "neutral" },
+    ],
+  },
+  hype: {
+    label: "Bot Hype Trap",
+    ratingShown: "5.0★ given",
+    tokens: [
+      { id: 0, text: "GREAT PRODUCT", role: "hype" },
+      { id: 1, text: "!!", role: "hype" },
+      { id: 2, text: "MUST BUY NOW", role: "hype" },
+      { id: 3, text: "!!", role: "pivot" },
+      { id: 4, text: "Amazing sound", role: "pos" },
+      { id: 5, text: "five stars", role: "hype" },
+      { id: 6, text: "best deal", role: "hype" },
+      { id: 7, text: "recommended!!", role: "hype" },
+    ],
+  },
+};
+
+const FEATURED_COMPANIES = [
+  "Sony",
+  "Bose",
+  "Apple",
+  "Samsung",
+  "Jabra",
+  "Ring",
+  "Roku",
+  "Logitech",
+  "Anker",
+  "SanDisk",
+];
 
 const ARCH_STEPS = [
   {
     num: 1,
-    title: "Inspect Mixed Sentiment",
-    desc: "Contrastive conjunction splitting keeps display praise separate from camera or support defects.",
+    title: "Verify Review Trust",
+    desc: "Separate real pros from complaints and catch suspicious fake hype or star-rating contradictions.",
   },
   {
     num: 2,
-    title: "Perturb & Parse Syntax",
-    desc: "Toggle any word live to measure Transformer attribution and trace grammatical negation arcs.",
+    title: "Compare Top Brands Side-by-Side",
+    desc: "Stack Sony, Bose, Apple, Samsung & 30 more companies across verified ratings and feature radar charts.",
   },
   {
     num: 3,
-    title: "Audit Authenticity & Compare",
-    desc: "Cross-check 9 stylometric signals against verified corpora and enforce evidence-gated comparisons.",
+    title: "Batch CSV Insights & Save PDF",
+    desc: "Upload bulk customer reviews or search real issues for SWOT scorecards and printable PDF reports.",
   },
 ];
+
+const INTRO_SEEN_KEY = "reviewlens_intro_seen";
 
 export const AuthGateView: React.FC<Props> = ({
   dark,
@@ -76,12 +134,19 @@ export const AuthGateView: React.FC<Props> = ({
   overview,
   onAuthenticated,
 }) => {
-  const [showIntro, setShowIntro] = useState(true);
+  const [showIntro, setShowIntro] = useState<boolean>(() => {
+    try {
+      return sessionStorage.getItem(INTRO_SEEN_KEY) !== "1";
+    } catch {
+      return true;
+    }
+  });
   const [mode, setMode] = useState<"signin" | "signup" | "otp" | "forgot" | "reset">("signin");
   const [caps, setCaps] = useState<AuthCapabilities | null>(null);
 
-  // Interactive mini-sandbox on Login Bento
-  const [activeLens, setActiveLens] = useState<"clauses" | "syntax" | "models">("clauses");
+  // Interactive 3-scenario live preview inside Carbon card
+  const [scenario, setScenario] = useState<SandboxScenarioId>("mixed");
+  const [activeLens, setActiveLens] = useState<"breakdown" | "signals">("breakdown");
   const [mutedIds, setMutedIds] = useState<number[]>([]);
 
   // Auth inputs
@@ -111,26 +176,105 @@ export const AuthGateView: React.FC<Props> = ({
     return () => clearTimeout(id);
   }, [cooldown]);
 
+  const finishIntro = () => {
+    setShowIntro(false);
+    try {
+      sessionStorage.setItem(INTRO_SEEN_KEY, "1");
+    } catch {
+      // ignore storage issues
+    }
+  };
+
   const toggleSandboxToken = (id: number) => {
     setMutedIds((prev) =>
       prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
     );
   };
 
-  // Compute responsive live preview score for interactive mini-sandbox
-  const notMuted = !mutedIds.includes(6);
-  const crispActive = !mutedIds.includes(2);
-  const reliableActive = !mutedIds.includes(7);
-  const clause1Pct = crispActive ? 92 : 50;
-  const clause2Pct = !reliableActive ? 48 : notMuted ? 14 : 88;
-  const overallLabel =
-    !reliableActive && crispActive
-      ? "POSITIVE"
-      : !notMuted && reliableActive
-      ? "POSITIVE"
-      : crispActive && notMuted
-      ? "MIXED / NEG"
-      : "NEUTRAL";
+  const switchScenario = (next: SandboxScenarioId) => {
+    setScenario(next);
+    setMutedIds([]);
+  };
+
+  // Compute responsive live preview state for whichever scenario + muted tokens are active
+  const preview = (() => {
+    if (scenario === "mixed") {
+      const notActive = !mutedIds.includes(6);
+      const crispActive = !mutedIds.includes(2);
+      const reliableActive = !mutedIds.includes(7);
+      const bar1Label = "Display & Visuals";
+      const bar1Pct = crispActive ? 92 : 50;
+      const bar2Label = "Camera & Optics";
+      const bar2Pct = !reliableActive ? 48 : notActive ? 14 : 88;
+      const verdict =
+        !reliableActive && crispActive
+          ? "POSITIVE"
+          : !notActive && reliableActive
+          ? "POSITIVE"
+          : crispActive && notActive
+          ? "MIXED / NEG"
+          : "NEUTRAL";
+      const botRisk = 7;
+      return {
+        bar1Label,
+        bar1Pct,
+        bar2Label,
+        bar2Pct,
+        verdict,
+        botRisk,
+        contextSignal: verdict,
+        phraseSignal: notActive ? "NEUTRAL" : "POSITIVE",
+        toneSignal: "POSITIVE",
+        note: notActive
+          ? "Click 'not' or 'crisp' to see how mixed contrast flips."
+          : "Negation muted — Camera praise score shifts to positive.",
+      };
+    }
+
+    if (scenario === "sarcasm") {
+      const diedActive = !mutedIds.includes(4);
+      const wonderfulActive = !mutedIds.includes(1);
+      const bestBuyActive = !mutedIds.includes(6);
+      const hypeCount = (wonderfulActive ? 1 : 0) + (bestBuyActive ? 1 : 0);
+      const verdict = diedActive ? "NEGATIVE (SARCASM)" : hypeCount > 0 ? "POSITIVE" : "NEUTRAL";
+      const bar1Pct = diedActive ? 12 : 65;
+      const bar2Pct = diedActive && hypeCount > 0 ? 86 : 18;
+      return {
+        bar1Label: "Battery Experience",
+        bar1Pct,
+        bar2Label: "Rating Contradiction Alert",
+        bar2Pct,
+        verdict,
+        botRisk: 18,
+        contextSignal: diedActive ? "NEGATIVE" : "POSITIVE",
+        phraseSignal: diedActive ? "NEGATIVE" : "NEUTRAL",
+        toneSignal: hypeCount > 0 ? "MISLED POSITIVE" : "NEUTRAL",
+        note: diedActive
+          ? "Tone words looked positive, while context caught 2-hour battery failure."
+          : "Battery failure muted — surface praise takes over.",
+      };
+    }
+
+    // "hype"
+    const activeHypeCount = [0, 1, 2, 5, 6, 7].filter((id) => !mutedIds.includes(id)).length;
+    const botRisk = Math.max(16, Math.round((activeHypeCount / 6) * 88));
+    const verdict = botRisk >= 55 ? "LIKELY BOT / HYPE" : botRisk >= 35 ? "BORDERLINE" : "HUMAN SOUNDING";
+    return {
+      bar1Label: "Authentic Detail",
+      bar1Pct: !mutedIds.includes(4) ? Math.min(82, 22 + (6 - activeHypeCount) * 12) : 20,
+      bar2Label: "Repetitive Hype Risk",
+      bar2Pct: botRisk,
+      verdict,
+      botRisk,
+      contextSignal: "OVER-POSITIVE",
+      phraseSignal: botRisk >= 55 ? "TEMPLATE" : "NATURAL",
+      toneSignal: "EXTREME",
+      note:
+        botRisk >= 55
+          ? "ALL-CAPS hype + repeated phrases trigger Authenticity Shield."
+          : "Hype bursts muted — review reads closer to normal buyer praise.",
+    };
+  })();
 
   const pwStrength = (() => {
     let score = 0;
@@ -139,6 +283,8 @@ export const AuthGateView: React.FC<Props> = ({
     if (/\d/.test(password) || /[^A-Za-z0-9]/.test(password)) score++;
     return score;
   })();
+
+  const pwStrengthLabel = pwStrength === 3 ? "Strong" : pwStrength === 2 ? "Medium" : password ? "Weak" : "8+ chars";
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -209,6 +355,42 @@ export const AuthGateView: React.FC<Props> = ({
     }
   };
 
+  const handleResendCode = async () => {
+    if (cooldown > 0 || busy) return;
+    setBusy(true);
+    setNotice(null);
+    try {
+      if (mode === "otp") {
+        const res = await registerWithEmailOtp({
+          name,
+          email,
+          password,
+          confirm_password: confirmPw,
+        });
+        if (res.success) {
+          setCooldown(res.cooldown_seconds || 60);
+          setNotice({ kind: "ok", text: res.message || "Fresh code sent." });
+        } else {
+          if (res.cooldown_seconds) setCooldown(res.cooldown_seconds);
+          setNotice({ kind: "err", text: res.message });
+        }
+      } else if (mode === "reset") {
+        const res = await requestPasswordReset(email);
+        if (res.success) {
+          setCooldown(res.cooldown_seconds || 60);
+          setNotice({ kind: "ok", text: res.message });
+        } else {
+          if (res.cooldown_seconds) setCooldown(res.cooldown_seconds);
+          setNotice({ kind: "err", text: res.message });
+        }
+      }
+    } catch (err: any) {
+      setNotice({ kind: "err", text: err?.message || "Could not resend code." });
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const handleResetComplete = async (e: React.FormEvent) => {
     e.preventDefault();
     setBusy(true);
@@ -258,6 +440,12 @@ export const AuthGateView: React.FC<Props> = ({
     if (idx < 5) otpRefs.current[idx + 1]?.focus();
   };
 
+  const handleOtpKeyDown = (idx: number, e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === "Backspace" && !otpDigits[idx] && idx > 0) {
+      otpRefs.current[idx - 1]?.focus();
+    }
+  };
+
   const handleVerifyOtp = async (e: React.FormEvent) => {
     e.preventDefault();
     setBusy(true);
@@ -287,13 +475,21 @@ export const AuthGateView: React.FC<Props> = ({
   };
 
   const totalReviews = overview?.corpus?.total_reviews || 115418;
+  const totalProducts = overview?.corpus?.total_products || 64;
   const cdRingRadius = 9;
   const cdRingCirc = 2 * Math.PI * cdRingRadius;
+  const currentScenario = SCENARIOS[scenario];
 
   return (
-    <div className="min-h-screen flex flex-col">
+    <div className="min-h-screen flex flex-col relative overflow-x-hidden">
+      {/* Subtle Sandstone & Copper Ambient Glow */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-x-0 top-14 h-[460px] -z-10 bg-[radial-gradient(ellipse_at_top_left,rgba(194,65,12,0.09),transparent_62%)] dark:bg-[radial-gradient(ellipse_at_top_left,rgba(234,88,12,0.12),transparent_62%)]"
+      />
+
       <AnimatePresence>
-        {showIntro && <IntroCurtain onDone={() => setShowIntro(false)} />}
+        {showIntro && <IntroCurtain onDone={finishIntro} />}
       </AnimatePresence>
 
       {/* Clean Standalone Product Header */}
@@ -304,7 +500,7 @@ export const AuthGateView: React.FC<Props> = ({
           </div>
           <span className="font-serif-editorial text-lg tracking-tight">ReviewLens</span>
           <span className="hidden sm:inline-block text-[10px] font-mono-tech uppercase px-1.5 py-0.5 rounded border border-[var(--border)] text-[var(--text-muted)]">
-            Signal Intelligence
+            Consumer Intelligence
           </span>
         </div>
         <div className="flex items-center gap-2">
@@ -330,7 +526,7 @@ export const AuthGateView: React.FC<Props> = ({
       {/* Main Split Portal */}
       <main className="flex-1 max-w-6xl w-full mx-auto px-4 md:px-8 py-7 md:py-10 space-y-10">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-7 items-center">
-          {/* Left on Desktop / Second on Mobile: Interactive Copper & Carbon Bento Showcase */}
+          {/* Left on Desktop / Second on Mobile: Interactive Showcase & Trusted Brands */}
           <motion.div
             initial={{ opacity: 0, x: -12 }}
             animate={{ opacity: 1, x: 0 }}
@@ -340,52 +536,58 @@ export const AuthGateView: React.FC<Props> = ({
             <div className="space-y-2.5">
               <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-md border border-[var(--border)] bg-[var(--surface)] text-[11px] font-mono-tech text-[var(--text-secondary)]">
                 <span className="w-1.5 h-1.5 rounded-full bg-[#C2410C]" />
-                MULTI-MODEL NLP &middot; {totalReviews.toLocaleString()} REAL REVIEWS
+                {totalReviews.toLocaleString()}+ REAL REVIEWS &middot; {totalProducts} PRODUCTS &middot; 34 BRANDS
               </div>
               <h1 className="font-serif-editorial text-3xl sm:text-[2.75rem] tracking-tight leading-[1.08]">
-                Understand every product review before you decide.
+                Spot real buyer truth before you click Buy.
               </h1>
               <p className="text-sm sm:text-base text-[var(--text-secondary)] max-w-xl leading-relaxed">
-                Decompose conflicting opinions clause by clause, test Transformer sensitivity one word at a time, and flag synthetic campaigns with empirical precision.
+                Separate genuine feature praise from recurring defects, flag repetitive bot hype, and compare top electronics brands side by side.
               </p>
             </div>
 
-            {/* Bento Grid: 2 Sandstone KPI Tiles + Interactive Deep Carbon Sandbox */}
+            {/* Bento Grid: 2 Clean Metric Tiles + 3-Scenario Deep Carbon Interactive Preview */}
             <div className="grid grid-cols-2 gap-3">
               <div className="card-editorial p-4 flex flex-col justify-between">
                 <div className="flex items-center justify-between text-[10px] font-mono-tech text-[var(--text-muted)]">
-                  <span>01 / FTS5 CORPUS</span>
+                  <span>01 / VERIFIED REVIEWS</span>
                   <span className="w-1.5 h-1.5 rounded-full bg-[#C2410C]" />
                 </div>
                 <div className="font-serif-editorial text-3xl sm:text-[2rem] tracking-tight mt-1.5">
-                  {totalReviews.toLocaleString()}
+                  {totalReviews.toLocaleString()}+
                 </div>
                 <div className="text-[11px] text-[var(--text-muted)] mt-0.5">
-                  Amazon Electronics &amp; Deceptive Corpus
+                  Across {totalProducts} products &amp; 34 top companies
                 </div>
               </div>
 
               <div className="card-editorial p-4 flex flex-col justify-between">
                 <div className="flex items-center justify-between text-[10px] font-mono-tech text-[var(--text-muted)]">
-                  <span>02 / FAKE REVIEW F1</span>
-                  <span className="text-[#B45309] dark:text-[#F59E0B] font-semibold">VERIFIED</span>
+                  <span>02 / TRUST &amp; BOT SHIELD</span>
+                  <span className="text-[#B45309] dark:text-[#F59E0B] font-semibold">LIVE</span>
                 </div>
                 <div className="font-serif-editorial text-3xl sm:text-[2rem] tracking-tight mt-1.5">
                   94.8%
                 </div>
                 <div className="text-[11px] text-[var(--text-muted)] mt-0.5">
-                  Deep Context AI + Stylometry Shield
+                  Flags paid hype &amp; star-rating mismatches
                 </div>
               </div>
 
-              {/* Interactive Carbon & Copper Showcase Card */}
+              {/* Interactive Carbon & Copper 3-Scenario Showcase Card */}
               <div className="col-span-2 card-carbon p-5 sm:p-6 space-y-4 overflow-hidden">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-[11px] font-mono-tech font-semibold text-[#F59E0B] tracking-wider">
-                    03 / INTERACTIVE LIVE SANDBOX — CLICK ANY WORD
+                  <span className="text-[11px] font-mono-tech font-semibold text-[#F59E0B] tracking-wider inline-flex items-center gap-1.5">
+                    <Sparkles className="w-3.5 h-3.5" />
+                    03 / TRY LIVE PREVIEW — CLICK WORDS OR SCENARIO
                   </span>
                   <div className="flex gap-1 bg-white/5 p-0.5 rounded-md border border-white/10">
-                    {LENSES.map((l) => {
+                    {(
+                      [
+                        { id: "breakdown", label: "Breakdown", icon: Cpu },
+                        { id: "signals", label: "3 Checks", icon: ShieldCheck },
+                      ] as const
+                    ).map((l) => {
                       const Icon = l.icon;
                       const active = activeLens === l.id;
                       return (
@@ -407,11 +609,37 @@ export const AuthGateView: React.FC<Props> = ({
                   </div>
                 </div>
 
+                {/* Scenario Switcher Pills */}
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap gap-1.5">
+                    {(Object.keys(SCENARIOS) as SandboxScenarioId[]).map((sid) => {
+                      const active = scenario === sid;
+                      return (
+                        <button
+                          key={sid}
+                          type="button"
+                          onClick={() => switchScenario(sid)}
+                          className={`px-2.5 py-1 rounded-full text-[10.5px] font-mono-tech border cursor-pointer transition-colors ${
+                            active
+                              ? "bg-[#C2410C] text-[#FAF8F3] border-[#C2410C]"
+                              : "bg-white/5 text-[#D6D0C4] border-white/15 hover:border-[#F59E0B]"
+                          }`}
+                        >
+                          {SCENARIOS[sid].label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <span className="text-[10.5px] font-mono-tech text-[#9C9587]">
+                    {currentScenario.ratingShown} &middot; {preview.botRisk}% bot risk
+                  </span>
+                </div>
+
                 {/* Clickable Tokens Inside Carbon Card */}
                 <div className="flex flex-wrap items-center gap-1.5 bg-white/5 border border-white/10 rounded-lg p-3">
-                  {SANDBOX_TOKENS.map((t) => {
+                  {currentScenario.tokens.map((t) => {
                     const muted = mutedIds.includes(t.id);
-                    const interactive = t.id !== 3;
+                    const interactive = t.role !== "pivot";
                     return (
                       <button
                         key={t.id}
@@ -425,7 +653,7 @@ export const AuthGateView: React.FC<Props> = ({
                             ? "line-through opacity-40 border-dashed border-white/30 bg-transparent text-[#D6D0C4] cursor-pointer"
                             : t.role === "pos"
                             ? "bg-amber-500/20 border-amber-400/50 text-amber-200 cursor-pointer hover:bg-amber-500/30"
-                            : t.role === "negator" || t.role === "neg"
+                            : t.role === "negator" || t.role === "neg" || t.role === "hype"
                             ? "bg-red-500/20 border-red-400/50 text-red-200 cursor-pointer hover:bg-red-500/30"
                             : "bg-white/10 border-white/15 text-[#F4F0E8] cursor-pointer hover:border-[#F59E0B]"
                         }`}
@@ -446,91 +674,92 @@ export const AuthGateView: React.FC<Props> = ({
                 </div>
 
                 <AnimatePresence mode="wait">
-                  {activeLens === "clauses" && (
+                  {activeLens === "breakdown" ? (
                     <motion.div
-                      key="lens-clauses"
+                      key={`lens-bd-${scenario}`}
                       initial={{ opacity: 0, y: 6 }}
                       animate={{ opacity: 1, y: 0 }}
                       exit={{ opacity: 0, y: -6 }}
-                      transition={{ duration: 0.18 }}
-                      className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs"
+                      transition={{ duration: 0.16 }}
+                      className="space-y-2.5"
                     >
-                      <div className="p-2.5 rounded-lg bg-white/5 border border-white/10 space-y-1.5">
-                        <div className="flex justify-between font-mono-tech text-[10.5px] text-[#D6D0C4]">
-                          <span>Display &amp; Visuals</span>
-                          <span className="text-amber-300 font-semibold">{clause1Pct}% pos</span>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+                        <div className="p-2.5 rounded-lg bg-white/5 border border-white/10 space-y-1.5">
+                          <div className="flex justify-between font-mono-tech text-[10.5px] text-[#D6D0C4]">
+                            <span>{preview.bar1Label}</span>
+                            <span className="text-amber-300 font-semibold">{preview.bar1Pct}%</span>
+                          </div>
+                          <div className="h-1.5 rounded-full bg-white/10 overflow-hidden">
+                            <motion.div
+                              className="h-full bg-[#D97706]"
+                              animate={{ width: `${preview.bar1Pct}%` }}
+                              transition={{ type: "spring", stiffness: 260, damping: 24 }}
+                            />
+                          </div>
                         </div>
-                        <div className="h-1.5 rounded-full bg-white/10 overflow-hidden">
-                          <motion.div
-                            className="h-full bg-[#D97706]"
-                            animate={{ width: `${clause1Pct}%` }}
-                            transition={{ type: "spring", stiffness: 260, damping: 24 }}
-                          />
+                        <div className="p-2.5 rounded-lg bg-white/5 border border-white/10 space-y-1.5">
+                          <div className="flex justify-between font-mono-tech text-[10.5px] text-[#D6D0C4]">
+                            <span>{preview.bar2Label}</span>
+                            <span className="text-[#F59E0B] font-semibold">
+                              {preview.bar2Pct}% ({preview.verdict})
+                            </span>
+                          </div>
+                          <div className="h-1.5 rounded-full bg-white/10 overflow-hidden">
+                            <motion.div
+                              className="h-full bg-[#C2410C]"
+                              animate={{ width: `${preview.bar2Pct}%` }}
+                              transition={{ type: "spring", stiffness: 260, damping: 24 }}
+                            />
+                          </div>
                         </div>
                       </div>
-                      <div className="p-2.5 rounded-lg bg-white/5 border border-white/10 space-y-1.5">
-                        <div className="flex justify-between font-mono-tech text-[10.5px] text-[#D6D0C4]">
-                          <span>Camera &amp; Optics</span>
-                          <span className="text-[#F59E0B] font-semibold">
-                            {clause2Pct}% pos ({overallLabel})
-                          </span>
-                        </div>
-                        <div className="h-1.5 rounded-full bg-white/10 overflow-hidden">
-                          <motion.div
-                            className="h-full bg-[#C2410C]"
-                            animate={{ width: `${clause2Pct}%` }}
-                            transition={{ type: "spring", stiffness: 260, damping: 24 }}
-                          />
-                        </div>
+                      <div className="text-[11px] font-mono-tech text-[#9C9587]">
+                        {preview.note}
                       </div>
                     </motion.div>
-                  )}
-
-                  {activeLens === "syntax" && (
+                  ) : (
                     <motion.div
-                      key="lens-syntax"
+                      key={`lens-sig-${scenario}`}
                       initial={{ opacity: 0, y: 6 }}
                       animate={{ opacity: 1, y: 0 }}
                       exit={{ opacity: 0, y: -6 }}
-                      transition={{ duration: 0.18 }}
-                      className="flex flex-wrap gap-2 text-[11px] font-mono-tech"
-                    >
-                      <span className="px-2.5 py-1.5 rounded bg-white/10 border border-white/15">
-                        OLED display &rarr; crisp <span className="text-amber-300">[nsubj&rarr;acomp]</span>
-                      </span>
-                      <span className="px-2.5 py-1.5 rounded bg-red-500/15 border border-red-400/35 text-red-200">
-                        {notMuted ? "not -> reliable [neg flip]" : "reliable [negation muted]"}
-                      </span>
-                    </motion.div>
-                  )}
-
-                  {activeLens === "models" && (
-                    <motion.div
-                      key="lens-models"
-                      initial={{ opacity: 0, y: 6 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0, y: -6 }}
-                      transition={{ duration: 0.18 }}
+                      transition={{ duration: 0.16 }}
                       className="grid grid-cols-3 gap-2 text-[11px] font-mono-tech text-center"
                     >
                       <div className="p-2 rounded bg-white/5 border border-white/10">
                         <div className="text-[#9C9587] text-[9.5px]">Deep Context AI</div>
-                        <div className="font-bold text-[#F59E0B] mt-0.5">{overallLabel}</div>
+                        <div className="font-bold text-[#F59E0B] mt-0.5 truncate">{preview.contextSignal}</div>
                       </div>
                       <div className="p-2 rounded bg-white/5 border border-white/10">
-                        <div className="text-[#9C9587] text-[9.5px]">Phrase Signal</div>
-                        <div className="font-bold text-[#F4F0E8] mt-0.5">
-                          {notMuted ? "NEUTRAL" : "POSITIVE"}
-                        </div>
+                        <div className="text-[#9C9587] text-[9.5px]">Phrase Pattern</div>
+                        <div className="font-bold text-[#F4F0E8] mt-0.5 truncate">{preview.phraseSignal}</div>
                       </div>
                       <div className="p-2 rounded bg-white/5 border border-white/10">
-                        <div className="text-[#9C9587] text-[9.5px]">Tone Lexicon</div>
-                        <div className="font-bold text-[#F4F0E8] mt-0.5">POSITIVE</div>
+                        <div className="text-[#9C9587] text-[9.5px]">Tone Check</div>
+                        <div className="font-bold text-[#F4F0E8] mt-0.5 truncate">{preview.toneSignal}</div>
                       </div>
                     </motion.div>
                   )}
                 </AnimatePresence>
               </div>
+            </div>
+
+            {/* Companies Covered Trust Strip */}
+            <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+              <span className="font-mono-tech text-[var(--text-muted)] mr-1">
+                Brands inside:
+              </span>
+              {FEATURED_COMPANIES.map((brand) => (
+                <span
+                  key={brand}
+                  className="px-2 py-0.5 rounded-full border border-[var(--border)] bg-[var(--surface)] text-[var(--text-secondary)] font-medium"
+                >
+                  {brand}
+                </span>
+              ))}
+              <span className="font-mono-tech text-[#C2410C] font-semibold px-1.5">
+                +24 more
+              </span>
             </div>
           </motion.div>
 
@@ -654,7 +883,7 @@ export const AuthGateView: React.FC<Props> = ({
                       disabled={busy}
                       className="w-full py-2.5 rounded-lg text-xs font-semibold bg-[#C2410C] hover:bg-[#9A3412] text-[#FAF8F3] btn-tactile inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
                     >
-                      {busy ? "Verifying PBKDF2 hash..." : "Sign In"}
+                      {busy ? "Signing in..." : "Sign In"}
                       <ArrowRight className="w-3.5 h-3.5" />
                     </button>
                   </motion.form>
@@ -695,14 +924,24 @@ export const AuthGateView: React.FC<Props> = ({
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                       <div>
                         <label className="block text-xs font-medium mb-1">Password (8+ chars)</label>
-                        <input
-                          type={showPw ? "text" : "password"}
-                          required
-                          minLength={8}
-                          value={password}
-                          onChange={(e) => setPassword(e.target.value)}
-                          className="w-full px-3 py-2 text-xs rounded-md input-editorial"
-                        />
+                        <div className="relative">
+                          <input
+                            type={showPw ? "text" : "password"}
+                            required
+                            minLength={8}
+                            value={password}
+                            onChange={(e) => setPassword(e.target.value)}
+                            className="w-full pl-3 pr-8 py-2 text-xs rounded-md input-editorial"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => setShowPw((s) => !s)}
+                            aria-label="Toggle password visibility"
+                            className="absolute right-2 top-1/2 -translate-y-1/2 text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
+                          >
+                            {showPw ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                          </button>
+                        </div>
                       </div>
                       <div>
                         <label className="block text-xs font-medium mb-1">Confirm password</label>
@@ -731,8 +970,8 @@ export const AuthGateView: React.FC<Props> = ({
                           }`}
                         />
                       ))}
-                      <span className="text-[10px] font-mono-tech text-[var(--text-muted)] ml-1">
-                        PBKDF2 600k
+                      <span className="text-[10px] font-mono-tech text-[var(--text-muted)] ml-1 w-14 text-right">
+                        {pwStrengthLabel}
                       </span>
                     </div>
                     <button
@@ -740,12 +979,12 @@ export const AuthGateView: React.FC<Props> = ({
                       disabled={busy}
                       className="w-full py-2.5 rounded-lg text-xs font-semibold bg-[#C2410C] hover:bg-[#9A3412] text-[#FAF8F3] btn-tactile inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
                     >
-                      {busy ? "Sending 6-digit OTP..." : "Create Account & Verify Email"}
+                      {busy ? "Sending 6-digit code..." : "Create Account & Verify Email"}
                       <ArrowRight className="w-3.5 h-3.5" />
                     </button>
                     {caps && !caps.smtp_configured && !caps.demo_mode && (
                       <p className="text-[11px] text-[var(--text-muted)]">
-                        SMTP not configured locally; use Guest access below for immediate testing.
+                        Email OTP isn&apos;t set up on this host yet; use Guest access below for instant testing.
                       </p>
                     )}
                   </motion.form>
@@ -819,22 +1058,33 @@ export const AuthGateView: React.FC<Props> = ({
                         Back
                       </button>
                       <div className="inline-flex items-center gap-1.5 text-[11px] font-mono-tech text-[var(--text-muted)]">
-                        {cooldown > 0 && (
-                          <svg width="22" height="22" viewBox="0 0 22 22" className="-rotate-90">
-                            <circle cx="11" cy="11" r={cdRingRadius} fill="none" stroke="var(--border)" strokeWidth="2" />
-                            <circle
-                              cx="11"
-                              cy="11"
-                              r={cdRingRadius}
-                              fill="none"
-                              stroke="#C2410C"
-                              strokeWidth="2"
-                              strokeDasharray={cdRingCirc}
-                              strokeDashoffset={cdRingCirc * (1 - cooldown / 60)}
-                            />
-                          </svg>
+                        {cooldown > 0 ? (
+                          <>
+                            <svg width="22" height="22" viewBox="0 0 22 22" className="-rotate-90">
+                              <circle cx="11" cy="11" r={cdRingRadius} fill="none" stroke="var(--border)" strokeWidth="2" />
+                              <circle
+                                cx="11"
+                                cy="11"
+                                r={cdRingRadius}
+                                fill="none"
+                                stroke="#C2410C"
+                                strokeWidth="2"
+                                strokeDasharray={cdRingCirc}
+                                strokeDashoffset={cdRingCirc * (1 - cooldown / 60)}
+                              />
+                            </svg>
+                            <span>{cooldown}s cooldown</span>
+                          </>
+                        ) : (
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={handleResendCode}
+                            className="text-[#C2410C] font-semibold hover:underline cursor-pointer disabled:opacity-50"
+                          >
+                            Resend code
+                          </button>
                         )}
-                        <span>{cooldown > 0 ? `${cooldown}s cooldown` : "5 min expiry"}</span>
                       </div>
                     </div>
                     <div>
@@ -857,23 +1107,34 @@ export const AuthGateView: React.FC<Props> = ({
                           maxLength={6}
                           value={d}
                           onChange={(e) => handleOtpInput(i, e.target.value)}
+                          onKeyDown={(e) => handleOtpKeyDown(i, e)}
                           className="h-11 text-center font-mono-tech text-base font-bold rounded-lg input-editorial focus:outline-none focus:ring-2 focus:ring-[#C2410C]"
                         />
                       ))}
                     </div>
                     {mode === "reset" && (
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <div className="relative">
+                          <input
+                            type={showPw ? "text" : "password"}
+                            required
+                            minLength={8}
+                            value={password}
+                            onChange={(e) => setPassword(e.target.value)}
+                            placeholder="New password (8+)"
+                            className="w-full pl-3 pr-8 py-2 text-xs rounded-md input-editorial"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => setShowPw((s) => !s)}
+                            aria-label="Toggle password visibility"
+                            className="absolute right-2 top-1/2 -translate-y-1/2 text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
+                          >
+                            {showPw ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                          </button>
+                        </div>
                         <input
-                          type="password"
-                          required
-                          minLength={8}
-                          value={password}
-                          onChange={(e) => setPassword(e.target.value)}
-                          placeholder="New password (8+)"
-                          className="w-full px-3 py-2 text-xs rounded-md input-editorial"
-                        />
-                        <input
-                          type="password"
+                          type={showPw ? "text" : "password"}
                           required
                           minLength={8}
                           value={confirmPw}
@@ -914,14 +1175,14 @@ export const AuthGateView: React.FC<Props> = ({
           </motion.div>
         </div>
 
-        {/* Below-the-Fold 3-Step Product Architecture Strip (No academic tags) */}
+        {/* Below-the-Fold 3-Step Product Workflow Strip */}
         <section className="pt-4 border-t border-[var(--border)] space-y-4">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-mono-tech uppercase tracking-wider text-[var(--text-muted)]">
-              How ReviewLens Evaluates Feedback
+              Inside Your ReviewLens Workspace
             </span>
             <span className="text-[11px] font-mono-tech text-[#C2410C]">
-              3-Stage Engine
+              3 Core Workflows
             </span>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -945,7 +1206,7 @@ export const AuthGateView: React.FC<Props> = ({
           <div className="border-l-3 border-l-[#C2410C] pl-3 py-1 text-xs text-[var(--text-muted)] flex items-center gap-2">
             <CheckCircle2 className="w-3.5 h-3.5 text-[#C2410C] shrink-0" />
             <span>
-              ReviewLens — Independent Consumer Review Intelligence &amp; Deceptive Pattern Detection.
+              ReviewLens — Independent Consumer Review Intelligence &amp; Authenticity Verification.
             </span>
           </div>
         </section>
