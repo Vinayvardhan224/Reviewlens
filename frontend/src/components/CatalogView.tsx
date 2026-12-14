@@ -37,6 +37,7 @@ interface Props {
   onToggleShortlist: (id: string) => void;
   dealbreakers: DealbreakerRules;
   onUpdateDealbreakers: (rules: DealbreakerRules) => void;
+  handoffProduct?: { productId: string; nonce: number } | null;
   onToast?: (msg: string) => void;
 }
 
@@ -111,6 +112,7 @@ export const CatalogView: React.FC<Props> = ({
   onToggleShortlist,
   dealbreakers,
   onUpdateDealbreakers,
+  handoffProduct,
   onToast,
 }) => {
   const [products, setProducts] = useState<ProductSummary[]>([]);
@@ -119,7 +121,7 @@ export const CatalogView: React.FC<Props> = ({
   const [shortlistOnly, setShortlistOnly] = useState(false);
   const [showRules, setShowRules] = useState(false);
   const [kwInput, setKwInput] = useState(dealbreakers.banned_keywords.join(", "));
-  const [sortBy, setSortBy] = useState<"reviews" | "rating">("reviews");
+  const [sortBy, setSortBy] = useState<"reviews" | "rating" | "price_asc">("reviews");
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
   const [selected, setSelected] = useState<ProductDetail | null>(null);
@@ -178,6 +180,22 @@ export const CatalogView: React.FC<Props> = ({
   useEffect(() => {
     setKwInput(dealbreakers.banned_keywords.join(", "));
   }, [dealbreakers.banned_keywords]);
+
+  useEffect(() => {
+    if (handoffProduct?.productId) {
+      openDetail(handoffProduct.productId);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [handoffProduct?.nonce]);
+
+  useEffect(() => {
+    if (!selected) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setSelected(null);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [selected]);
 
   const visibleProducts = useMemo(() => {
     return products.filter((p) => {
@@ -324,11 +342,12 @@ export const CatalogView: React.FC<Props> = ({
             </button>
             <select
               value={sortBy}
-              onChange={(e) => setSortBy(e.target.value as "reviews" | "rating")}
+              onChange={(e) => setSortBy(e.target.value as "reviews" | "rating" | "price_asc")}
               className="rounded-md input-editorial px-2.5 py-1.5 text-xs font-medium shrink-0"
             >
               <option value="reviews">Sort: Most Reviewed</option>
               <option value="rating">Sort: Highest Rated</option>
+              <option value="price_asc">Sort: Lowest Price</option>
             </select>
           </div>
         </div>
@@ -543,7 +562,7 @@ export const CatalogView: React.FC<Props> = ({
                         )}
                         <span className="inline-flex items-center gap-1 text-[11px]">
                           <CheckCircle2 className="w-3 h-3 text-emerald-600" />
-                          {p.verified_count} verified
+                          {Math.round((p.verified_count / Math.max(p.review_count, 1)) * 100)}% verified
                         </span>
                         {(dealbreakers.min_rating > 0 || dealbreakers.min_overall_nss > 0) && (
                           <span

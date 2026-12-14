@@ -1,8 +1,11 @@
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import {
+  ArrowRight,
   Bookmark,
+  BookmarkCheck,
   CheckCircle2,
+  Command,
   Copy,
   Download,
   FileSpreadsheet,
@@ -12,11 +15,13 @@ import {
   Moon,
   Puzzle,
   QrCode,
+  RotateCcw,
   Scale,
   Search,
   ShieldAlert,
   ShieldCheck,
   Smartphone,
+  Sparkles,
   Sun,
   Trash2,
   User,
@@ -27,6 +32,7 @@ import {
   confirmVerifyExistingEmail,
   fetchAuthCapabilities,
   fetchOverview,
+  fetchProducts,
   fetchWorkspace,
   saveWorkspace,
   startGuestSession,
@@ -37,6 +43,7 @@ import type {
   AuthUser,
   DealbreakerRules,
   OverviewResponse,
+  ProductSummary,
   SavedInsightItem,
   ViewTab,
 } from "./types";
@@ -61,6 +68,7 @@ const SHORTLIST_STORAGE_KEY = "reviewlens_v2_shortlist";
 const DEALBREAKERS_STORAGE_KEY = "reviewlens_v2_dealbreakers";
 const THEME_STORAGE_KEY = "reviewlens_v2_theme";
 const TAB_STORAGE_KEY = "reviewlens_v2_tab";
+const WELCOME_STORAGE_KEY = "reviewlens_v2_welcome_seen";
 
 const DEFAULT_DEALBREAKERS: DealbreakerRules = {
   min_rating: 0,
@@ -99,6 +107,17 @@ export function App() {
   const [showQr, setShowQr] = useState(false);
   const [showExt, setShowExt] = useState(false);
   const [showSaved, setShowSaved] = useState(false);
+  const [showPalette, setShowPalette] = useState(false);
+  const [paletteQuery, setPaletteQuery] = useState("");
+  const [allCatalogProducts, setAllCatalogProducts] = useState<ProductSummary[]>([]);
+  const [welcomeSeen, setWelcomeSeen] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem(WELCOME_STORAGE_KEY) === "1";
+    } catch {
+      return false;
+    }
+  });
+  const [handoffProduct, setHandoffProduct] = useState<{ productId: string; nonce: number } | null>(null);
   const [showAccount, setShowAccount] = useState(false);
   const [verifyOtpSent, setVerifyOtpSent] = useState(false);
   const [verifyCode, setVerifyCode] = useState("");
@@ -139,15 +158,31 @@ export function App() {
     reviews: { text: string; rating?: number | null; title?: string | null }[];
     nonce: number;
   } | null>(null);
-  const [toastMsg, setToastMsg] = useState<string | null>(null);
+  const [toastState, setToastState] = useState<{ msg: string; undo?: () => void } | null>(null);
   const [caps, setCaps] = useState<AuthCapabilities | null>(null);
   const [installPrompt, setInstallPrompt] = useState<any>(null);
 
-  const showToast = (msg: string) => {
-    setToastMsg(msg);
+  const showToast = (msg: string, undo?: () => void) => {
+    setToastState({ msg, undo });
     setTimeout(() => {
-      setToastMsg((cur) => (cur === msg ? null : cur));
-    }, 2600);
+      setToastState((cur) => (cur?.msg === msg ? null : cur));
+    }, undo ? 4200 : 2600);
+  };
+
+  const dismissWelcome = () => {
+    setWelcomeSeen(true);
+    try {
+      localStorage.setItem(WELCOME_STORAGE_KEY, "1");
+    } catch {
+      // ignore
+    }
+  };
+
+  const jumpToProduct = (productId: string) => {
+    setShowSaved(false);
+    setShowPalette(false);
+    setTab("catalog");
+    setHandoffProduct({ productId, nonce: Date.now() });
   };
 
   useEffect(() => {
@@ -156,6 +191,9 @@ export function App() {
       .catch(() => setOverview(null));
     fetchAuthCapabilities()
       .then(setCaps)
+      .catch(() => null);
+    fetchProducts({ sort_by: "reviews" })
+      .then((res) => setAllCatalogProducts(res.items || []))
       .catch(() => null);
 
     const onBeforeInstall = (e: Event) => {
@@ -243,7 +281,21 @@ export function App() {
         setShowQr(false);
         setShowExt(false);
         setShowSaved(false);
+        setShowPalette(false);
         setShowAccount(false);
+        return;
+      }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setPaletteQuery("");
+        setShowPalette((prev) => !prev);
+        return;
+      }
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (e.key === "/" && tag !== "INPUT" && tag !== "TEXTAREA" && tag !== "SELECT") {
+        e.preventDefault();
+        setPaletteQuery("");
+        setShowPalette(true);
       }
     };
     window.addEventListener("keydown", onKeyDown);
@@ -382,6 +434,7 @@ export function App() {
   };
 
   const removeSavedInsight = (id: string) => {
+    const removed = savedItems.find((x) => x.id === id);
     setSavedItems((prev) => {
       const next = prev.filter((x) => x.id !== id);
       try {
@@ -391,6 +444,12 @@ export function App() {
       }
       return next;
     });
+    if (removed) {
+      showToast(`Removed "${removed.title.slice(0, 32)}"`, () => {
+        saveInsight(removed);
+        setToastState(null);
+      });
+    }
   };
 
   const handleOpenSaved = (item: SavedInsightItem) => {
@@ -518,15 +577,28 @@ export function App() {
             )}
             <button
               type="button"
+              onClick={() => {
+                setPaletteQuery("");
+                setShowPalette(true);
+              }}
+              aria-label="Quick Command Jump"
+              title="Quick Jump & Search (Ctrl+K)"
+              className="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md border border-[var(--border)] bg-[var(--surface)] hover:bg-[var(--surface-subtle)] hover:border-[#C2410C] text-[11px] font-mono-tech text-[var(--text-muted)] cursor-pointer"
+            >
+              <Command className="w-3 h-3" />
+              <span>Ctrl+K</span>
+            </button>
+            <button
+              type="button"
               onClick={() => setShowSaved(true)}
-              aria-label="Saved Checks and Comparisons"
-              title="Saved Checks & Comparisons"
+              aria-label="Saved Checks and Shortlist"
+              title="Saved Checks & Buying Shortlist"
               className="relative p-2 rounded-md border border-[var(--border)] bg-[var(--surface)] hover:bg-[var(--surface-subtle)] cursor-pointer"
             >
               <Bookmark className="w-4 h-4" />
-              {savedItems.length > 0 && (
+              {savedItems.length + shortlist.length > 0 && (
                 <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-[#C2410C] text-[#FAF8F3] text-[9px] font-mono-tech font-bold flex items-center justify-center">
-                  {savedItems.length}
+                  {savedItems.length + shortlist.length}
                 </span>
               )}
             </button>
@@ -535,7 +607,7 @@ export function App() {
               onClick={() => setShowExt(true)}
               aria-label="Chrome and Edge Extension"
               title="Browser Extension & Bookmarklet"
-              className="p-2 rounded-md border border-[var(--border)] bg-[var(--surface)] hover:bg-[var(--surface-subtle)] cursor-pointer"
+              className="hidden sm:inline-flex p-2 rounded-md border border-[var(--border)] bg-[var(--surface)] hover:bg-[var(--surface-subtle)] cursor-pointer"
             >
               <Puzzle className="w-4 h-4" />
             </button>
@@ -544,7 +616,7 @@ export function App() {
               onClick={() => setShowQr(true)}
               aria-label="Open on Phone QR"
               title="Open on Mobile Phone (QR)"
-              className="p-2 rounded-md border border-[var(--border)] bg-[var(--surface)] hover:bg-[var(--surface-subtle)] cursor-pointer"
+              className="hidden sm:inline-flex p-2 rounded-md border border-[var(--border)] bg-[var(--surface)] hover:bg-[var(--surface-subtle)] cursor-pointer"
             >
               <QrCode className="w-4 h-4" />
             </button>
@@ -574,7 +646,55 @@ export function App() {
       </header>
 
       {/* Main Content with Instant Reliable View Transition */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 md:px-6 py-5 md:py-7">
+      <main className="flex-1 max-w-7xl w-full mx-auto px-4 md:px-6 py-5 md:py-7 space-y-4">
+        {!welcomeSeen && (
+          <div className="card-editorial px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5 text-xs">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center gap-1.5 font-semibold text-[var(--text-primary)]">
+                <Sparkles className="w-3.5 h-3.5 text-[#C2410C]" />
+                What are you checking today?
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  setTab("lab");
+                  dismissWelcome();
+                }}
+                className="px-2.5 py-1 rounded-md border border-[var(--border)] surface-well hover:border-[#C2410C] font-medium cursor-pointer"
+              >
+                Check a Review
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setTab("catalog");
+                  dismissWelcome();
+                }}
+                className="px-2.5 py-1 rounded-md border border-[var(--border)] surface-well hover:border-[#C2410C] font-medium cursor-pointer"
+              >
+                Browse Top Brands
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setTab("compare");
+                  dismissWelcome();
+                }}
+                className="px-2.5 py-1 rounded-md border border-[var(--border)] surface-well hover:border-[#C2410C] font-medium cursor-pointer"
+              >
+                Compare Products
+              </button>
+            </div>
+            <button
+              type="button"
+              onClick={dismissWelcome}
+              aria-label="Dismiss welcome guide"
+              className="p-1 text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        )}
         <motion.div
           key={tab}
           initial={{ opacity: 0, y: 6 }}
@@ -597,6 +717,7 @@ export function App() {
               onToggleShortlist={toggleShortlist}
               dealbreakers={dealbreakers}
               onUpdateDealbreakers={setDealbreakers}
+              handoffProduct={handoffProduct}
               onToast={showToast}
             />
           )}
@@ -636,14 +757,24 @@ export function App() {
 
       {/* Toast Feedback Banner */}
       <AnimatePresence>
-        {toastMsg && (
+        {toastState && (
           <motion.div
             initial={{ opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 8 }}
-            className="fixed bottom-16 md:bottom-6 right-4 z-50 px-3.5 py-2 rounded-lg bg-[#171614] text-[#FAF8F3] border border-[#C2410C] text-xs font-medium shadow-md"
+            className="fixed bottom-16 md:bottom-6 right-4 z-[70] px-3.5 py-2 rounded-lg bg-[#171614] text-[#FAF8F3] border border-[#C2410C] text-xs font-medium shadow-md flex items-center gap-3"
           >
-            {toastMsg}
+            <span>{toastState.msg}</span>
+            {toastState.undo && (
+              <button
+                type="button"
+                onClick={toastState.undo}
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#C2410C] text-[#FAF8F3] text-[11px] font-semibold hover:bg-[#9A3412] cursor-pointer"
+              >
+                <RotateCcw className="w-3 h-3" />
+                Undo
+              </button>
+            )}
           </motion.div>
         )}
       </AnimatePresence>
@@ -738,7 +869,7 @@ export function App() {
         )}
       </AnimatePresence>
 
-      {/* Saved Insights Drawer Modal */}
+      {/* Unified Saved Checks & Pinned Shortlist Drawer */}
       <AnimatePresence>
         {showSaved && (
           <motion.div
@@ -751,12 +882,12 @@ export function App() {
               initial={{ scale: 0.95, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
               exit={{ scale: 0.95, opacity: 0 }}
-              className="card-editorial w-full max-w-md p-5 space-y-4 max-h-[80vh] overflow-y-auto"
+              className="card-editorial w-full max-w-md p-5 space-y-4 max-h-[82vh] overflow-y-auto"
             >
               <div className="flex items-center justify-between border-b border-[var(--border)] pb-2.5">
                 <div className="flex items-center gap-2 shrink-0">
                   <Bookmark className="w-4 h-4 text-[#C2410C]" />
-                  <h2 className="text-sm font-bold">Saved Checks, Matchups &amp; Batches</h2>
+                  <h2 className="text-sm font-bold">Saved Checks &amp; Buying Shortlist</h2>
                 </div>
                 <button
                   type="button"
@@ -766,48 +897,120 @@ export function App() {
                   <X className="w-4 h-4" />
                 </button>
               </div>
-              {savedItems.length === 0 ? (
-                <p className="text-xs text-[var(--text-muted)] py-4 text-center">
-                  Nothing saved yet. Click <strong>Save Check</strong>, <strong>Save Matchup</strong>, or <strong>Save Batch</strong>.
-                </p>
-              ) : (
-                <div className="space-y-2.5">
-                  {savedItems.map((item) => (
-                    <div
-                      key={item.id}
-                      className="p-3 rounded-lg surface-well border border-[var(--border)] flex items-start justify-between gap-2 text-xs"
+
+              {/* Pinned Shortlist Products */}
+              <div className="space-y-2">
+                <div className="text-[11px] font-mono-tech uppercase tracking-wider text-[var(--text-muted)] flex items-center justify-between">
+                  <span>Pinned Shortlist ({shortlist.length})</span>
+                  {shortlist.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowSaved(false);
+                        setTab("catalog");
+                      }}
+                      className="text-[#C2410C] hover:underline cursor-pointer"
                     >
-                      <button
-                        type="button"
-                        onClick={() => handleOpenSaved(item)}
-                        className="text-left flex-1 space-y-0.5 cursor-pointer"
-                      >
-                        <div className="font-semibold text-[var(--text-primary)] hover:text-[#C2410C]">
-                          {item.title}
-                        </div>
-                        <div className="text-[11px] text-[var(--text-secondary)] line-clamp-2">
-                          {item.subtitle}
-                        </div>
-                        <div className="text-[10px] font-mono-tech text-[var(--text-muted)]">
-                          {item.kind === "review"
-                            ? "Review Check"
-                            : item.kind === "batch"
-                            ? "Batch Report"
-                            : "Comparison"} &middot; {item.savedAt}
-                        </div>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => removeSavedInsight(item.id)}
-                        aria-label="Delete saved item"
-                        className="p-1 text-[var(--text-muted)] hover:text-red-600 cursor-pointer"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  ))}
+                      Open in Products
+                    </button>
+                  )}
                 </div>
-              )}
+                {shortlist.length === 0 ? (
+                  <p className="text-[11.5px] text-[var(--text-muted)] p-2.5 rounded surface-well border border-[var(--border)]">
+                    No pinned products yet. Tap the bookmark button on any product card to track it here.
+                  </p>
+                ) : (
+                  <div className="space-y-1.5">
+                    {shortlist.map((pid) => {
+                      const prod = allCatalogProducts.find((p) => p.product_id === pid);
+                      return (
+                        <div
+                          key={pid}
+                          className="p-2.5 rounded-lg surface-well border border-[var(--border)] flex items-center justify-between gap-2 text-xs"
+                        >
+                          <button
+                            type="button"
+                            onClick={() => jumpToProduct(pid)}
+                            className="text-left flex-1 min-w-0 cursor-pointer"
+                          >
+                            <div className="font-semibold text-[var(--text-primary)] hover:text-[#C2410C] truncate">
+                              {prod ? `${prod.brand ? `${prod.brand} — ` : ""}${prod.title}` : pid}
+                            </div>
+                            {prod && (
+                              <div className="text-[10.5px] font-mono-tech text-[var(--text-muted)]">
+                                {prod.avg_rating.toFixed(2)}&#9733; &middot; {prod.review_count.toLocaleString()} reviews
+                              </div>
+                            )}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              toggleShortlist(pid);
+                              showToast("Removed from Buying Shortlist", () => {
+                                toggleShortlist(pid);
+                                setToastState(null);
+                              });
+                            }}
+                            aria-label="Unpin from shortlist"
+                            className="p-1 text-[var(--text-muted)] hover:text-red-600 cursor-pointer"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+
+              {/* Saved Checks / Matchups / Batches */}
+              <div className="space-y-2 pt-2 border-t border-[var(--border)]">
+                <div className="text-[11px] font-mono-tech uppercase tracking-wider text-[var(--text-muted)]">
+                  Saved Checks, Matchups &amp; Batches ({savedItems.length})
+                </div>
+                {savedItems.length === 0 ? (
+                  <p className="text-xs text-[var(--text-muted)] py-3 text-center">
+                    Nothing saved yet. Click <strong>Save Check</strong>, <strong>Save Matchup</strong>, or <strong>Save Batch</strong>.
+                  </p>
+                ) : (
+                  <div className="space-y-2">
+                    {savedItems.map((item) => (
+                      <div
+                        key={item.id}
+                        className="p-3 rounded-lg surface-well border border-[var(--border)] flex items-start justify-between gap-2 text-xs"
+                      >
+                        <button
+                          type="button"
+                          onClick={() => handleOpenSaved(item)}
+                          className="text-left flex-1 space-y-0.5 cursor-pointer"
+                        >
+                          <div className="font-semibold text-[var(--text-primary)] hover:text-[#C2410C]">
+                            {item.title}
+                          </div>
+                          <div className="text-[11px] text-[var(--text-secondary)] line-clamp-2">
+                            {item.subtitle}
+                          </div>
+                          <div className="text-[10px] font-mono-tech text-[var(--text-muted)]">
+                            {item.kind === "review"
+                              ? "Review Check"
+                              : item.kind === "batch"
+                              ? "Batch Report"
+                              : "Comparison"} &middot; {item.savedAt}
+                          </div>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => removeSavedInsight(item.id)}
+                          aria-label="Delete saved item"
+                          className="p-1 text-[var(--text-muted)] hover:text-red-600 cursor-pointer"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
             </motion.div>
           </motion.div>
         )}
@@ -1030,6 +1233,31 @@ export function App() {
                 </p>
               )}
 
+              <div className="grid grid-cols-2 gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowAccount(false);
+                    setShowQr(true);
+                  }}
+                  className="py-2 px-2.5 rounded-lg text-[11px] font-medium border border-[var(--border)] surface-well hover:border-[#C2410C] inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                >
+                  <QrCode className="w-3.5 h-3.5 text-[#C2410C]" />
+                  Phone QR
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowAccount(false);
+                    setShowExt(true);
+                  }}
+                  className="py-2 px-2.5 rounded-lg text-[11px] font-medium border border-[var(--border)] surface-well hover:border-[#C2410C] inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                >
+                  <Puzzle className="w-3.5 h-3.5 text-[#C2410C]" />
+                  Extension
+                </button>
+              </div>
+
               <button
                 type="button"
                 onClick={handleLogout}
@@ -1038,6 +1266,106 @@ export function App() {
                 <LogOut className="w-3.5 h-3.5" />
                 {user.auth_method === "guest" ? "Switch to Verified Account / Sign In" : "Sign Out"}
               </button>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Desktop Ctrl+K Quick Command Palette */}
+      <AnimatePresence>
+        {showPalette && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={() => setShowPalette(false)}
+            className="fixed inset-0 z-50 bg-stone-950/60 backdrop-blur-xs flex items-start justify-center p-4 pt-16 md:pt-24"
+          >
+            <motion.div
+              initial={{ scale: 0.96, opacity: 0, y: -8 }}
+              animate={{ scale: 1, opacity: 1, y: 0 }}
+              exit={{ scale: 0.96, opacity: 0, y: -8 }}
+              onClick={(e) => e.stopPropagation()}
+              className="card-editorial w-full max-w-lg overflow-hidden shadow-xl"
+            >
+              <div className="flex items-center gap-2.5 px-3.5 py-2.5 border-b border-[var(--border)]">
+                <Search className="w-4 h-4 text-[#C2410C] shrink-0" />
+                <input
+                  type="text"
+                  autoFocus
+                  value={paletteQuery}
+                  onChange={(e) => setPaletteQuery(e.target.value)}
+                  placeholder="Jump to brand, product, or workspace tab..."
+                  className="flex-1 bg-transparent text-xs md:text-sm focus:outline-none text-[var(--text-primary)]"
+                />
+                <span className="text-[10px] font-mono-tech text-[var(--text-muted)] px-1.5 py-0.5 rounded border border-[var(--border)]">
+                  ESC
+                </span>
+              </div>
+              <div className="max-h-72 overflow-y-auto p-2 space-y-1 text-xs">
+                {!paletteQuery.trim() && (
+                  <div className="px-2 py-1 text-[10px] font-mono-tech uppercase text-[var(--text-muted)]">
+                    Quick Navigation
+                  </div>
+                )}
+                {TABS.filter((t) =>
+                  !paletteQuery.trim() ||
+                  t.label.toLowerCase().includes(paletteQuery.toLowerCase())
+                ).map((t) => {
+                  const Icon = t.icon;
+                  return (
+                    <button
+                      key={t.id}
+                      type="button"
+                      onClick={() => {
+                        setTab(t.id);
+                        setShowPalette(false);
+                      }}
+                      className="w-full px-2.5 py-2 rounded-md flex items-center justify-between hover:bg-[var(--surface-subtle)] cursor-pointer text-left"
+                    >
+                      <span className="inline-flex items-center gap-2 font-medium">
+                        <Icon className="w-3.5 h-3.5 text-[#C2410C]" />
+                        {t.label}
+                      </span>
+                      <ArrowRight className="w-3.5 h-3.5 text-[var(--text-muted)]" />
+                    </button>
+                  );
+                })}
+                {allCatalogProducts
+                  .filter((p) => {
+                    const q = paletteQuery.trim().toLowerCase();
+                    if (!q) return shortlist.includes(p.product_id);
+                    return (
+                      p.title.toLowerCase().includes(q) ||
+                      (p.brand || "").toLowerCase().includes(q) ||
+                      p.category.toLowerCase().includes(q)
+                    );
+                  })
+                  .slice(0, 7)
+                  .map((p) => (
+                    <button
+                      key={p.product_id}
+                      type="button"
+                      onClick={() => jumpToProduct(p.product_id)}
+                      className="w-full px-2.5 py-2 rounded-md flex items-center justify-between gap-2 hover:bg-[var(--surface-subtle)] cursor-pointer text-left"
+                    >
+                      <div className="min-w-0">
+                        <div className="font-semibold truncate text-[var(--text-primary)]">
+                          {p.brand ? `${p.brand} — ` : ""}
+                          {p.title}
+                        </div>
+                        <div className="text-[10.5px] font-mono-tech text-[var(--text-muted)]">
+                          {p.category} &middot; {p.avg_rating.toFixed(2)}&#9733;
+                        </div>
+                      </div>
+                      <BookmarkCheck
+                        className={`w-3.5 h-3.5 shrink-0 ${
+                          shortlist.includes(p.product_id) ? "text-[#C2410C]" : "text-[var(--text-muted)]"
+                        }`}
+                      />
+                    </button>
+                  ))}
+              </div>
             </motion.div>
           </motion.div>
         )}

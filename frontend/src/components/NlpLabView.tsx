@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import {
   Activity,
@@ -8,13 +8,16 @@ import {
   Check,
   ChevronDown,
   ChevronUp,
+  ClipboardPaste,
   Copy,
   Cpu,
   GitBranch,
   Play,
   RotateCcw,
+  Share2,
   ShieldCheck,
   SlidersHorizontal,
+  X,
 } from "lucide-react";
 import { analyzeDeep } from "../api";
 import type { DeepAnalyzeResponse, SavedInsightItem } from "../types";
@@ -81,11 +84,13 @@ export const NlpLabView: React.FC<Props> = ({ handoffReview, onSaveInsight, onTo
   const [showGrammar, setShowGrammar] = useState(false);
   const [savedNotice, setSavedNotice] = useState(false);
   const [copiedNotice, setCopiedNotice] = useState(false);
+  const resultRef = useRef<HTMLDivElement | null>(null);
 
   const runAnalysis = async (
     nextText = text,
     nextRating = rating,
-    nextDisabled = disabledIndices
+    nextDisabled = disabledIndices,
+    scrollOnMobile = false
   ) => {
     setLoading(true);
     setError(null);
@@ -98,6 +103,11 @@ export const NlpLabView: React.FC<Props> = ({ handoffReview, onSaveInsight, onTo
         disabled_indices: nextDisabled,
       });
       setResult(data);
+      if (scrollOnMobile && typeof window !== "undefined" && window.innerWidth < 768) {
+        setTimeout(() => {
+          resultRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+        }, 60);
+      }
     } catch (e: any) {
       setError(e?.message || "Failed to analyze review.");
     } finally {
@@ -146,14 +156,14 @@ export const NlpLabView: React.FC<Props> = ({ handoffReview, onSaveInsight, onTo
     onToast?.("Review check saved to bookmarks");
   };
 
-  const handleCopySummary = async () => {
-    if (!result) return;
+  const buildSummaryText = () => {
+    if (!result) return "";
     const riskPct = Math.round(result.authenticity.fake_probability * 100);
     const clauses = result.clauses
       .slice(0, 4)
       .map((c) => `- [${c.label}] ${c.clause}`)
       .join("\n");
-    const summary = [
+    return [
       `ReviewLens Check: ${result.primary_verdict}`,
       `Fake / Bot Risk: ${riskPct}% (${result.authenticity.verdict})`,
       rating !== null ? `Star Rating: ${rating}/5` : null,
@@ -162,6 +172,11 @@ export const NlpLabView: React.FC<Props> = ({ handoffReview, onSaveInsight, onTo
     ]
       .filter(Boolean)
       .join("\n");
+  };
+
+  const handleCopySummary = async () => {
+    const summary = buildSummaryText();
+    if (!summary) return;
     try {
       await navigator.clipboard.writeText(summary);
       setCopiedNotice(true);
@@ -170,6 +185,44 @@ export const NlpLabView: React.FC<Props> = ({ handoffReview, onSaveInsight, onTo
     } catch {
       onToast?.("Clipboard unavailable in this browser context");
     }
+  };
+
+  const handleShareSummary = async () => {
+    const summary = buildSummaryText();
+    if (!summary) return;
+    try {
+      if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
+        await navigator.share({ title: "ReviewLens Review Check", text: summary });
+        return;
+      }
+      await navigator.clipboard.writeText(summary);
+      onToast?.("Summary copied for sharing");
+    } catch {
+      // User dismissed share sheet or clipboard denied
+    }
+  };
+
+  const handlePasteReview = async () => {
+    try {
+      const clip = await navigator.clipboard.readText();
+      const trimmed = (clip || "").trim();
+      if (!trimmed) {
+        onToast?.("Clipboard is empty — copy a review first");
+        return;
+      }
+      setText(trimmed);
+      setDisabledIndices([]);
+      runAnalysis(trimmed, rating, [], true);
+      onToast?.("Pasted review & checked");
+    } catch {
+      onToast?.("Tap inside the box and paste directly (clipboard permission blocked)");
+    }
+  };
+
+  const handleClearReview = () => {
+    setText("");
+    setDisabledIndices([]);
+    setError(null);
   };
 
   return (
@@ -190,18 +243,41 @@ export const NlpLabView: React.FC<Props> = ({ handoffReview, onSaveInsight, onTo
 
       {/* Input & Quick Examples */}
       <div className="card-editorial p-4 md:p-5 space-y-4">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-xs font-medium text-[var(--text-muted)] mr-1">Examples:</span>
-          {PRESETS.map((p) => (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-xs font-medium text-[var(--text-muted)] mr-1">Examples:</span>
+            {PRESETS.map((p) => (
+              <button
+                key={p.name}
+                type="button"
+                onClick={() => handlePreset(p)}
+                className="px-2.5 py-1 rounded-md text-xs font-medium border border-[var(--border)] surface-well hover:border-stone-900 dark:hover:border-orange-400 transition-colors cursor-pointer"
+              >
+                {p.name}
+              </button>
+            ))}
+          </div>
+          <div className="flex items-center gap-1.5">
             <button
-              key={p.name}
               type="button"
-              onClick={() => handlePreset(p)}
-              className="px-2.5 py-1 rounded-md text-xs font-medium border border-[var(--border)] surface-well hover:border-stone-900 dark:hover:border-orange-400 transition-colors cursor-pointer"
+              onClick={handlePasteReview}
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium border border-[var(--border)] bg-[var(--surface)] hover:border-[#C2410C] cursor-pointer"
             >
-              {p.name}
+              <ClipboardPaste className="w-3.5 h-3.5 text-[#C2410C]" />
+              Paste
             </button>
-          ))}
+            {text.length > 0 && (
+              <button
+                type="button"
+                onClick={handleClearReview}
+                aria-label="Clear review text"
+                className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-xs font-medium border border-[var(--border)] bg-[var(--surface)] hover:border-red-500 hover:text-red-600 cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" />
+                Clear
+              </button>
+            )}
+          </div>
         </div>
 
         <textarea
@@ -249,23 +325,33 @@ export const NlpLabView: React.FC<Props> = ({ handoffReview, onSaveInsight, onTo
               </button>
             )}
             {result && (
-              <button
-                type="button"
-                onClick={handleCopySummary}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium border border-[var(--border)] bg-[var(--surface)] hover:border-[#C2410C] cursor-pointer"
-              >
-                {copiedNotice ? (
-                  <>
-                    <Check className="w-3.5 h-3.5 text-emerald-600" />
-                    Copied
-                  </>
-                ) : (
-                  <>
-                    <Copy className="w-3.5 h-3.5" />
-                    Copy
-                  </>
-                )}
-              </button>
+              <>
+                <button
+                  type="button"
+                  onClick={handleCopySummary}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium border border-[var(--border)] bg-[var(--surface)] hover:border-[#C2410C] cursor-pointer"
+                >
+                  {copiedNotice ? (
+                    <>
+                      <Check className="w-3.5 h-3.5 text-emerald-600" />
+                      Copied
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="w-3.5 h-3.5" />
+                      Copy
+                    </>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={handleShareSummary}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium border border-[var(--border)] bg-[var(--surface)] hover:border-[#C2410C] cursor-pointer"
+                >
+                  <Share2 className="w-3.5 h-3.5 text-[#C2410C]" />
+                  Share
+                </button>
+              </>
             )}
             {result && onSaveInsight && (
               <button
@@ -289,7 +375,7 @@ export const NlpLabView: React.FC<Props> = ({ handoffReview, onSaveInsight, onTo
             <button
               type="button"
               disabled={loading || !text.trim()}
-              onClick={() => runAnalysis(text, rating, disabledIndices)}
+              onClick={() => runAnalysis(text, rating, disabledIndices, true)}
               className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-semibold bg-[#C2410C] hover:bg-[#9A3412] text-[#FAF8F3] btn-tactile disabled:opacity-50 cursor-pointer"
             >
               <Play className="w-3.5 h-3.5" />
@@ -309,6 +395,7 @@ export const NlpLabView: React.FC<Props> = ({ handoffReview, onSaveInsight, onTo
 
       {result && (
         <motion.div
+          ref={resultRef}
           key={result.active_text + result.disabled_count}
           initial={{ opacity: 0, y: 6 }}
           animate={{ opacity: 1, y: 0 }}
