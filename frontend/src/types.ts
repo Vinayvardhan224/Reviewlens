@@ -180,6 +180,18 @@ export interface CompareResponse {
   products: ProductDetail[];
 }
 
+export interface SpotlightItem {
+  product_id: string;
+  title: string;
+  category: string;
+  brand: string;
+  price?: number | null;
+  review_count: number;
+  avg_rating: number;
+  verified_pct: number;
+  overall_nss: number;
+}
+
 export interface OverviewResponse {
   corpus: {
     db_ready: boolean;
@@ -187,6 +199,10 @@ export interface OverviewResponse {
     total_products?: number;
     by_source?: Record<string, number>;
     categories?: { category: string; count: number }[];
+    spotlight?: {
+      top_picks: SpotlightItem[];
+      watch_outs: SpotlightItem[];
+    };
   };
   benchmarks: Record<string, any> | null;
 }

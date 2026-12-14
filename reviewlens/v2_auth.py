@@ -2,14 +2,17 @@
 
 from __future__ import annotations
 
+import base64
 import hashlib
 import hmac
+import json
 import re
 import secrets
 import smtplib
 import socket
 import threading
 import time
+from pathlib import Path
 from typing import Any, Dict, Optional
 from urllib.parse import urlencode
 
@@ -650,3 +653,79 @@ def v2_google_exchange(token: str) -> Dict[str, Any]:
     if not entry or entry["expires_at"] < time.time():
         return {"success": False, "message": "Google sign-in token expired. Please try again."}
     return {"success": True, "user": entry["user"]}
+
+
+SESSION_COOKIE_NAME = "rl_v2_session"
+_SESSION_SECRET_FILE = Path(__file__).resolve().parent.parent / "data" / ".session_secret"
+_SESSION_SECRET_CACHE: Optional[bytes] = None
+
+
+def _get_session_secret() -> bytes:
+    global _SESSION_SECRET_CACHE
+    if _SESSION_SECRET_CACHE is not None:
+        return _SESSION_SECRET_CACHE
+    cfg = get_secret("SESSION_SECRET", "").strip() or get_secret("auth.cookie_secret", "").strip()
+    if len(cfg) >= 16:
+        _SESSION_SECRET_CACHE = hashlib.sha256(cfg.encode("utf-8")).digest()
+        return _SESSION_SECRET_CACHE
+    try:
+        if _SESSION_SECRET_FILE.is_file():
+            raw = _SESSION_SECRET_FILE.read_text(encoding="utf-8").strip()
+            if len(raw) >= 32:
+                _SESSION_SECRET_CACHE = bytes.fromhex(raw[:64]) if all(c in "0123456789abcdefABCDEF" for c in raw[:64]) else hashlib.sha256(raw.encode("utf-8")).digest()
+                return _SESSION_SECRET_CACHE
+        _SESSION_SECRET_FILE.parent.mkdir(parents=True, exist_ok=True)
+        generated = secrets.token_hex(32)
+        _SESSION_SECRET_FILE.write_text(generated, encoding="utf-8")
+        _SESSION_SECRET_CACHE = bytes.fromhex(generated)
+        return _SESSION_SECRET_CACHE
+    except Exception:
+        _SESSION_SECRET_CACHE = secrets.token_bytes(32)
+        return _SESSION_SECRET_CACHE
+
+
+def issue_session_token(user: Dict[str, Any], ttl_seconds: int = 30 * 86400) -> str:
+    """Create a compact HMAC-SHA256 signed session token for HttpOnly cookie auth."""
+    payload = {
+        "sub": str(user.get("identifier") or "").strip().lower(),
+        "display_name": str(user.get("display_name") or "Shopper"),
+        "tier": str(user.get("tier") or "Guest Session"),
+        "auth_method": str(user.get("auth_method") or "guest"),
+        "email_verified": bool(user.get("email_verified", False)),
+        "member_since": user.get("member_since"),
+        "exp": int(time.time() + ttl_seconds),
+    }
+    raw = json.dumps(payload, separators=(",", ":"), sort_keys=True).encode("utf-8")
+    b64 = base64.urlsafe_b64encode(raw).decode("ascii").rstrip("=")
+    sig = hmac.new(_get_session_secret(), b64.encode("ascii"), hashlib.sha256).hexdigest()
+    return f"{b64}.{sig}"
+
+
+def verify_session_token(token: Optional[str]) -> Optional[Dict[str, Any]]:
+    """Validate signature and expiry of an HttpOnly session token; return AuthUser dict or None."""
+    if not token or "." not in token:
+        return None
+    try:
+        b64, sig = token.strip().split(".", 1)
+        expected_sig = hmac.new(_get_session_secret(), b64.encode("ascii"), hashlib.sha256).hexdigest()
+        if not hmac.compare_digest(sig, expected_sig):
+            return None
+        padded = b64 + "=" * (-len(b64) % 4)
+        payload = json.loads(base64.urlsafe_b64decode(padded.encode("ascii")).decode("utf-8"))
+        if int(payload.get("exp", 0)) < int(time.time()):
+            return None
+        ident = str(payload.get("sub") or "").strip().lower()
+        if not ident:
+            return None
+        out: Dict[str, Any] = {
+            "identifier": ident,
+            "display_name": payload.get("display_name") or "Shopper",
+            "tier": payload.get("tier") or "Guest Session",
+            "auth_method": payload.get("auth_method") or "guest",
+            "email_verified": bool(payload.get("email_verified", False)),
+        }
+        if payload.get("member_since"):
+            out["member_since"] = payload["member_since"]
+        return out
+    except Exception:
+        return None

@@ -6,9 +6,11 @@ import {
   BookmarkCheck,
   BookmarkPlus,
   CheckCircle2,
+  Copy,
   Layers,
   MessageSquare,
   Package,
+  Printer,
   Scale,
   Search,
   ShieldAlert,
@@ -23,6 +25,7 @@ import { askProductSemantic, fetchProductDetail, fetchProducts, fetchProductVerd
 import type {
   ClusterPoint,
   DealbreakerRules,
+  OverviewResponse,
   ProductDetail,
   ProductSummary,
   ProductVerdict,
@@ -38,6 +41,7 @@ interface Props {
   dealbreakers: DealbreakerRules;
   onUpdateDealbreakers: (rules: DealbreakerRules) => void;
   handoffProduct?: { productId: string; nonce: number } | null;
+  spotlight?: OverviewResponse["corpus"]["spotlight"];
   onToast?: (msg: string) => void;
 }
 
@@ -113,6 +117,7 @@ export const CatalogView: React.FC<Props> = ({
   dealbreakers,
   onUpdateDealbreakers,
   handoffProduct,
+  spotlight,
   onToast,
 }) => {
   const [products, setProducts] = useState<ProductSummary[]>([]);
@@ -301,6 +306,59 @@ export const CatalogView: React.FC<Props> = ({
           </button>
         )}
       </div>
+
+      {/* Top Safe Picks vs Caution Spotlight Strip */}
+      {spotlight && (spotlight.top_picks.length > 0 || spotlight.watch_outs.length > 0) && (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div className="card-editorial p-3.5 space-y-2 border-l-3 border-l-emerald-600">
+            <div className="flex items-center justify-between text-[11px] font-mono-tech uppercase text-emerald-700 dark:text-emerald-400 font-bold">
+              <span>Top Verified Safe Picks</span>
+              <span>Highest Composite Score</span>
+            </div>
+            <div className="space-y-1.5">
+              {spotlight.top_picks.slice(0, 3).map((item) => (
+                <button
+                  key={item.product_id}
+                  type="button"
+                  onClick={() => openDetail(item.product_id)}
+                  className="w-full px-2.5 py-1.5 rounded surface-well border border-[var(--border)] hover:border-emerald-600 flex items-center justify-between gap-2 text-xs text-left cursor-pointer"
+                >
+                  <span className="truncate font-semibold text-[var(--text-primary)]">
+                    {item.brand ? `${item.brand} — ` : ""}{item.title}
+                  </span>
+                  <span className="font-mono-tech text-[11px] text-emerald-700 dark:text-emerald-400 shrink-0">
+                    {item.avg_rating.toFixed(2)}&#9733; &middot; {item.overall_nss >= 0 ? "+" : ""}{item.overall_nss} NSS
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="card-editorial p-3.5 space-y-2 border-l-3 border-l-amber-600">
+            <div className="flex items-center justify-between text-[11px] font-mono-tech uppercase text-amber-800 dark:text-amber-400 font-bold">
+              <span>Watch-Out Spotlight</span>
+              <span>Lowest Rated / Most Flaws</span>
+            </div>
+            <div className="space-y-1.5">
+              {spotlight.watch_outs.slice(0, 3).map((item) => (
+                <button
+                  key={item.product_id}
+                  type="button"
+                  onClick={() => openDetail(item.product_id)}
+                  className="w-full px-2.5 py-1.5 rounded surface-well border border-[var(--border)] hover:border-amber-600 flex items-center justify-between gap-2 text-xs text-left cursor-pointer"
+                >
+                  <span className="truncate font-semibold text-[var(--text-primary)]">
+                    {item.brand ? `${item.brand} — ` : ""}{item.title}
+                  </span>
+                  <span className="font-mono-tech text-[11px] text-amber-800 dark:text-amber-400 shrink-0">
+                    {item.avg_rating.toFixed(2)}&#9733; &middot; {item.overall_nss >= 0 ? "+" : ""}{item.overall_nss} NSS
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Filters & Top Brand Quick Strip */}
       <div className="card-editorial p-3.5 space-y-3">
@@ -1022,31 +1080,62 @@ export const CatalogView: React.FC<Props> = ({
               </div>
             </div>
 
-            <div className="flex justify-between items-center gap-2 pt-2 border-t border-[var(--border)]">
-              <button
-                type="button"
-                onClick={() => {
-                  onToggleShortlist(selected.product_id);
-                  onToast?.(
-                    shortlist.includes(selected.product_id)
-                      ? "Removed from Buying Shortlist"
-                      : "Pinned to Buying Shortlist"
-                  );
-                }}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold border border-[var(--border)] surface-well hover:border-[#C2410C] cursor-pointer"
-              >
-                {shortlist.includes(selected.product_id) ? (
+            <div className="flex flex-wrap justify-between items-center gap-2 pt-2 border-t border-[var(--border)] no-print">
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    onToggleShortlist(selected.product_id);
+                    onToast?.(
+                      shortlist.includes(selected.product_id)
+                        ? "Removed from Buying Shortlist"
+                        : "Pinned to Buying Shortlist"
+                    );
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold border border-[var(--border)] surface-well hover:border-[#C2410C] cursor-pointer"
+                >
+                  {shortlist.includes(selected.product_id) ? (
+                    <>
+                      <BookmarkCheck className="w-3.5 h-3.5 text-[#C2410C]" />
+                      Shortlisted
+                    </>
+                  ) : (
+                    <>
+                      <BookmarkPlus className="w-3.5 h-3.5 text-[#C2410C]" />
+                      Pin to Shortlist
+                    </>
+                  )}
+                </button>
+                {verdict && (
                   <>
-                    <BookmarkCheck className="w-3.5 h-3.5 text-[#C2410C]" />
-                    Shortlisted
-                  </>
-                ) : (
-                  <>
-                    <BookmarkPlus className="w-3.5 h-3.5 text-[#C2410C]" />
-                    Pin to Shortlist
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const txt = [
+                          `ReviewLens Verdict: ${verdict.action} — ${selected.brand} ${selected.title}`,
+                          verdict.headline,
+                          verdict.summary,
+                          `Verified Owners: ${verdict.verified_pct}% | Avg Rating: ${selected.avg_rating.toFixed(2)}★ | Bot Risk: ${verdict.avg_fake_pct}%`,
+                        ].join("\n");
+                        navigator.clipboard?.writeText(txt);
+                        onToast?.("Verdict summary copied");
+                      }}
+                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium border border-[var(--border)] bg-[var(--surface)] hover:border-[#C2410C] cursor-pointer"
+                    >
+                      <Copy className="w-3.5 h-3.5" />
+                      Copy Verdict
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => window.print()}
+                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium border border-[var(--border)] bg-[var(--surface)] hover:border-[#C2410C] cursor-pointer"
+                    >
+                      <Printer className="w-3.5 h-3.5" />
+                      Print / PDF
+                    </button>
                   </>
                 )}
-              </button>
+              </div>
               <button
                 type="button"
                 onClick={() => handleCompareToggle(selected)}

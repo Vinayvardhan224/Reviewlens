@@ -15,7 +15,7 @@ import type {
 } from "./types";
 
 async function reqJson<T>(url: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(url, init);
+  const res = await fetch(url, { credentials: "include", ...init });
   if (!res.ok) {
     let msg = `Request failed (${res.status})`;
     try {
@@ -262,6 +262,45 @@ export function saveWorkspace(payload: {
 }): Promise<WorkspacePayload> {
   return reqJson("/api/v2/workspace", {
     method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+}
+
+export function fetchAuthMe(): Promise<{ authenticated: boolean; user: AuthUser | null }> {
+  return reqJson("/api/v2/auth/me");
+}
+
+export function logoutSession(): Promise<{ success: boolean }> {
+  return reqJson("/api/v2/auth/logout", { method: "POST" });
+}
+
+export function parseRawReviews(raw_text: string): Promise<{
+  detected_format: string;
+  parsed_count: number;
+  items: { text: string; rating?: number | null; title?: string | null }[];
+  batch_result: BatchAnalysisResult;
+}> {
+  return reqJson("/api/v2/parse-reviews", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ raw_text }),
+  });
+}
+
+export function fetchProductReviewsByLink(payload: {
+  url_or_asin: string;
+  domain?: string;
+}): Promise<{
+  success: boolean;
+  asin?: string;
+  message?: string;
+  parsed_count?: number;
+  items?: { text: string; rating?: number | null; title?: string | null }[];
+  batch_result?: BatchAnalysisResult;
+}> {
+  return reqJson("/api/v2/fetch-product-reviews", {
+    method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
   });

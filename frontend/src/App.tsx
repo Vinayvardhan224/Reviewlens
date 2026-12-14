@@ -31,9 +31,11 @@ import { QRCodeSVG } from "qrcode.react";
 import {
   confirmVerifyExistingEmail,
   fetchAuthCapabilities,
+  fetchAuthMe,
   fetchOverview,
   fetchProducts,
   fetchWorkspace,
+  logoutSession,
   saveWorkspace,
   startGuestSession,
   startVerifyExistingEmail,
@@ -191,6 +193,24 @@ export function App() {
       .catch(() => setOverview(null));
     fetchAuthCapabilities()
       .then(setCaps)
+      .catch(() => null);
+    fetchAuthMe()
+      .then((me) => {
+        if (me.authenticated && me.user) {
+          handleAuthenticated(me.user);
+        } else {
+          // Ensure guest cookie exists cleanly if localStorage holds an older guest session
+          try {
+            const raw = localStorage.getItem(USER_STORAGE_KEY);
+            const cur = raw ? (JSON.parse(raw) as AuthUser) : null;
+            if (cur?.auth_method === "guest") {
+              startGuestSession().catch(() => null);
+            }
+          } catch {
+            // ignore
+          }
+        }
+      })
       .catch(() => null);
     fetchProducts({ sort_by: "reviews" })
       .then((res) => setAllCatalogProducts(res.items || []))
@@ -368,6 +388,7 @@ export function App() {
     setVerifyCode("");
     setVerifyMsg(null);
     setUser(null);
+    logoutSession().catch(() => null);
     try {
       localStorage.removeItem(USER_STORAGE_KEY);
     } catch {
@@ -559,7 +580,7 @@ export function App() {
 
           <div className="flex items-center gap-2 shrink-0">
             {typeof totalReviews === "number" && totalReviews > 0 && (
-              <span className="hidden xl:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-mono-tech surface-well border text-[var(--text-secondary)]">
+              <span className="hidden 2xl:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-mono-tech surface-well border text-[var(--text-secondary)]">
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-600" />
                 {totalReviews.toLocaleString()}+ reviews
               </span>
@@ -718,6 +739,7 @@ export function App() {
               dealbreakers={dealbreakers}
               onUpdateDealbreakers={setDealbreakers}
               handoffProduct={handoffProduct}
+              spotlight={overview?.corpus?.spotlight}
               onToast={showToast}
             />
           )}

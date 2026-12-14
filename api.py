@@ -33,16 +33,20 @@ from reviewlens.v2_engine import (
     analyze_deep,
     ask_product_semantic,
     compare_v2_products,
+    fetch_product_reviews_live,
     get_v2_overview,
     get_v2_product_detail,
     get_v2_workspace,
     list_v2_products,
+    parse_raw_reviews_blob,
     save_v2_workspace,
     search_v2_corpus,
     synthesize_buy_verdict,
 )
 from reviewlens.v2_auth import (
+    SESSION_COOKIE_NAME,
     get_auth_capabilities,
+    issue_session_token,
     v2_complete_forgot_password,
     v2_complete_verify_existing,
     v2_google_auth_url,
@@ -54,6 +58,7 @@ from reviewlens.v2_auth import (
     v2_start_signup,
     v2_start_verify_existing,
     v2_verify_signup,
+    verify_session_token,
 )
 import pandas as pd
 
@@ -521,14 +526,58 @@ def v2_ask_product(product_id: str, req: AskProductRequest):
         raise HTTPException(status_code=503, detail=str(e))
 
 
+def _is_https_request(request: Request) -> bool:
+    proto = (request.headers.get("x-forwarded-proto") or "").split(",")[0].strip().lower()
+    return request.url.scheme == "https" or proto == "https"
+
+
+def _auth_json_response(res: Dict[str, Any], request: Request) -> JSONResponse:
+    resp = JSONResponse(content=res)
+    if res.get("success") and isinstance(res.get("user"), dict):
+        token = issue_session_token(res["user"])
+        resp.set_cookie(
+            key=SESSION_COOKIE_NAME,
+            value=token,
+            httponly=True,
+            samesite="lax",
+            secure=_is_https_request(request),
+            path="/",
+            max_age=30 * 86400,
+        )
+    return resp
+
+
+def _require_workspace_owner(request: Request, user_key: str) -> Dict[str, Any]:
+    token = request.cookies.get(SESSION_COOKIE_NAME)
+    sess = verify_session_token(token)
+    if not sess:
+        raise HTTPException(status_code=401, detail="Active session cookie required for synced workspace.")
+    if sess.get("identifier", "").strip().lower() != (user_key or "").strip().lower():
+        raise HTTPException(status_code=403, detail="Cannot access or modify another user's workspace.")
+    return sess
+
+
 @app.get("/api/v2/auth/status")
 def v2_auth_status():
     return get_auth_capabilities()
 
 
+@app.get("/api/v2/auth/me")
+def v2_auth_me(request: Request):
+    sess = verify_session_token(request.cookies.get(SESSION_COOKIE_NAME))
+    return {"authenticated": bool(sess), "user": sess}
+
+
+@app.post("/api/v2/auth/logout")
+def v2_auth_logout():
+    resp = JSONResponse(content={"success": True})
+    resp.delete_cookie(key=SESSION_COOKIE_NAME, path="/")
+    return resp
+
+
 @app.post("/api/v2/auth/login")
-def v2_auth_login(req: V2LoginRequest):
-    return v2_login(email=req.email, password=req.password)
+def v2_auth_login(req: V2LoginRequest, request: Request):
+    return _auth_json_response(v2_login(email=req.email, password=req.password), request)
 
 
 @app.post("/api/v2/auth/register")
@@ -542,13 +591,13 @@ def v2_auth_register(req: V2SignupRequest):
 
 
 @app.post("/api/v2/auth/verify-otp")
-def v2_auth_verify(req: V2VerifyOtpRequest):
-    return v2_verify_signup(email=req.email, code=req.code)
+def v2_auth_verify(req: V2VerifyOtpRequest, request: Request):
+    return _auth_json_response(v2_verify_signup(email=req.email, code=req.code), request)
 
 
 @app.post("/api/v2/auth/guest")
-def v2_auth_guest():
-    return v2_guest_session()
+def v2_auth_guest(request: Request):
+    return _auth_json_response(v2_guest_session(), request)
 
 
 @app.post("/api/v2/auth/forgot-password")
@@ -572,8 +621,8 @@ def v2_auth_verify_existing_start(req: V2ForgotRequest):
 
 
 @app.post("/api/v2/auth/verify-existing/confirm")
-def v2_auth_verify_existing_confirm(req: V2VerifyOtpRequest):
-    return v2_complete_verify_existing(email=req.email, code=req.code)
+def v2_auth_verify_existing_confirm(req: V2VerifyOtpRequest, request: Request):
+    return _auth_json_response(v2_complete_verify_existing(email=req.email, code=req.code), request)
 
 
 class V2GoogleExchangeRequest(BaseModel):
@@ -611,9 +660,19 @@ def v2_auth_google_cb(request: Request, code: str = "", state: str = "", error: 
     return RedirectResponse(f"/?{urlencode({'google_token': res['exchange_token']})}")
 
 
+class ParseRawReviewsRequest(BaseModel):
+    raw_text: str = Field(..., min_length=1, max_length=60000)
+
+
+class FetchProductUrlRequest(BaseModel):
+    url_or_asin: str = Field(..., min_length=5, max_length=500)
+    domain: str = Field("com", max_length=12)
+    max_reviews: int = Field(20, ge=5, le=40)
+
+
 @app.post("/api/v2/auth/google/exchange")
-def v2_auth_google_exchange_ep(req: V2GoogleExchangeRequest):
-    return v2_google_exchange(req.token)
+def v2_auth_google_exchange_ep(req: V2GoogleExchangeRequest, request: Request):
+    return _auth_json_response(v2_google_exchange(req.token), request)
 
 
 @app.post("/api/v2/products/{product_id}/verdict")
@@ -627,18 +686,54 @@ def v2_product_verdict(product_id: str, req: Optional[VerdictRequest] = None):
 
 
 @app.get("/api/v2/workspace")
-def v2_get_ws(user_key: str):
+def v2_get_ws(user_key: str, request: Request):
+    _require_workspace_owner(request, user_key)
     return get_v2_workspace(user_key=user_key)
 
 
 @app.put("/api/v2/workspace")
-def v2_put_ws(req: WorkspaceSyncRequest):
+def v2_put_ws(req: WorkspaceSyncRequest, request: Request):
+    _require_workspace_owner(request, req.user_key)
     return save_v2_workspace(
         user_key=req.user_key,
         saved_items=req.saved_items,
         shortlist=req.shortlist,
         dealbreakers=req.dealbreakers,
     )
+
+
+@app.post("/api/v2/parse-reviews", dependencies=[Depends(verify_api_access)])
+def v2_parse_and_analyze_raw(req: ParseRawReviewsRequest):
+    parsed = parse_raw_reviews_blob(req.raw_text)
+    items = parsed["items"]
+    if not items:
+        raise HTTPException(status_code=400, detail="Could not extract readable reviews from pasted text.")
+    batch_res = pipeline.analyze_dataset(items)
+    return {
+        "detected_format": parsed["detected_format"],
+        "parsed_count": len(items),
+        "items": items,
+        "batch_result": batch_res.model_dump() if hasattr(batch_res, "model_dump") else batch_res,
+    }
+
+
+@app.post("/api/v2/fetch-product-reviews", dependencies=[Depends(verify_api_access)])
+def v2_fetch_live_product_reviews(req: FetchProductUrlRequest):
+    res = fetch_product_reviews_live(
+        url_or_asin=req.url_or_asin,
+        domain=req.domain,
+        max_reviews=req.max_reviews,
+    )
+    if not res.get("success"):
+        return res
+    batch_res = pipeline.analyze_dataset(res["items"])
+    return {
+        "success": True,
+        "asin": res.get("asin"),
+        "parsed_count": len(res["items"]),
+        "items": res["items"],
+        "batch_result": batch_res.model_dump() if hasattr(batch_res, "model_dump") else batch_res,
+    }
 
 
 @app.get("/api/v2/extension.zip")

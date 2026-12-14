@@ -472,6 +472,41 @@ def get_v2_overview() -> Dict[str, Any]:
                     "categories": cats,
                 }
             )
+            prod_rows = conn.execute(
+                """
+                SELECT product_id, title, category, brand, price, review_count, avg_rating, verified_count, aspects_json
+                FROM products
+                WHERE review_count >= 15
+                """
+            ).fetchall()
+            ranked = []
+            for pr in prod_rows:
+                asps = json.loads(pr["aspects_json"] or "{}")
+                tm = sum(v.get("mentions", 0) for v in asps.values())
+                pm = sum(v.get("positive", 0) for v in asps.values())
+                nm = sum(v.get("negative", 0) for v in asps.values())
+                nss = round(((pm - nm) / tm) * 100.0, 1) if tm > 0 else 0.0
+                ver_pct = round((pr["verified_count"] / max(pr["review_count"], 1)) * 100.0, 1)
+                comp = 0.45 * (pr["avg_rating"] / 5.0 * 100.0) + 0.40 * ((nss + 100.0) / 2.0) + 0.15 * ver_pct
+                ranked.append(
+                    {
+                        "product_id": pr["product_id"],
+                        "title": pr["title"],
+                        "category": pr["category"],
+                        "brand": pr["brand"],
+                        "price": pr["price"],
+                        "review_count": pr["review_count"],
+                        "avg_rating": pr["avg_rating"],
+                        "verified_pct": ver_pct,
+                        "overall_nss": nss,
+                        "_score": comp,
+                    }
+                )
+            ranked.sort(key=lambda x: x["_score"], reverse=True)
+            stats["spotlight"] = {
+                "top_picks": [{k: v for k, v in item.items() if k != "_score"} for item in ranked[:3]],
+                "watch_outs": [{k: v for k, v in item.items() if k != "_score"} for item in sorted(ranked, key=lambda x: (x["avg_rating"], x["overall_nss"]))[:3]],
+            }
         finally:
             conn.close()
 
@@ -1074,3 +1109,138 @@ def save_v2_workspace(
     all_ws[clean_key] = {"saved_items": s_items, "shortlist": s_list, "dealbreakers": rules, "updated_at": now}
     fb.write_text(json.dumps(all_ws, indent=2), encoding="utf-8")
     return {**all_ws[clean_key], "backend": "json"}
+
+
+_AMZ_BOILERPLATE_RE = re.compile(
+    r"^(?:Reviewed in .+ on .+|Verified Purchase|Format:.*|Color:.*|Size:.*|Style:.*|"
+    r"\d+\s+people?\s+found\s+this\s+helpful|One person found this helpful|Helpful|Report|Read more|READ MORE|Certified Buyer.*)$",
+    re.IGNORECASE,
+)
+
+
+def parse_raw_reviews_blob(raw_text: str) -> Dict[str, Any]:
+    """Smart parser for raw copy-pasted Amazon/Flipkart review blocks or pipe-delimited lines."""
+    src = (raw_text or "").strip()
+    if not src:
+        return {"detected_format": "empty", "items": []}
+
+    # 1. Amazon copy-paste format ("5.0 out of 5 stars" markers)
+    amz_pat = re.compile(r"([1-5](?:\.\d+)?)\s+out of\s+5\s+stars", re.IGNORECASE)
+    amz_matches = list(amz_pat.finditer(src))
+    if amz_matches:
+        items: List[Dict[str, Any]] = []
+        for idx, m in enumerate(amz_matches[:100]):
+            rating_val = round(min(max(float(m.group(1)), 1.0), 5.0), 1)
+            start = m.end()
+            end = amz_matches[idx + 1].start() if idx + 1 < len(amz_matches) else len(src)
+            block = src[start:end]
+            verified = bool(re.search(r"Verified Purchase", block, re.IGNORECASE))
+            clean_lines = []
+            for raw_line in block.splitlines():
+                ln = raw_line.strip()
+                if not ln or _AMZ_BOILERPLATE_RE.match(ln):
+                    continue
+                clean_lines.append(ln)
+            body = " ".join(clean_lines).strip()
+            if len(body) >= 10:
+                items.append({"text": body[:3000], "rating": rating_val, "verified_purchase": verified})
+        if items:
+            return {"detected_format": "Amazon copy-paste", "items": items}
+
+    # 2. Flipkart copy-paste format ("4★" or standalone rating digit lines + "Certified Buyer")
+    fk_pat = re.compile(r"(?:^|\n)\s*([1-5](?:\.\d+)?)\s*★", re.MULTILINE)
+    fk_matches = list(fk_pat.finditer(src))
+    if fk_matches:
+        items = []
+        for idx, m in enumerate(fk_matches[:100]):
+            rating_val = round(min(max(float(m.group(1)), 1.0), 5.0), 1)
+            start = m.end()
+            end = fk_matches[idx + 1].start() if idx + 1 < len(fk_matches) else len(src)
+            block = src[start:end]
+            verified = bool(re.search(r"Certified Buyer", block, re.IGNORECASE))
+            clean_lines = [
+                ln.strip()
+                for ln in block.splitlines()
+                if ln.strip() and not _AMZ_BOILERPLATE_RE.match(ln.strip())
+            ]
+            body = " ".join(clean_lines).strip()
+            if len(body) >= 10:
+                items.append({"text": body[:3000], "rating": rating_val, "verified_purchase": verified})
+        if items:
+            return {"detected_format": "Flipkart copy-paste", "items": items}
+
+    # 3. Pipe-delimited lines ("5| Review...") or line-separated reviews
+    lines = [ln.strip() for ln in src.splitlines() if ln.strip()]
+    pipe_count = sum(1 for ln in lines if re.match(r"^[1-5](?:\.\d+)?\s*\|", ln))
+    if pipe_count > 0 or len(lines) > 1:
+        items = []
+        for ln in lines[:100]:
+            pm = re.match(r"^([1-5](?:\.\d+)?)\s*\|\s*(.+)$", ln)
+            if pm:
+                items.append({"rating": round(float(pm.group(1)), 1), "text": pm.group(2).strip()[:3000]})
+            elif not _AMZ_BOILERPLATE_RE.match(ln) and len(ln) >= 8:
+                items.append({"rating": None, "text": ln[:3000]})
+        if items:
+            fmt = "Rating|Text list" if pipe_count > 0 else "Line-by-line paste"
+            return {"detected_format": fmt, "items": items}
+
+    # 4. Single review fallback
+    return {"detected_format": "Single block", "items": [{"rating": None, "text": src[:3000]}]}
+
+
+def fetch_product_reviews_live(
+    url_or_asin: str,
+    domain: str = "com",
+    max_reviews: int = 20,
+) -> Dict[str, Any]:
+    """Fetch public product reviews via AmazonReviewScraper with calm anti-bot fallback guidance."""
+    from scraper.amazon_scraper import AmazonReviewScraper
+
+    asin = AmazonReviewScraper.extract_asin(url_or_asin or "")
+    if not asin:
+        return {
+            "success": False,
+            "message": "Enter a valid Amazon product URL or 10-character ASIN (e.g. B09XS7JWHH).",
+        }
+
+    clean_domain = domain if domain in {"com", "in", "co.uk", "de", "ca"} else "com"
+    try:
+        scraper = AmazonReviewScraper(delay_range=(0.2, 0.5))
+        raw_reviews = scraper.scrape_product_reviews(asin, max_pages=2, domain=clean_domain)
+    except Exception:
+        raw_reviews = []
+
+    if not raw_reviews:
+        return {
+            "success": False,
+            "asin": asin,
+            "message": f"Storefront blocked automated fetch for ASIN {asin} (CAPTCHA or rate limit). Open the page in your browser, copy-paste the reviews into Smart Paste, or use the Chrome Extension!",
+        }
+
+    items = []
+    for rv in raw_reviews[:max_reviews]:
+        txt = clean_text(str(rv.get("text") or ""))
+        if not txt:
+            continue
+        rating_raw = rv.get("rating")
+        try:
+            rating_val = float(rating_raw) if rating_raw is not None else None
+        except Exception:
+            rating_val = None
+        items.append(
+            {
+                "text": txt[:3000],
+                "rating": rating_val,
+                "title": str(rv.get("title") or "").strip() or None,
+                "verified_purchase": bool(rv.get("verified_purchase", False)),
+            }
+        )
+
+    if not items:
+        return {
+            "success": False,
+            "asin": asin,
+            "message": f"No readable reviews returned for ASIN {asin}. Try Smart Paste instead.",
+        }
+
+    return {"success": True, "asin": asin, "items": items}

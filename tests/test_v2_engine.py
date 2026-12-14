@@ -334,6 +334,83 @@ class TestReviewLensV2Engine(unittest.TestCase):
             self.assertIn("reviewlens-extension/manifest.json", names)
             self.assertIn("reviewlens-extension/popup.js", names)
 
+    def test_signed_cookie_workspace_auth_and_smart_parser(self):
+        from reviewlens.v2_auth import SESSION_COOKIE_NAME, issue_session_token, verify_session_token
+        from reviewlens.v2_engine import parse_raw_reviews_blob
+
+        # 1. Token signing & tampering check
+        user = {
+            "identifier": "cookie.buyer@example.com",
+            "display_name": "Cookie Buyer",
+            "tier": "Verified Member",
+            "auth_method": "email_password",
+            "email_verified": True,
+        }
+        tok = issue_session_token(user)
+        parsed_tok = verify_session_token(tok)
+        self.assertIsNotNone(parsed_tok)
+        self.assertEqual(parsed_tok["identifier"], "cookie.buyer@example.com")
+        self.assertIsNone(verify_session_token(tok + "tampered"))
+
+        # 2. HTTP workspace access control (401 without cookie, 403 mismatch, 200 owner)
+        client = TestClient(api.app)
+        unauth = client.get("/api/v2/workspace", params={"user_key": "cookie.buyer@example.com"})
+        self.assertEqual(unauth.status_code, 401)
+
+        client.cookies.set(SESSION_COOKIE_NAME, tok)
+        forbidden = client.get("/api/v2/workspace", params={"user_key": "someone.else@example.com"})
+        self.assertEqual(forbidden.status_code, 403)
+
+        owner_ok = client.put(
+            "/api/v2/workspace",
+            json={
+                "user_key": "cookie.buyer@example.com",
+                "saved_items": [],
+                "shortlist": ["B001"],
+                "dealbreakers": {"min_rating": 4.0},
+            },
+        )
+        self.assertEqual(owner_ok.status_code, 200)
+        self.assertEqual(owner_ok.json()["shortlist"], ["B001"])
+
+        me_res = client.get("/api/v2/auth/me")
+        self.assertEqual(me_res.status_code, 200)
+        self.assertTrue(me_res.json()["authenticated"])
+
+        # 3. Smart store-page parser (Amazon & Flipkart raw copy-paste)
+        amz_raw = (
+            "5.0 out of 5 stars\nAwesome ANC headphones\n"
+            "Reviewed in India on 10 March 2026\nVerified Purchase\n"
+            "Battery lasts over 35 hours and sound is crisp.\nHelpful\n\n"
+            "2.0 out of 5 stars\nOverheats quickly\n"
+            "Reviewed in the United States on 5 February 2026\nVerified Purchase\n"
+            "Right earcup gets warm during USB-C charging.\n3 people found this helpful\nReport\n"
+        )
+        amz_parsed = parse_raw_reviews_blob(amz_raw)
+        self.assertEqual(amz_parsed["detected_format"], "Amazon copy-paste")
+        self.assertEqual(len(amz_parsed["items"]), 2)
+        self.assertEqual(amz_parsed["items"][0]["rating"], 5.0)
+
+        parse_ep = client.post("/api/v2/parse-reviews", json={"raw_text": amz_raw})
+        self.assertEqual(parse_ep.status_code, 200)
+        self.assertEqual(parse_ep.json()["parsed_count"], 2)
+
+        # 4. Live product fetch endpoint (mocked scraper success & anti-bot fallback)
+        with patch(
+            "scraper.amazon_scraper.AmazonReviewScraper.scrape_product_reviews",
+            return_value=[{"rating": 5.0, "title": "Great", "text": "Crystal clear audio and zero lag.", "verified_purchase": True}],
+        ):
+            fetch_ok = client.post("/api/v2/fetch-product-reviews", json={"url_or_asin": "https://www.amazon.com/dp/B09XS7JWHH"})
+            self.assertEqual(fetch_ok.status_code, 200)
+            self.assertTrue(fetch_ok.json()["success"])
+            self.assertEqual(fetch_ok.json()["asin"], "B09XS7JWHH")
+
+        with patch("scraper.amazon_scraper.AmazonReviewScraper.scrape_product_reviews", return_value=[]):
+            fetch_blk = client.post("/api/v2/fetch-product-reviews", json={"url_or_asin": "B09XS7JWHH"})
+            self.assertEqual(fetch_blk.status_code, 200)
+            self.assertFalse(fetch_blk.json()["success"])
+            self.assertIn("Smart Paste", fetch_blk.json()["message"])
+
 
 if __name__ == "__main__":
     unittest.main()

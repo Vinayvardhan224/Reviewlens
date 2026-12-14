@@ -8,6 +8,7 @@ import {
   Download,
   FileSpreadsheet,
   Layers,
+  Link2,
   Printer,
   ShieldAlert,
   Sparkles,
@@ -15,7 +16,7 @@ import {
   ThumbsUp,
   UploadCloud,
 } from "lucide-react";
-import { analyzeBatchReviews, uploadCsvReviews } from "../api";
+import { analyzeBatchReviews, fetchProductReviewsByLink, parseRawReviews, uploadCsvReviews } from "../api";
 import type { BatchAnalysisResult, SavedInsightItem } from "../types";
 
 const SAMPLE_BATCH: { text: string; rating: number }[] = [
@@ -60,7 +61,10 @@ export const BatchInsightsView: React.FC<{
   onToast?: (msg: string) => void;
 }> = ({ handoffBatch, onSaveInsight, onToast }) => {
   const fileRef = useRef<HTMLInputElement | null>(null);
-  const [mode, setMode] = useState<"csv" | "paste">("csv");
+  const [mode, setMode] = useState<"csv" | "paste" | "link">("csv");
+  const [linkInput, setLinkInput] = useState("");
+  const [linkDomain, setLinkDomain] = useState("com");
+  const [parseBadge, setParseBadge] = useState<string | null>(null);
   const [reviewFilter, setReviewFilter] = useState<"all" | "spam" | "negative" | "mismatch">("all");
   const [batchLabel, setBatchLabel] = useState("Custom Batch");
   const [savedNotice, setSavedNotice] = useState(false);
@@ -138,30 +142,50 @@ export const BatchInsightsView: React.FC<{
   };
 
   const runPasteBatch = async () => {
-    const lines = pasteText
-      .split(/\r?\n/)
-      .map((l) => l.trim())
-      .filter(Boolean)
-      .slice(0, 100);
-    if (!lines.length) {
-      setError("Paste at least one review line first.");
+    if (!pasteText.trim()) {
+      setError("Paste at least one review or copy-paste a store review section first.");
       return;
     }
-    const items = lines.map((line) => {
-      const m = line.match(/^([1-5](?:\.\d+)?)\s*\|\s*(.+)$/);
-      if (m) return { rating: Number(m[1]), text: m[2].trim() };
-      return { text: line };
-    });
     setLoading(true);
     setError(null);
     setSavedNotice(false);
-    setBatchLabel(`Pasted Batch (${items.length} reviews)`);
-    setLastSubmittedItems(items);
+    setParseBadge(null);
     try {
-      const res = await analyzeBatchReviews(items);
-      setResult(res);
+      const parsed = await parseRawReviews(pasteText);
+      setResult(parsed.batch_result);
+      setLastSubmittedItems(parsed.items);
+      setBatchLabel(`Smart Paste (${parsed.parsed_count} reviews · ${parsed.detected_format})`);
+      setParseBadge(`${parsed.detected_format}: ${parsed.parsed_count} reviews extracted`);
+      onToast?.(`Extracted ${parsed.parsed_count} reviews (${parsed.detected_format})`);
     } catch (e: any) {
-      setError(e?.message || "Batch analysis failed.");
+      setError(e?.message || "Smart paste analysis failed.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const runLinkFetch = async () => {
+    if (!linkInput.trim()) {
+      setError("Paste an Amazon product URL or 10-character ASIN first.");
+      return;
+    }
+    setLoading(true);
+    setError(null);
+    setSavedNotice(false);
+    setParseBadge(null);
+    try {
+      const res = await fetchProductReviewsByLink({ url_or_asin: linkInput.trim(), domain: linkDomain });
+      if (!res.success || !res.batch_result) {
+        setError(res.message || "Could not fetch storefront reviews automatically. Try Smart Paste!");
+        return;
+      }
+      setResult(res.batch_result);
+      setLastSubmittedItems(res.items || []);
+      setBatchLabel(`ASIN ${res.asin} (${res.parsed_count} live reviews)`);
+      setParseBadge(`Live fetch ASIN ${res.asin}: ${res.parsed_count} reviews`);
+      onToast?.(`Loaded ${res.parsed_count} live reviews for ASIN ${res.asin}`);
+    } catch (e: any) {
+      setError(e?.message || "Product link lookup failed.");
     } finally {
       setLoading(false);
     }
@@ -323,7 +347,19 @@ export const BatchInsightsView: React.FC<{
                 : "surface-well border border-[var(--border)] text-[var(--text-secondary)]"
             }`}
           >
-            Paste Multiple Reviews
+            Smart Store-Page Paste
+          </button>
+          <button
+            type="button"
+            onClick={() => setMode("link")}
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold cursor-pointer transition-colors ${
+              mode === "link"
+                ? "bg-[#C2410C] text-[#FAF8F3]"
+                : "surface-well border border-[var(--border)] text-[var(--text-secondary)]"
+            }`}
+          >
+            <Link2 className="w-3.5 h-3.5" />
+            Product Link / ASIN
           </button>
         </div>
 
@@ -382,28 +418,68 @@ export const BatchInsightsView: React.FC<{
               </button>
             </div>
           </div>
-        ) : (
+        ) : mode === "paste" ? (
           <div className="space-y-3">
             <textarea
               rows={5}
               value={pasteText}
               onChange={(e) => setPasteText(e.target.value)}
-              placeholder="Paste one review per line (optionally prefix with rating like '5| Great battery life!')"
+              placeholder="Paste raw copied Amazon/Flipkart review sections ('5.0 out of 5 stars', 'Verified Purchase', '4★ Certified Buyer') OR lines like '5| Great battery life!'"
               className="w-full rounded-lg input-editorial px-3.5 py-2.5 text-xs focus:outline-none focus:ring-2 focus:ring-[#C2410C]"
             />
-            <div className="flex items-center justify-between gap-3">
-              <span className="text-[11px] text-[var(--text-muted)]">
-                Tip: Prefix lines with <span className="font-mono-tech">1|</span> to <span className="font-mono-tech">5|</span> to catch star-vs-text contradictions.
-              </span>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-2 text-[11px] text-[var(--text-muted)]">
+                <span>Supports raw Amazon/Flipkart copy-paste or <span className="font-mono-tech">1|</span>–<span className="font-mono-tech">5|</span> lines.</span>
+                {parseBadge && (
+                  <span className="px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800 font-mono-tech">
+                    {parseBadge}
+                  </span>
+                )}
+              </div>
               <button
                 type="button"
                 disabled={loading}
                 onClick={runPasteBatch}
                 className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-semibold bg-[#C2410C] hover:bg-[#9A3412] text-[#FAF8F3] btn-tactile disabled:opacity-50 cursor-pointer"
               >
-                {loading ? "Analyzing Batch..." : "Run Batch Insights"}
+                {loading ? "Extracting & Analyzing..." : "Run Smart Batch Insights"}
               </button>
             </div>
+          </div>
+        ) : (
+          <div className="space-y-3">
+            <div className="flex flex-col sm:flex-row gap-2.5">
+              <input
+                type="text"
+                value={linkInput}
+                onChange={(e) => setLinkInput(e.target.value)}
+                placeholder="Paste Amazon URL (amazon.com/dp/...) or 10-char ASIN (e.g. B09XS7JWHH)"
+                className="flex-1 rounded-md input-editorial px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-[#C2410C]"
+              />
+              <select
+                value={linkDomain}
+                onChange={(e) => setLinkDomain(e.target.value)}
+                className="rounded-md input-editorial px-2.5 py-2 text-xs font-mono-tech"
+              >
+                <option value="com">amazon.com</option>
+                <option value="in">amazon.in</option>
+                <option value="co.uk">amazon.co.uk</option>
+                <option value="de">amazon.de</option>
+                <option value="ca">amazon.ca</option>
+              </select>
+              <button
+                type="button"
+                disabled={loading}
+                onClick={runLinkFetch}
+                className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold bg-[#C2410C] hover:bg-[#9A3412] text-[#FAF8F3] btn-tactile disabled:opacity-50 cursor-pointer shrink-0"
+              >
+                <Link2 className="w-3.5 h-3.5" />
+                {loading ? "Fetching..." : "Fetch & Analyze"}
+              </button>
+            </div>
+            <p className="text-[11px] text-[var(--text-muted)]">
+              Note: If Amazon shows an anti-bot CAPTCHA on your network, copy the product&apos;s review section in your browser and switch to <strong>Smart Store-Page Paste</strong> (or click your Chrome Extension).
+            </p>
           </div>
         )}
       </div>
