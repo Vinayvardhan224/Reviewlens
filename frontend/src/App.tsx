@@ -514,7 +514,6 @@ export function App() {
     );
   }
 
-  const totalReviews = overview?.corpus?.total_reviews;
   const mobileQrUrl =
     caps?.lan_urls?.[0] ||
     (typeof window !== "undefined" ? window.location.origin : "http://localhost:8000");
@@ -528,22 +527,22 @@ export function App() {
     >
       {/* Top Sticky Swiss Editorial Header */}
       <header className="sticky top-0 z-40 h-14 border-b surface-chrome backdrop-blur-sm">
-        <div className="w-full max-w-7xl mx-auto h-full px-4 md:px-6 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-4 lg:gap-6 min-w-0 flex-1">
+        <div className="w-full max-w-7xl mx-auto h-full px-4 md:px-6 flex items-center justify-between gap-2.5">
+          <div className="flex items-center gap-3 xl:gap-5 min-w-0 flex-1 overflow-hidden">
             <div className="flex items-center gap-2.5 shrink-0">
               <div className="w-7 h-7 rounded-md bg-[#C2410C] text-[#FAF8F3] font-mono-tech font-bold text-xs flex items-center justify-center">
                 RL
               </div>
               <div className="leading-tight">
                 <div className="font-serif-editorial text-lg tracking-tight leading-none">ReviewLens</div>
-                <div className="text-[10px] font-mono-tech text-[var(--text-muted)] hidden sm:block">
+                <div className="text-[10px] font-mono-tech text-[var(--text-muted)] hidden xl:block">
                   Signal Intelligence
                 </div>
               </div>
             </div>
 
             {/* Desktop Navigation (switches cleanly to bottom dock below 1024px / split-screen) */}
-            <nav className="hidden lg:flex items-center gap-0.5 xl:gap-1 min-w-0">
+            <nav className="hidden lg:flex items-center gap-0.5 xl:gap-1 min-w-0 overflow-hidden">
               {TABS.map((t) => {
                 const Icon = t.icon;
                 const active = tab === t.id;
@@ -552,14 +551,15 @@ export function App() {
                     key={t.id}
                     type="button"
                     onClick={() => setTab(t.id)}
-                    className={`relative px-2.5 lg:px-3 py-1.5 rounded-md text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer transition-colors ${
+                    className={`relative px-2 xl:px-2.5 py-1.5 rounded-md text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer transition-colors ${
                       active
                         ? "text-[#C2410C] dark:text-[#EA580C]"
                         : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
                     }`}
                   >
-                    <Icon className="w-3.5 h-3.5" />
-                    <span>{t.label}</span>
+                    <Icon className="w-3.5 h-3.5 shrink-0" />
+                    <span className="xl:hidden">{t.shortLabel}</span>
+                    <span className="hidden xl:inline">{t.label}</span>
                     {t.id === "compare" && compareIds.length > 0 && (
                       <span className="px-1.5 py-0.2 rounded-full bg-[#C2410C] text-[#FAF8F3] text-[10px] font-mono-tech">
                         {compareIds.length}
@@ -578,22 +578,16 @@ export function App() {
             </nav>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
-            {typeof totalReviews === "number" && totalReviews > 0 && (
-              <span className="hidden 2xl:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-mono-tech surface-well border text-[var(--text-secondary)]">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-600" />
-                {totalReviews.toLocaleString()}+ reviews
-              </span>
-            )}
+          <div className="flex items-center gap-1.5 xl:gap-2 shrink-0">
             {installPrompt && (
               <button
                 type="button"
                 onClick={handleInstallPwa}
                 title="Install ReviewLens App"
-                className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-semibold bg-[#C2410C] text-[#FAF8F3] hover:bg-[#9A3412] cursor-pointer"
+                className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-semibold bg-[#C2410C] text-[#FAF8F3] hover:bg-[#9A3412] cursor-pointer whitespace-nowrap"
               >
-                <Download className="w-3.5 h-3.5" />
-                Install App
+                <Download className="w-3.5 h-3.5 shrink-0" />
+                <span>Install</span>
               </button>
             )}
             <button
@@ -604,10 +598,10 @@ export function App() {
               }}
               aria-label="Quick Command Jump"
               title="Quick Jump & Search (Ctrl+K)"
-              className="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md border border-[var(--border)] bg-[var(--surface)] hover:bg-[var(--surface-subtle)] hover:border-[#C2410C] text-[11px] font-mono-tech text-[var(--text-muted)] cursor-pointer"
+              className="hidden md:inline-flex items-center gap-1.5 px-2 py-1.5 rounded-md border border-[var(--border)] bg-[var(--surface)] hover:bg-[var(--surface-subtle)] hover:border-[#C2410C] text-[11px] font-mono-tech text-[var(--text-muted)] cursor-pointer shrink-0"
             >
-              <Command className="w-3 h-3" />
-              <span>Ctrl+K</span>
+              <Command className="w-3.5 h-3.5" />
+              <span className="hidden 2xl:inline">Ctrl+K</span>
             </button>
             <button
               type="button"
