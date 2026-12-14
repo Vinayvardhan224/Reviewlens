@@ -22,7 +22,14 @@ import {
 import { analyzeDeep } from "../api";
 import type { DeepAnalyzeResponse, SavedInsightItem } from "../types";
 import { DependencyTreeSvg } from "./DependencyTreeSvg";
-import { AnimatedNumber, ConfidenceRing, PipelineStepper } from "./AnimatedPrimitives";
+import {
+  AnimatedNumber,
+  BlurSplitText,
+  ConfidenceRing,
+  MagnetWrap,
+  PipelineStepper,
+  SpotlightCard,
+} from "./AnimatedPrimitives";
 
 interface Props {
   handoffReview?: { text: string; rating: number | null; nonce: number } | null;
@@ -233,7 +240,7 @@ export const NlpLabView: React.FC<Props> = ({ handoffReview, onSaveInsight, onTo
             01 // Review Trust &amp; Sentiment Check
           </div>
           <h1 className="font-serif-editorial text-2xl md:text-3xl tracking-tight mt-0.5">
-            Instant Review &amp; Fake-Signal Check
+            <BlurSplitText text="Instant Review & Fake-Signal Check" staggerMs={28} />
           </h1>
           <p className="text-sm text-[var(--text-secondary)] mt-1">
             Paste any review to verify authenticity, catch star-rating contradictions, extract feature pros/cons, and test how individual words shift the verdict.
@@ -372,15 +379,17 @@ export const NlpLabView: React.FC<Props> = ({ handoffReview, onSaveInsight, onTo
                 )}
               </button>
             )}
-            <button
-              type="button"
-              disabled={loading || !text.trim()}
-              onClick={() => runAnalysis(text, rating, disabledIndices, true)}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-semibold bg-[#C2410C] hover:bg-[#9A3412] text-[#FAF8F3] btn-tactile disabled:opacity-50 cursor-pointer"
-            >
-              <Play className="w-3.5 h-3.5" />
-              {loading ? "Checking..." : "Check Review"}
-            </button>
+            <MagnetWrap>
+              <button
+                type="button"
+                disabled={loading || !text.trim()}
+                onClick={() => runAnalysis(text, rating, disabledIndices, true)}
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-semibold bg-[#C2410C] hover:bg-[#9A3412] text-[#FAF8F3] btn-tactile disabled:opacity-50 cursor-pointer"
+              >
+                <Play className="w-3.5 h-3.5" />
+                {loading ? "Checking..." : "Check Review"}
+              </button>
+            </MagnetWrap>
           </div>
         </div>
       </div>
@@ -402,9 +411,14 @@ export const NlpLabView: React.FC<Props> = ({ handoffReview, onSaveInsight, onTo
           transition={{ duration: 0.2 }}
           className="space-y-5"
         >
-          {/* Deep Carbon Executive Verdict Summary */}
-          <div className="card-carbon p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
-            <div className="space-y-1">
+          {/* Deep Carbon Executive Verdict Summary with React Bits Spotlight */}
+          <SpotlightCard
+            spotlightColor="rgba(245, 158, 11, 0.14)"
+            radius={320}
+            className="card-carbon p-5"
+          >
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+              <div className="space-y-1">
               <div className="text-[11px] font-mono-tech uppercase tracking-wider text-[#F59E0B] font-semibold">
                 Overall Review Summary
               </div>
@@ -439,7 +453,8 @@ export const NlpLabView: React.FC<Props> = ({ handoffReview, onSaveInsight, onTo
                 ))}
               </div>
             )}
-          </div>
+            </div>
+          </SpotlightCard>
 
           {/* Alerts: Rating Mismatch & Signal Disagreement */}
             {(result.rating_mismatch || result.disagreement) && (

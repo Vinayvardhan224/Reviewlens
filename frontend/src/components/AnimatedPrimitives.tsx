@@ -1,6 +1,136 @@
-import React, { useEffect, useState } from "react";
-import { motion } from "framer-motion";
+import React, { useEffect, useRef, useState } from "react";
+import { motion, useMotionTemplate, useMotionValue, useSpring } from "framer-motion";
 import { Check } from "lucide-react";
+
+const MOTION_EASE: [number, number, number, number] = [0.22, 1, 0.36, 1];
+
+export const BlurSplitText: React.FC<{
+  text: string;
+  className?: string;
+  delay?: number;
+  staggerMs?: number;
+}> = ({ text, className = "", delay = 0, staggerMs = 36 }) => {
+  const words = text.split(/\s+/).filter(Boolean);
+  return (
+    <span className={`inline-flex flex-wrap gap-x-[0.26em] ${className}`}>
+      {words.map((word, idx) => (
+        <motion.span
+          key={`${word}-${idx}`}
+          initial={{ opacity: 0, y: 12, filter: "blur(6px)" }}
+          animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+          transition={{
+            duration: 0.44,
+            delay: delay + idx * (staggerMs / 1000),
+            ease: MOTION_EASE,
+          }}
+          className="inline-block will-change-transform"
+        >
+          {word}
+        </motion.span>
+      ))}
+    </span>
+  );
+};
+
+export const SpotlightCard: React.FC<{
+  children: React.ReactNode;
+  className?: string;
+  spotlightColor?: string;
+  radius?: number;
+}> = ({
+  children,
+  className = "",
+  spotlightColor = "rgba(194, 65, 12, 0.13)",
+  radius = 260,
+}) => {
+  const mouseX = useMotionValue(-999);
+  const mouseY = useMotionValue(-999);
+  const bg = useMotionTemplate`radial-gradient(${radius}px circle at ${mouseX}px ${mouseY}px, ${spotlightColor}, transparent 75%)`;
+
+  const handleMove = (e: React.MouseEvent<HTMLDivElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    mouseX.set(e.clientX - rect.left);
+    mouseY.set(e.clientY - rect.top);
+  };
+
+  const handleLeave = () => {
+    mouseX.set(-999);
+    mouseY.set(-999);
+  };
+
+  return (
+    <div
+      onMouseMove={handleMove}
+      onMouseLeave={handleLeave}
+      className={`relative group overflow-hidden ${className}`}
+    >
+      <motion.div
+        aria-hidden="true"
+        style={{ background: bg }}
+        className="pointer-events-none absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-300"
+      />
+      <div className="relative z-10 h-full">{children}</div>
+    </div>
+  );
+};
+
+export const MagnetWrap: React.FC<{
+  children: React.ReactNode;
+  className?: string;
+  strength?: number;
+}> = ({ children, className = "", strength = 5 }) => {
+  const ref = useRef<HTMLDivElement | null>(null);
+  const rawX = useMotionValue(0);
+  const rawY = useMotionValue(0);
+  const x = useSpring(rawX, { stiffness: 240, damping: 18, mass: 0.5 });
+  const y = useSpring(rawY, { stiffness: 240, damping: 18, mass: 0.5 });
+
+  const handleMove = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (typeof window !== "undefined" && !window.matchMedia("(hover: hover)").matches) return;
+    const el = ref.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    const dx = ((e.clientX - (rect.left + rect.width / 2)) / (rect.width / 2)) * strength;
+    const dy = ((e.clientY - (rect.top + rect.height / 2)) / (rect.height / 2)) * strength;
+    rawX.set(Math.max(-strength, Math.min(strength, dx)));
+    rawY.set(Math.max(-strength, Math.min(strength, dy)));
+  };
+
+  const handleLeave = () => {
+    rawX.set(0);
+    rawY.set(0);
+  };
+
+  return (
+    <motion.div
+      ref={ref}
+      style={{ x, y }}
+      onMouseMove={handleMove}
+      onMouseLeave={handleLeave}
+      className={className}
+    >
+      {children}
+    </motion.div>
+  );
+};
+
+export const DotGridBackdrop: React.FC = () => (
+  <div aria-hidden="true" className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
+    <div className="absolute inset-0 dot-grid-bg opacity-70" />
+    <div className="absolute inset-x-0 top-0 h-[520px] bg-[radial-gradient(ellipse_at_top_left,rgba(194,65,12,0.10),transparent_62%)] dark:bg-[radial-gradient(ellipse_at_top_left,rgba(234,88,12,0.14),transparent_62%)]" />
+  </div>
+);
+
+export const ShinyBadge: React.FC<{
+  children: React.ReactNode;
+  className?: string;
+}> = ({ children, className = "" }) => (
+  <div
+    className={`inline-flex items-center gap-2 px-3 py-1 rounded-full border border-[var(--border)] bg-[var(--surface)] shiny-pill-sweep text-[11px] font-mono-tech text-[var(--text-secondary)] ${className}`}
+  >
+    {children}
+  </div>
+);
 
 export const AnimatedNumber: React.FC<{
   value: number;

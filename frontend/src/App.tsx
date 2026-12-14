@@ -55,6 +55,7 @@ import { CatalogView } from "./components/CatalogView";
 import { CorpusView } from "./components/CorpusView";
 import { CompareView } from "./components/CompareView";
 import { BatchInsightsView } from "./components/BatchInsightsView";
+import { DotGridBackdrop } from "./components/AnimatedPrimitives";
 
 const TABS: { id: ViewTab; label: string; shortLabel: string; icon: typeof ShieldCheck }[] = [
   { id: "lab", label: "Review Check", shortLabel: "Check", icon: ShieldCheck },
@@ -523,8 +524,9 @@ export function App() {
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       transition={{ duration: 0.25 }}
-      className="min-h-screen flex flex-col pb-20 lg:pb-10"
+      className="min-h-screen flex flex-col pb-20 lg:pb-10 relative"
     >
+      <DotGridBackdrop />
       {/* Top Sticky Swiss Editorial Header */}
       <header className="sticky top-0 z-40 h-14 border-b surface-chrome backdrop-blur-sm">
         <div className="w-full max-w-7xl mx-auto h-full px-4 md:px-6 flex items-center justify-between gap-2.5">
@@ -541,8 +543,8 @@ export function App() {
               </div>
             </div>
 
-            {/* Desktop Navigation (switches cleanly to bottom dock below 1024px / split-screen) */}
-            <nav className="hidden lg:flex items-center gap-0.5 xl:gap-1 min-w-0 overflow-hidden">
+            {/* Desktop Pill Navigation (React Bits PillNav style, switches cleanly to bottom dock below 1024px) */}
+            <nav className="hidden lg:flex items-center gap-0.5 p-1 rounded-xl surface-well border border-[var(--border)] min-w-0 overflow-hidden">
               {TABS.map((t) => {
                 const Icon = t.icon;
                 const active = tab === t.id;
@@ -551,26 +553,26 @@ export function App() {
                     key={t.id}
                     type="button"
                     onClick={() => setTab(t.id)}
-                    className={`relative px-2 xl:px-2.5 py-1.5 rounded-md text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer transition-colors ${
+                    className={`relative px-2 xl:px-2.5 py-1 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer transition-colors ${
                       active
                         ? "text-[#C2410C] dark:text-[#EA580C]"
                         : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
                     }`}
                   >
-                    <Icon className="w-3.5 h-3.5 shrink-0" />
-                    <span className="xl:hidden">{t.shortLabel}</span>
-                    <span className="hidden xl:inline">{t.label}</span>
-                    {t.id === "compare" && compareIds.length > 0 && (
-                      <span className="px-1.5 py-0.2 rounded-full bg-[#C2410C] text-[#FAF8F3] text-[10px] font-mono-tech">
-                        {compareIds.length}
-                      </span>
-                    )}
                     {active && (
                       <motion.div
                         layoutId="nav-pill"
-                        transition={{ type: "spring", stiffness: 420, damping: 32 }}
-                        className="absolute inset-x-1 -bottom-[11px] h-[2px] bg-[#C2410C] dark:bg-[#EA580C]"
+                        transition={{ type: "spring", stiffness: 380, damping: 30 }}
+                        className="absolute inset-0 rounded-lg bg-[var(--surface)] border border-[var(--border)] shadow-xs"
                       />
+                    )}
+                    <Icon className="w-3.5 h-3.5 shrink-0 relative z-10" />
+                    <span className="xl:hidden relative z-10">{t.shortLabel}</span>
+                    <span className="hidden xl:inline relative z-10">{t.label}</span>
+                    {t.id === "compare" && compareIds.length > 0 && (
+                      <span className="relative z-10 px-1.5 py-0.2 rounded-full bg-[#C2410C] text-[#FAF8F3] text-[10px] font-mono-tech">
+                        {compareIds.length}
+                      </span>
                     )}
                   </button>
                 );
@@ -819,7 +821,12 @@ export function App() {
                     transition={{ type: "spring", stiffness: 420, damping: 32 }}
                   />
                 )}
-                <Icon className="w-4 h-4" />
+                <motion.div
+                  animate={{ scale: active ? 1.12 : 1, y: active ? -1 : 0 }}
+                  transition={{ type: "spring", stiffness: 380, damping: 24 }}
+                >
+                  <Icon className="w-4 h-4" />
+                </motion.div>
                 <span>{t.shortLabel}</span>
               </button>
             );

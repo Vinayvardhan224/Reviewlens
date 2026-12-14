@@ -31,6 +31,7 @@ import type {
   ProductVerdict,
   SemanticAskResponse,
 } from "../types";
+import { BlurSplitText, SpotlightCard } from "./AnimatedPrimitives";
 
 interface Props {
   compareIds: string[];
@@ -288,7 +289,7 @@ export const CatalogView: React.FC<Props> = ({
             02 // Product Explorer &amp; Buyer Q&amp;A
           </div>
           <h1 className="font-serif-editorial text-2xl md:text-3xl tracking-tight mt-0.5">
-            Top-Brand Product Insights &amp; Buyer Themes
+            <BlurSplitText text="Top-Brand Product Insights & Buyer Themes" staggerMs={26} />
           </h1>
           <p className="text-sm text-[var(--text-secondary)] mt-1">
             Inspect verified purchase ratings, feature pros &amp; cons, recurring buyer themes, and ask real reviews anything before buying.
@@ -310,53 +311,63 @@ export const CatalogView: React.FC<Props> = ({
       {/* Top Safe Picks vs Caution Spotlight Strip */}
       {spotlight && (spotlight.top_picks.length > 0 || spotlight.watch_outs.length > 0) && (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-          <div className="card-editorial p-3.5 space-y-2 border-l-3 border-l-emerald-600">
-            <div className="flex items-center justify-between text-[11px] font-mono-tech uppercase text-emerald-700 dark:text-emerald-400 font-bold">
-              <span>Top Verified Safe Picks</span>
-              <span>Highest Composite Score</span>
+          <SpotlightCard
+            spotlightColor="rgba(16, 185, 129, 0.10)"
+            className="card-editorial motion-card-lift border-l-3 border-l-emerald-600"
+          >
+            <div className="p-3.5 space-y-2">
+              <div className="flex items-center justify-between text-[11px] font-mono-tech uppercase text-emerald-700 dark:text-emerald-400 font-bold">
+                <span>Top Verified Safe Picks</span>
+                <span>Highest Composite Score</span>
+              </div>
+              <div className="space-y-1.5">
+                {spotlight.top_picks.slice(0, 3).map((item) => (
+                  <button
+                    key={item.product_id}
+                    type="button"
+                    onClick={() => openDetail(item.product_id)}
+                    className="w-full px-2.5 py-1.5 rounded surface-well border border-[var(--border)] hover:border-emerald-600 flex items-center justify-between gap-2 text-xs text-left cursor-pointer"
+                  >
+                    <span className="truncate font-semibold text-[var(--text-primary)]">
+                      {item.brand ? `${item.brand} — ` : ""}{item.title}
+                    </span>
+                    <span className="font-mono-tech text-[11px] text-emerald-700 dark:text-emerald-400 shrink-0">
+                      {item.avg_rating.toFixed(2)}&#9733; &middot; {item.overall_nss >= 0 ? "+" : ""}{item.overall_nss} NSS
+                    </span>
+                  </button>
+                ))}
+              </div>
             </div>
-            <div className="space-y-1.5">
-              {spotlight.top_picks.slice(0, 3).map((item) => (
-                <button
-                  key={item.product_id}
-                  type="button"
-                  onClick={() => openDetail(item.product_id)}
-                  className="w-full px-2.5 py-1.5 rounded surface-well border border-[var(--border)] hover:border-emerald-600 flex items-center justify-between gap-2 text-xs text-left cursor-pointer"
-                >
-                  <span className="truncate font-semibold text-[var(--text-primary)]">
-                    {item.brand ? `${item.brand} — ` : ""}{item.title}
-                  </span>
-                  <span className="font-mono-tech text-[11px] text-emerald-700 dark:text-emerald-400 shrink-0">
-                    {item.avg_rating.toFixed(2)}&#9733; &middot; {item.overall_nss >= 0 ? "+" : ""}{item.overall_nss} NSS
-                  </span>
-                </button>
-              ))}
-            </div>
-          </div>
+          </SpotlightCard>
 
-          <div className="card-editorial p-3.5 space-y-2 border-l-3 border-l-amber-600">
-            <div className="flex items-center justify-between text-[11px] font-mono-tech uppercase text-amber-800 dark:text-amber-400 font-bold">
-              <span>Watch-Out Spotlight</span>
-              <span>Lowest Rated / Most Flaws</span>
+          <SpotlightCard
+            spotlightColor="rgba(217, 119, 6, 0.10)"
+            className="card-editorial motion-card-lift border-l-3 border-l-amber-600"
+          >
+            <div className="p-3.5 space-y-2">
+              <div className="flex items-center justify-between text-[11px] font-mono-tech uppercase text-amber-800 dark:text-amber-400 font-bold">
+                <span>Watch-Out Spotlight</span>
+                <span>Lowest Rated / Most Flaws</span>
+              </div>
+              <div className="space-y-1.5">
+                {spotlight.watch_outs.slice(0, 3).map((item) => (
+                  <button
+                    key={item.product_id}
+                    type="button"
+                    onClick={() => openDetail(item.product_id)}
+                    className="w-full px-2.5 py-1.5 rounded surface-well border border-[var(--border)] hover:border-amber-600 flex items-center justify-between gap-2 text-xs text-left cursor-pointer"
+                  >
+                    <span className="truncate font-semibold text-[var(--text-primary)]">
+                      {item.brand ? `${item.brand} — ` : ""}{item.title}
+                    </span>
+                    <span className="font-mono-tech text-[11px] text-amber-800 dark:text-amber-400 shrink-0">
+                      {item.avg_rating.toFixed(2)}&#9733; &middot; {item.overall_nss >= 0 ? "+" : ""}{item.overall_nss} NSS
+                    </span>
+                  </button>
+                ))}
+              </div>
             </div>
-            <div className="space-y-1.5">
-              {spotlight.watch_outs.slice(0, 3).map((item) => (
-                <button
-                  key={item.product_id}
-                  type="button"
-                  onClick={() => openDetail(item.product_id)}
-                  className="w-full px-2.5 py-1.5 rounded surface-well border border-[var(--border)] hover:border-amber-600 flex items-center justify-between gap-2 text-xs text-left cursor-pointer"
-                >
-                  <span className="truncate font-semibold text-[var(--text-primary)]">
-                    {item.brand ? `${item.brand} — ` : ""}{item.title}
-                  </span>
-                  <span className="font-mono-tech text-[11px] text-amber-800 dark:text-amber-400 shrink-0">
-                    {item.avg_rating.toFixed(2)}&#9733; &middot; {item.overall_nss >= 0 ? "+" : ""}{item.overall_nss} NSS
-                  </span>
-                </button>
-              ))}
-            </div>
-          </div>
+          </SpotlightCard>
         </div>
       )}
 
@@ -562,11 +573,12 @@ export const CatalogView: React.FC<Props> = ({
             return (
               <motion.div
                 key={p.product_id}
-                initial={{ opacity: 0, y: 6 }}
+                initial={{ opacity: 0, y: 8 }}
                 animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.16 }}
-                className="card-editorial p-4 flex flex-col justify-between gap-3 hover:border-[#C2410C] transition-colors"
+                transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
               >
+                <SpotlightCard className="card-editorial motion-card-lift h-full hover:border-[#C2410C]">
+                  <div className="p-4 flex flex-col justify-between gap-3 h-full">
                 <div className="space-y-2.5">
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-1.5 min-w-0">
@@ -688,6 +700,8 @@ export const CatalogView: React.FC<Props> = ({
                     {inCompare ? "Added" : "+ Compare"}
                   </button>
                 </div>
+                  </div>
+                </SpotlightCard>
               </motion.div>
             );
           })}

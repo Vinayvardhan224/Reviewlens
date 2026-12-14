@@ -28,6 +28,13 @@ import {
 } from "../api";
 import type { AuthCapabilities, AuthUser, OverviewResponse } from "../types";
 import { IntroCurtain } from "./IntroCurtain";
+import {
+  BlurSplitText,
+  DotGridBackdrop,
+  MagnetWrap,
+  ShinyBadge,
+  SpotlightCard,
+} from "./AnimatedPrimitives";
 
 interface Props {
   dark: boolean;
@@ -514,11 +521,8 @@ export const AuthGateView: React.FC<Props> = ({
 
   return (
     <div className="min-h-screen flex flex-col relative overflow-x-hidden">
-      {/* Subtle Sandstone & Copper Ambient Glow */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none fixed inset-x-0 top-14 h-[460px] -z-10 bg-[radial-gradient(ellipse_at_top_left,rgba(194,65,12,0.09),transparent_62%)] dark:bg-[radial-gradient(ellipse_at_top_left,rgba(234,88,12,0.12),transparent_62%)]"
-      />
+      {/* React Bits Architectural Dot Grid & MotionSites Radial Aura */}
+      <DotGridBackdrop />
 
       <AnimatePresence>
         {showIntro && <IntroCurtain onDone={finishIntro} />}
@@ -565,49 +569,58 @@ export const AuthGateView: React.FC<Props> = ({
             transition={{ duration: 0.35 }}
             className="order-2 lg:order-1 lg:col-span-7 space-y-5"
           >
-            <div className="space-y-2.5">
-              <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-md border border-[var(--border)] bg-[var(--surface)] text-[11px] font-mono-tech text-[var(--text-secondary)]">
-                <span className="w-1.5 h-1.5 rounded-full bg-[#C2410C]" />
+            <div className="space-y-3">
+              <ShinyBadge>
+                <span className="w-1.5 h-1.5 rounded-full bg-[#C2410C] animate-pulse" />
                 {totalReviews.toLocaleString()}+ REAL REVIEWS &middot; {totalProducts} PRODUCTS &middot; 34 BRANDS
-              </div>
+              </ShinyBadge>
               <h1 className="font-serif-editorial text-3xl sm:text-[2.75rem] tracking-tight leading-[1.08]">
-                Spot real buyer truth before you click Buy.
+                <BlurSplitText text="Spot real buyer truth before you click Buy." delay={0.05} staggerMs={34} />
               </h1>
               <p className="text-sm sm:text-base text-[var(--text-secondary)] max-w-xl leading-relaxed">
                 Separate genuine feature praise from recurring defects, flag repetitive bot hype, and compare top electronics brands side by side.
               </p>
             </div>
 
-            {/* Bento Grid: 2 Clean Metric Tiles + 3-Scenario Deep Carbon Interactive Preview */}
+            {/* Bento Grid: 2 Spotlight Metric Tiles + 3-Scenario Deep Carbon Interactive Preview */}
             <div className="grid grid-cols-2 gap-3">
-              <div className="card-editorial p-4 flex flex-col justify-between">
-                <div className="flex items-center justify-between text-[10px] font-mono-tech text-[var(--text-muted)]">
-                  <span>01 / VERIFIED REVIEWS</span>
-                  <span className="w-1.5 h-1.5 rounded-full bg-[#C2410C]" />
+              <SpotlightCard className="card-editorial motion-card-lift">
+                <div className="p-4 flex flex-col justify-between h-full">
+                  <div className="flex items-center justify-between text-[10px] font-mono-tech text-[var(--text-muted)]">
+                    <span>01 / VERIFIED REVIEWS</span>
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#C2410C]" />
+                  </div>
+                  <div className="font-serif-editorial text-3xl sm:text-[2rem] tracking-tight mt-1.5">
+                    {totalReviews.toLocaleString()}+
+                  </div>
+                  <div className="text-[11px] text-[var(--text-muted)] mt-0.5">
+                    Across {totalProducts} products &amp; 34 top companies
+                  </div>
                 </div>
-                <div className="font-serif-editorial text-3xl sm:text-[2rem] tracking-tight mt-1.5">
-                  {totalReviews.toLocaleString()}+
-                </div>
-                <div className="text-[11px] text-[var(--text-muted)] mt-0.5">
-                  Across {totalProducts} products &amp; 34 top companies
-                </div>
-              </div>
+              </SpotlightCard>
 
-              <div className="card-editorial p-4 flex flex-col justify-between">
-                <div className="flex items-center justify-between text-[10px] font-mono-tech text-[var(--text-muted)]">
-                  <span>02 / TRUST &amp; BOT SHIELD</span>
-                  <span className="text-[#B45309] dark:text-[#F59E0B] font-semibold">LIVE</span>
+              <SpotlightCard className="card-editorial motion-card-lift">
+                <div className="p-4 flex flex-col justify-between h-full">
+                  <div className="flex items-center justify-between text-[10px] font-mono-tech text-[var(--text-muted)]">
+                    <span>02 / TRUST &amp; BOT SHIELD</span>
+                    <span className="text-[#B45309] dark:text-[#F59E0B] font-semibold">LIVE</span>
+                  </div>
+                  <div className="font-serif-editorial text-3xl sm:text-[2rem] tracking-tight mt-1.5">
+                    94.8%
+                  </div>
+                  <div className="text-[11px] text-[var(--text-muted)] mt-0.5">
+                    Flags paid hype &amp; star-rating mismatches
+                  </div>
                 </div>
-                <div className="font-serif-editorial text-3xl sm:text-[2rem] tracking-tight mt-1.5">
-                  94.8%
-                </div>
-                <div className="text-[11px] text-[var(--text-muted)] mt-0.5">
-                  Flags paid hype &amp; star-rating mismatches
-                </div>
-              </div>
+              </SpotlightCard>
 
               {/* Interactive Carbon & Copper 3-Scenario Showcase Card */}
-              <div className="col-span-2 card-carbon p-5 sm:p-6 space-y-4 overflow-hidden">
+              <SpotlightCard
+                spotlightColor="rgba(245, 158, 11, 0.14)"
+                radius={320}
+                className="col-span-2 card-carbon overflow-hidden"
+              >
+                <div className="p-5 sm:p-6 space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="text-[11px] font-mono-tech font-semibold text-[#F59E0B] tracking-wider inline-flex items-center gap-1.5">
                     <Sparkles className="w-3.5 h-3.5" />
@@ -773,7 +786,8 @@ export const AuthGateView: React.FC<Props> = ({
                     </motion.div>
                   )}
                 </AnimatePresence>
-              </div>
+                </div>
+              </SpotlightCard>
             </div>
 
             {/* Companies Covered Trust Strip */}
@@ -1223,15 +1237,17 @@ export const AuthGateView: React.FC<Props> = ({
                     Continue with Google (Browser OAuth)
                   </button>
                 )}
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={handleGuest}
-                  className="w-full py-2.5 rounded-lg text-xs font-semibold border border-[var(--border)] bg-[var(--surface-subtle)]/65 hover:border-[#C2410C] btn-tactile inline-flex items-center justify-center gap-2 cursor-pointer"
-                >
-                  <UserCheck className="w-4 h-4 text-[#C2410C]" />
-                  Continue as Guest (Instant Access)
-                </button>
+                <MagnetWrap>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={handleGuest}
+                    className="w-full py-2.5 rounded-full text-xs font-semibold border border-[var(--border)] border-t-[#C2410C]/40 bg-[var(--surface-subtle)]/75 hover:border-[#C2410C] btn-tactile inline-flex items-center justify-center gap-2 cursor-pointer"
+                  >
+                    <UserCheck className="w-4 h-4 text-[#C2410C]" />
+                    Continue as Guest (Instant Access)
+                  </button>
+                </MagnetWrap>
               </div>
             </div>
           </motion.div>
@@ -1248,21 +1264,28 @@ export const AuthGateView: React.FC<Props> = ({
             </span>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            {ARCH_STEPS.map((st) => (
-              <div
+            {ARCH_STEPS.map((st, idx) => (
+              <motion.div
                 key={st.num}
-                className="card-editorial p-4 flex items-start gap-3.5"
+                initial={{ opacity: 0, y: 12 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true, amount: 0.25 }}
+                transition={{ duration: 0.4, delay: idx * 0.06, ease: [0.22, 1, 0.36, 1] }}
               >
-                <span className="w-7 h-7 rounded-full bg-[#C2410C] text-[#FAF8F3] font-mono-tech text-xs font-bold flex items-center justify-center shrink-0">
-                  {st.num}
-                </span>
-                <div>
-                  <h3 className="text-sm font-bold">{st.title}</h3>
-                  <p className="text-xs text-[var(--text-secondary)] mt-1 leading-relaxed">
-                    {st.desc}
-                  </p>
-                </div>
-              </div>
+                <SpotlightCard className="card-editorial motion-card-lift h-full">
+                  <div className="p-4 flex items-start gap-3.5">
+                    <span className="w-7 h-7 rounded-full bg-[#C2410C] text-[#FAF8F3] font-mono-tech text-xs font-bold flex items-center justify-center shrink-0">
+                      {st.num}
+                    </span>
+                    <div>
+                      <h3 className="text-sm font-bold">{st.title}</h3>
+                      <p className="text-xs text-[var(--text-secondary)] mt-1 leading-relaxed">
+                        {st.desc}
+                      </p>
+                    </div>
+                  </div>
+                </SpotlightCard>
+              </motion.div>
             ))}
           </div>
           <div className="border-l-3 border-l-[#C2410C] pl-3 py-1 text-xs text-[var(--text-muted)] flex items-center gap-2">
