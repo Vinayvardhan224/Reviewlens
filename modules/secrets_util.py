@@ -9,7 +9,10 @@ Loading precedence:
 """
 
 import os
-import tomllib
+try:
+    import tomllib
+except ImportError:
+    tomllib = None
 from pathlib import Path
 from typing import Any, Dict, Optional
 
@@ -51,7 +54,7 @@ def _load_secrets_toml() -> Dict[str, Any]:
     global _TOML_CACHE
     toml_path = _BASE_DIR / ".streamlit" / "secrets.toml"
     try:
-        if not toml_path.is_file():
+        if tomllib is None or not toml_path.is_file():
             return {}
         mtime = toml_path.stat().st_mtime
         if _CACHE_LOCK_MTIME.get("toml") == mtime:

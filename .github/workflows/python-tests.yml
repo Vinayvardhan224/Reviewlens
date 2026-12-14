@@ -33,8 +33,20 @@ jobs:
       run: |
         python setup_nltk.py
 
-    - name: Run unit test suite
+    - name: Set up Node.js & build v2 frontend
+      uses: actions/setup-node@v4
+      with:
+        node-version: "20"
+
+    - name: Build frontend bundle
+      working-directory: frontend
       run: |
+        npm ci
+        npm run build
+
+    - name: Run lint & unit test suite
+      run: |
+        ruff check --select F821,F811,F841 .
         python -m unittest discover tests
 
   docker-build:

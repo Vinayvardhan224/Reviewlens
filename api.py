@@ -272,6 +272,7 @@ def serve_landing():
     raise HTTPException(status_code=404, detail="landing.html not found")
 
 
+@app.get("/health")
 @app.get("/api/v1/health")
 def health_check():
     """Health check endpoint."""
